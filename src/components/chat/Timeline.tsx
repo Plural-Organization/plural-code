@@ -17,6 +17,8 @@ import { useState } from "react";
 import { cn } from "~/lib/utils";
 import { Spinner } from "../ui/spinner";
 import { Markdown } from "./Markdown";
+import { Activity } from "./Activity";
+import type { Activity as Current } from "~/lib/activity";
 
 type Item<K extends FeedItem["kind"]> = Extract<FeedItem, { kind: K }>;
 
@@ -187,7 +189,7 @@ function CardRow({ title, text }: { title: string; text: string }) {
   );
 }
 
-export function Timeline({ items, meId, working }: { items: FeedItem[]; meId: string | null; working: string }) {
+export function Timeline({ items, meId, activity }: { items: FeedItem[]; meId: string | null; activity: Current | null }) {
   return (
     <div className="mx-auto flex w-full max-w-(--chat-content-max-width) flex-col gap-4 px-(--workspace-gutter) pt-4 pb-6">
       {items.map((item) => {
@@ -210,12 +212,7 @@ export function Timeline({ items, meId, working }: { items: FeedItem[]; meId: st
             return <CardRow key={item.id} title={`/${item.command} · ${item.title}`} text={item.text} />;
         }
       })}
-      {working !== "" ? (
-        <div className="flex items-center gap-2 px-1 text-sm text-muted-foreground">
-          <Spinner size="sm" />
-          <span className="live-tool-shine">{working.replace(/^…\s*/, "")}</span>
-        </div>
-      ) : null}
+      <Activity activity={activity} />
     </div>
   );
 }

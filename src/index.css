@@ -3,6 +3,7 @@
 @layer theme, base, components, utilities;
 @import "tailwindcss";
 @import "@fontsource-variable/inter";
+@import "@heroui/styles";
 
 @custom-variant dark (&:is(.dark, .dark *));
 @custom-variant light (&:not(.dark, .dark *));
@@ -802,4 +803,19 @@ body {
 
 :root {
   --visible-animation-state: running;
+}
+
+/* The agent's activity line, as in Plural's web client: a pulse of dots after the verb. */
+@keyframes activity-dots {
+  0% { content: ""; }
+  25% { content: "."; }
+  50% { content: ".."; }
+  75% { content: "..."; }
+}
+.activity-dots::after {
+  content: "";
+  animation: activity-dots 1.2s steps(4) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .activity-dots::after { animation: none; }
 }

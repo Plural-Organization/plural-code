@@ -10,11 +10,11 @@ import {
   PERMISSION_LABELS,
   PERMISSION_MODES,
   routeOf,
-  status,
   type JoinLink,
 } from "@plural/client";
 import { AtSignIcon, CheckIcon, ChevronDownIcon, CopyIcon, EllipsisIcon, FolderIcon, LinkIcon, PowerIcon, ShieldIcon, UsersIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { activity as activityOf } from "~/lib/activity";
 import { pluginHints, skillHints } from "~/lib/commands";
 import { cn } from "~/lib/utils";
 import { desktop, folderName, type Hosted } from "~/platform";
@@ -26,7 +26,7 @@ import { Avatar, Timeline } from "./chat/Timeline";
 import { LogoMark } from "./LogoMark";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
-import { Menu, MenuGroupLabel, MenuItem, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from "./ui/menu";
+import { Menu, MenuGroup, MenuGroupLabel, MenuItem, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from "./ui/menu";
 
 interface SessionViewProps {
   hosted: Hosted;
@@ -61,7 +61,7 @@ function Connected({ link, hosted, title, name, onStop, onClosed }: SessionViewP
   });
   const commands = useMemo(() => [...pluginHints(state.commands), ...skillHints(state.skills)], [state.commands, state.skills]);
   const people = useMemo(() => [AGENT_MENTION, ...mentionable(state, projection.meId)], [state.participants, projection.meId]);
-  const working = status(projection);
+  const activity = activityOf(projection, feed);
   const running = state.run !== null;
   const meter = contextMeter(state);
   const others = Object.values(state.participants).filter((person) => person.id !== projection.meId);
@@ -78,7 +78,7 @@ function Connected({ link, hosted, title, name, onStop, onClosed }: SessionViewP
   useEffect(() => {
     const element = scroller.current;
     if (element !== null && stick.current) element.scrollTop = element.scrollHeight;
-  }, [feed.items, working]);
+  }, [feed.items, activity?.text]);
 
   useEffect(() => {
     if (invite !== null) {
@@ -126,6 +126,7 @@ function Connected({ link, hosted, title, name, onStop, onClosed }: SessionViewP
                 <ChevronDownIcon className="size-3" />
               </MenuTrigger>
               <MenuPopup align="end" className="min-w-60">
+                <MenuGroup>
                 <MenuGroupLabel>Share this session</MenuGroupLabel>
                 <MenuItem onClick={() => send({ type: "invite.create", role: "participant", ttl_s: 3600, reusable: true })}>
                   <LinkIcon /> Copy an invite link (1 hour)
@@ -139,6 +140,7 @@ function Connected({ link, hosted, title, name, onStop, onClosed }: SessionViewP
                 <MenuItem onClick={() => copy(hosted.guestLink, "Room link")}>
                   <CopyIcon /> Copy the room link
                 </MenuItem>
+                </MenuGroup>
                 <MenuSeparator />
                 <MenuItem onClick={() => send({ type: "link.revoke" })}>Revoke the links given out</MenuItem>
               </MenuPopup>
@@ -151,23 +153,29 @@ function Connected({ link, hosted, title, name, onStop, onClosed }: SessionViewP
             <MenuPopup align="end" className="min-w-64">
               {isHost ? (
                 <>
+                  <MenuGroup>
                   <MenuGroupLabel>Who the agent answers</MenuGroupLabel>
                   <MenuRadioGroup value={state.chat_mode} onValueChange={(value) => send({ type: "session.set_chat_mode", mode: value as "mention" | "all" })}>
                     <MenuRadioItem value="all">Every message</MenuRadioItem>
                     <MenuRadioItem value="mention">Only @{AGENT_MENTION.label}, the rest is team chat</MenuRadioItem>
                   </MenuRadioGroup>
+                  </MenuGroup>
                   <MenuSeparator />
+                  <MenuGroup>
                   <MenuGroupLabel>Guests' prompts</MenuGroupLabel>
                   <MenuRadioGroup value={state.prompt_mode} onValueChange={(value) => send({ type: "session.set_prompt_mode", mode: value as "open" | "review" })}>
                     <MenuRadioItem value="open">Go straight to the agent</MenuRadioItem>
                     <MenuRadioItem value="review">Wait for my review</MenuRadioItem>
                   </MenuRadioGroup>
+                  </MenuGroup>
                   <MenuSeparator />
+                  <MenuGroup>
                   <MenuGroupLabel>Room link</MenuGroupLabel>
                   <MenuRadioGroup value={state.admission} onValueChange={(value) => send({ type: "link.set_admission", mode: value as "open" | "approve" })}>
                     <MenuRadioItem value="approve">Ask me before letting someone in</MenuRadioItem>
                     <MenuRadioItem value="open">Let anyone with the link in</MenuRadioItem>
                   </MenuRadioGroup>
+                  </MenuGroup>
                   <MenuSeparator />
                 </>
               ) : null}
@@ -196,7 +204,7 @@ function Connected({ link, hosted, title, name, onStop, onClosed }: SessionViewP
         {feed.items.filter((item) => item.kind !== "banner").length === 0 && !running ? (
           <EmptyState folder={folderName(hosted.folder)} agent={state.agent} note={hosted.note} />
         ) : (
-          <Timeline items={feed.items} meId={projection.meId} working={working} />
+          <Timeline items={feed.items} meId={projection.meId} activity={activity} />
         )}
       </div>
 

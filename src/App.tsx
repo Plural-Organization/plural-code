@@ -1,6 +1,7 @@
 import { AlertTriangleIcon, FolderPlusIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AppSidebar, type Project } from "./components/AppSidebar";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { LogoMark } from "./components/LogoMark";
 import { SessionView } from "./components/SessionView";
 import { Button } from "./components/ui/button";
@@ -163,6 +164,7 @@ export function App() {
             <Spinner size="sm" /> Starting the session…
           </div>
         ) : current !== null ? (
+          <ErrorBoundary key={current.room}>
           <SessionView
             hosted={current}
             title={title}
@@ -173,6 +175,7 @@ export function App() {
               setActive(null);
             }}
           />
+          </ErrorBoundary>
         ) : (
           <Welcome onOpenFolder={() => void openFolder()} />
         )}
