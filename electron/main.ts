@@ -5,7 +5,9 @@ import { existsSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { Hosts } from "./hosts";
+import { agent, catalog, engine, Login, logout } from "./services";
 import { TelegramBridge } from "./telegram";
+import { execFile } from "node:child_process";
 
 const DEV_URL = process.env["PLURAL_GUI_DEV_URL"];
 
@@ -106,7 +108,33 @@ ipcMain.handle("plural:start", (_event, folder: string, resume: string | null, s
 ipcMain.handle("plural:stop", (_event, room: string) => hosts.stop(room));
 ipcMain.handle("plural:copy", (_event, text: string) => clipboard.writeText(text));
 ipcMain.handle("plural:reveal", (_event, folder: string) => shell.openPath(folder));
-ipcMain.handle("plural:open-url", (_event, url: string) => (/^https:\/\/t\.me\//.test(url) ? shell.openExternal(url) : undefined));
+ipcMain.handle("plural:open-url", (_event, url: string) => (/^https:\/\/(t\.me|plrl\.host|github\.com|skills\.sh|docs\.plrl\.host)\//.test(url) ? shell.openExternal(url) : undefined));
+const login = new Login();
+const INSTALL = "curl -fsSL https://raw.githubusercontent.com/Plural-Organization/Plural/main/install.sh | sh";
+ipcMain.handle("plural:engine", () => engine());
+ipcMain.handle("plural:install-engine", () => {
+  // The installer runs where the person sees it, in their own terminal, never hidden in the app.
+  if (process.platform === "darwin") {
+    execFile("osascript", ["-e", `tell application "Terminal" to do script "${INSTALL}"`, "-e", 'tell application "Terminal" to activate']);
+    return { opened: true, command: INSTALL };
+  }
+  return { opened: false, command: INSTALL };
+});
+ipcMain.handle("plural:login", () => {
+  login.start((event) => {
+    if (event.url) void shell.openExternal(event.url);
+    main?.webContents.send("plural:login-event", event);
+  });
+});
+ipcMain.handle("plural:login-cancel", () => login.cancel());
+ipcMain.handle("plural:logout", () => logout());
+ipcMain.handle("plural:catalog", () => catalog());
+ipcMain.handle("plural:agent-key", (_event, provider: string, key: string) => agent.key(provider, key));
+ipcMain.handle("plural:agent-forget-key", (_event, provider: string) => agent.forgetKey(provider));
+ipcMain.handle("plural:agent-use", (_event, provider: string, model: string | null) => agent.use(provider, model));
+ipcMain.handle("plural:agent-test", (_event, provider: string, model: string | null) => agent.test(provider, model));
+ipcMain.handle("plural:agent-install", (_event, part: string) => agent.install(part));
+ipcMain.handle("plural:agent-sign-in", (_event, tool: string) => agent.signIn(tool));
 ipcMain.handle("plural:telegram", () => telegram?.current());
 ipcMain.handle("plural:telegram-connect", (_event, token: string | null) => telegram?.connect(token));
 ipcMain.handle("plural:telegram-disconnect", () => telegram?.disconnect());

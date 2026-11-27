@@ -1,0 +1,137 @@
+// What the app asks Plural's engine (`plural-host`) for, outside a session: is it installed, which
+// account this computer is linked to, which AI providers it can use and what each still needs.
+import { spawn, type ChildProcess } from "node:child_process";
+import { hostCommand } from "../../tui/src/host-process";
+
+export interface RunResult {
+  code: number | null;
+  out: string;
+  err: string;
+}
+
+/** One plural-host command to the end, with text for its stdin if given. */
+export function run(args: string[], input: string | null = null, timeoutMs = 120_000): Promise<RunResult> {
+  const [command, ...prefix] = hostCommand();
+  return new Promise((resolve) => {
+    let child: ChildProcess;
+    try {
+      child = spawn(command as string, [...prefix, ...args], { stdio: ["pipe", "pipe", "pipe"], env: { ...process.env, NO_COLOR: "1", COLUMNS: "200" } });
+    } catch (error) {
+      resolve({ code: -1, out: "", err: String(error) });
+      return;
+    }
+    let out = "";
+    let err = "";
+    const timer = setTimeout(() => child.kill("SIGKILL"), timeoutMs);
+    child.stdout?.on("data", (chunk: Buffer) => (out += chunk.toString()));
+    child.stderr?.on("data", (chunk: Buffer) => (err += chunk.toString()));
+    child.on("error", (error: NodeJS.ErrnoException) => {
+      clearTimeout(timer);
+      resolve({ code: -1, out, err: error.code === "ENOENT" ? "not-installed" : error.message });
+    });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      resolve({ code, out, err });
+    });
+    if (input !== null) child.stdin?.write(input);
+    child.stdin?.end();
+  });
+}
+
+function lastLine(result: RunResult): string {
+  const text = (result.err.trim() || result.out.trim()).split("\n").filter(Boolean);
+  return (text.at(-1) ?? "").replace(/\x1b\[[0-9;]*m/g, "");
+}
+
+export interface Engine {
+  installed: boolean;
+  command: string;
+  problem: string | null;
+}
+
+export interface Account {
+  linked: boolean;
+  email: string | null;
+  expiresAt: string | null;
+}
+
+export async function engine(): Promise<{ engine: Engine; account: Account }> {
+  const result = await run(["whoami", "--json"], null, 30_000);
+  const command = hostCommand().join(" ");
+  if (result.err === "not-installed") {
+    return { engine: { installed: false, command, problem: null }, account: { linked: false, email: null, expiresAt: null } };
+  }
+  try {
+    const parsed = JSON.parse(result.out.trim().split("\n").at(-1) ?? "{}") as { linked?: boolean; email?: string; certificate_expires_at?: string };
+    return {
+      engine: { installed: true, command, problem: null },
+      account: { linked: parsed.linked === true, email: parsed.email ?? null, expiresAt: parsed.certificate_expires_at ?? null },
+    };
+  } catch {
+    return { engine: { installed: true, command, problem: lastLine(result) || "plural-host answered with something unexpected" }, account: { linked: false, email: null, expiresAt: null } };
+  }
+}
+
+/** Sign-in as `plural login` does it: a code the person confirms in the browser. */
+export class Login {
+  private child: ChildProcess | null = null;
+
+  start(onEvent: (event: { url?: string; code?: string; email?: string; error?: string }) => void): void {
+    this.cancel();
+    const [command, ...prefix] = hostCommand();
+    const child = spawn(command as string, [...prefix, "login", "--json", "--no-daemon"], { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, PYTHONUNBUFFERED: "1" } });
+    this.child = child;
+    let buffered = "";
+    let finished = false;
+    let errors = "";
+    child.stderr?.on("data", (chunk: Buffer) => (errors += chunk.toString()));
+    child.stdout?.on("data", (chunk: Buffer) => {
+      buffered += chunk.toString();
+      for (;;) {
+        const end = buffered.indexOf("\n");
+        if (end === -1) break;
+        const line = buffered.slice(0, end).trim();
+        buffered = buffered.slice(end + 1);
+        if (!line.startsWith("{")) continue;
+        const event = JSON.parse(line) as { url?: string; code?: string; email?: string; error?: string };
+        if (event.email || event.error) finished = true;
+        onEvent(event);
+      }
+    });
+    child.on("error", (error) => onEvent({ error: error.message }));
+    child.on("close", (code) => {
+      if (this.child === child) this.child = null;
+      if (!finished && code !== null && code !== 0 && code !== 130) onEvent({ error: errors.trim().split("\n").at(-1) || `sign-in stopped (exit ${code})` });
+    });
+  }
+
+  cancel(): void {
+    this.child?.kill("SIGINT");
+    this.child = null;
+  }
+}
+
+export async function logout(): Promise<void> {
+  await run(["logout"], null, 30_000);
+}
+
+/** The provider catalog `plural agent list --json` prints, untouched. */
+export async function catalog(): Promise<unknown> {
+  const result = await run(["agent", "list", "--json"], null, 60_000);
+  if (result.code !== 0) throw new Error(lastLine(result) || "could not read the providers");
+  return JSON.parse(result.out);
+}
+
+async function step(args: string[], input: string | null = null, timeoutMs?: number): Promise<{ ok: boolean; message: string }> {
+  const result = await run(args, input, timeoutMs);
+  return { ok: result.code === 0, message: lastLine(result) };
+}
+
+export const agent = {
+  key: (provider: string, key: string) => step(["agent", "key", provider], `${key.trim()}\n`),
+  forgetKey: (provider: string) => step(["agent", "key", provider, "--clear"]),
+  use: (provider: string, model: string | null) => step(["agent", "use", provider, ...(model ? ["--model", model] : [])]),
+  test: (provider: string, model: string | null) => step(["agent", "test", provider, ...(model ? ["--model", model] : [])], null, 120_000),
+  install: (part: string) => step(["agent", "install", part], null, 600_000),
+  signIn: (tool: string) => step(["agent", "sign-in", tool]),
+};

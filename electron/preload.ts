@@ -12,6 +12,23 @@ contextBridge.exposeInMainWorld("plural", {
   copy: (text: string) => ipcRenderer.invoke("plural:copy", text),
   reveal: (folder: string) => ipcRenderer.invoke("plural:reveal", folder),
   openUrl: (url: string) => ipcRenderer.invoke("plural:open-url", url),
+  engine: () => ipcRenderer.invoke("plural:engine"),
+  installEngine: () => ipcRenderer.invoke("plural:install-engine"),
+  login: () => ipcRenderer.invoke("plural:login"),
+  loginCancel: () => ipcRenderer.invoke("plural:login-cancel"),
+  logout: () => ipcRenderer.invoke("plural:logout"),
+  onLogin: (listener: (event: unknown) => void) => {
+    const handler = (_event: unknown, event: unknown) => listener(event);
+    ipcRenderer.on("plural:login-event", handler);
+    return () => ipcRenderer.removeListener("plural:login-event", handler);
+  },
+  catalog: () => ipcRenderer.invoke("plural:catalog"),
+  agentKey: (provider: string, key: string) => ipcRenderer.invoke("plural:agent-key", provider, key),
+  agentForgetKey: (provider: string) => ipcRenderer.invoke("plural:agent-forget-key", provider),
+  agentUse: (provider: string, model: string | null) => ipcRenderer.invoke("plural:agent-use", provider, model),
+  agentTest: (provider: string, model: string | null) => ipcRenderer.invoke("plural:agent-test", provider, model),
+  agentInstall: (part: string) => ipcRenderer.invoke("plural:agent-install", part),
+  agentSignIn: (tool: string) => ipcRenderer.invoke("plural:agent-sign-in", tool),
   telegram: () => ipcRenderer.invoke("plural:telegram"),
   telegramConnect: (token: string | null) => ipcRenderer.invoke("plural:telegram-connect", token),
   telegramDisconnect: () => ipcRenderer.invoke("plural:telegram-disconnect"),

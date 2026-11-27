@@ -1,13 +1,10 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { applyTheme } from "./state/theme";
 import "./index.css";
 
-// Follow the system's light or dark appearance, as T3 Code does by default.
-const dark = window.matchMedia("(prefers-color-scheme: dark)");
-const apply = () => document.documentElement.classList.toggle("dark", dark.matches);
-apply();
-dark.addEventListener("change", apply);
+applyTheme();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

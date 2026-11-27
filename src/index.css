@@ -819,3 +819,35 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .activity-dots::after { animation: none; }
 }
+
+/* The first-run stage: a soft wash of the primary colour from the top, over the grain. */
+.onboarding-stage {
+  background:
+    radial-gradient(80% 55% at 50% -10%, color-mix(in srgb, var(--primary) 16%, transparent), transparent 70%),
+    radial-gradient(40% 40% at 100% 100%, color-mix(in srgb, var(--color-violet-500) 8%, transparent), transparent 70%),
+    var(--background);
+}
+.onboarding-stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: var(--surface-grain);
+  background-size: var(--surface-grain-size);
+}
+
+@utility surface-grain {
+  background-image: var(--surface-grain);
+  background-repeat: repeat;
+  background-size: var(--surface-grain-size);
+}
+
+/* Suppress all transitions during theme changes */
+.no-transitions,
+.no-transitions *,
+.no-transitions *::before,
+.no-transitions *::after {
+  transition-duration: 0s !important;
+  animation-duration: 0s !important;
+}
+

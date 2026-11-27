@@ -1,13 +1,14 @@
 // Projects and their sessions, laid out like T3 Code's sidebar (https://github.com/pingdotgg/t3code,
 // MIT License): a folder per project, its sessions under it, the running ones marked.
-import { ChevronRightIcon, FolderIcon, FolderPlusIcon, PlusIcon, SquarePenIcon } from "lucide-react";
+import { ChevronRightIcon, FolderIcon, FolderPlusIcon, PlusIcon, SendIcon, Settings2Icon, SquarePenIcon } from "lucide-react";
 import { useState } from "react";
 import { cn } from "~/lib/utils";
 import { ago, folderName } from "~/platform";
 import { LogoMark } from "./LogoMark";
 import { Avatar } from "./chat/Timeline";
 import { Button } from "./ui/button";
-import { TelegramDialog, TelegramMark, useTelegram } from "./TelegramDialog";
+import { TelegramMark } from "./TelegramDialog";
+import type { Account, TelegramStatus } from "~/platform";
 
 export interface Thread {
   room: string;
@@ -28,6 +29,9 @@ interface AppSidebarProps {
   active: string | null;
   name: string;
   mac: boolean;
+  account: Account | null;
+  telegram: TelegramStatus | null;
+  onSettings: (section?: "account" | "connectors") => void;
   onOpenFolder: () => void;
   onNewSession: (folder: string) => void;
   onOpen: (folder: string, room: string) => void;
@@ -35,20 +39,8 @@ interface AppSidebarProps {
 
 const SHOWN = 6;
 
-export function AppSidebar({ projects, active, name, mac, onOpenFolder, onNewSession, onOpen }: AppSidebarProps) {
+export function AppSidebar({ projects, active, name, mac, account, telegram, onSettings, onOpenFolder, onNewSession, onOpen }: AppSidebarProps) {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
-  const telegram = useTelegram();
-  const [telegramOpen, setTelegramOpen] = useState(false);
-  const telegramLabel =
-    telegram === null || telegram.state === "off"
-      ? telegram?.hasToken ? "Off" : "Connect"
-      : telegram.state === "starting"
-        ? "Starting…"
-        : telegram.state === "error"
-          ? "Problem"
-          : telegram.owners.length === 0
-            ? "Pair"
-            : `@${telegram.bot}`;
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const toggle = (set: Set<string>, folder: string) => {
     const next = new Set(set);
@@ -58,7 +50,7 @@ export function AppSidebar({ projects, active, name, mac, onOpenFolder, onNewSes
   };
 
   return (
-    <aside data-app-sidebar className="flex h-full w-64 shrink-0 flex-col border-e border-sidebar-border bg-sidebar text-sidebar-foreground">
+    <aside data-app-sidebar className="flex h-full w-64 shrink-0 flex-col bg-sidebar text-sidebar-foreground">
       <div className={cn("drag-region flex h-(--workspace-topbar-height) shrink-0 items-center gap-2 px-3", mac && "ps-20")}>
         <LogoMark className="size-4 text-foreground" />
         <span className="text-sm font-semibold tracking-tight">Plural</span>
@@ -142,31 +134,26 @@ export function AppSidebar({ projects, active, name, mac, onOpenFolder, onNewSes
         })}
       </div>
 
-      <div className="shrink-0 px-2 pb-2">
-        <p className="px-(--sidebar-row-content-inset) pb-1 text-xs font-medium text-sidebar-muted-foreground">Connectors</p>
+
+      <div className="flex shrink-0 items-center gap-1 border-t border-sidebar-border p-2">
         <button
           type="button"
-          onClick={() => setTelegramOpen(true)}
-          className="flex h-8 w-full items-center gap-2 rounded-[var(--control-radius)] px-(--sidebar-row-content-inset) text-sm hover:bg-sidebar-row-hover"
+          onClick={() => onSettings("account")}
+          className="flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-[var(--control-radius)] px-2 text-left hover:bg-sidebar-row-hover"
         >
-          <TelegramMark className="size-4" />
-          Telegram
-          <span className="ms-auto flex min-w-0 items-center gap-1.5 text-2xs text-sidebar-muted-foreground">
-            <span className="truncate">{telegramLabel}</span>
-            <span
-              className={cn(
-                "size-1.5 shrink-0 rounded-full",
-                telegram?.state === "on" && telegram.owners.length > 0 ? "bg-success" : telegram?.state === "on" || telegram?.state === "starting" ? "bg-warning" : telegram?.state === "error" ? "bg-destructive" : "bg-muted-foreground/40",
-              )}
-            />
+          <Avatar name={account?.email ?? name ?? "?"} className="size-6 text-2xs" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm leading-tight">{account?.linked ? (account.email ?? name) : name}</span>
+            <span className="block truncate text-2xs leading-tight text-sidebar-muted-foreground">{account?.linked ? "Plural account" : "Sign in"}</span>
           </span>
         </button>
-      </div>
-      <TelegramDialog open={telegramOpen} onOpenChange={setTelegramOpen} status={telegram} />
-
-      <div className="flex h-12 shrink-0 items-center gap-2 border-t border-sidebar-border px-3 text-sm">
-        <Avatar name={name || "?"} />
-        <span className="min-w-0 truncate">{name}</span>
+        <Button size="icon-sm" variant="ghost" title={`Telegram: ${telegram?.state === "on" ? `@${telegram.bot}` : "not connected"}`} onClick={() => onSettings("connectors")} className="relative">
+          {telegram?.state === "on" ? <TelegramMark className="size-4" /> : <SendIcon className="text-(--sidebar-icon-color)" />}
+          {telegram?.state === "on" ? <span className="absolute end-1 top-1 size-1.5 rounded-full bg-success ring-2 ring-sidebar" /> : null}
+        </Button>
+        <Button size="icon-sm" variant="ghost" title="Settings" onClick={() => onSettings()}>
+          <Settings2Icon />
+        </Button>
       </div>
     </aside>
   );

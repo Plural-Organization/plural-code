@@ -1,0 +1,548 @@
+// The session's details beside the chat, as T3 Code's thread details panel sits beside a thread:
+// who is here, and what the agent can use (skills, plugins, MCP servers, sub-agents, rules), what
+// it spent, and the trace of what it did.
+import { label, ruleLine, shortTokens, type Command, type Projection, type SessionState, type SkillHit, type Span, type TraceFound } from "@plural/client";
+import {
+  ActivityIcon,
+  BlocksIcon,
+  BotIcon,
+  ChevronRightIcon,
+  CircleDotIcon,
+  CoinsIcon,
+  PlugIcon,
+  PlusIcon,
+  PowerIcon,
+  RefreshCwIcon,
+  ScrollTextIcon,
+  SearchIcon,
+  ShieldCheckIcon,
+  SparklesIcon,
+  Trash2Icon,
+  UsersIcon,
+} from "lucide-react";
+import { useMemo, useState, type ReactNode } from "react";
+import { cn } from "~/lib/utils";
+import { Avatar } from "../chat/Timeline";
+import { Badge } from "../ui/badge";
+import { Button } from "../ui/button";
+import { Spinner } from "../ui/spinner";
+
+export type DetailsTab = "people" | "skills" | "plugins" | "mcp" | "agents" | "rules" | "usage" | "trace";
+
+export const TABS: { id: DetailsTab; label: string; icon: typeof UsersIcon }[] = [
+  { id: "people", label: "People", icon: UsersIcon },
+  { id: "skills", label: "Skills", icon: SparklesIcon },
+  { id: "plugins", label: "Plugins", icon: BlocksIcon },
+  { id: "mcp", label: "MCP", icon: PlugIcon },
+  { id: "agents", label: "Agents", icon: BotIcon },
+  { id: "rules", label: "Rules", icon: ShieldCheckIcon },
+  { id: "usage", label: "Usage", icon: CoinsIcon },
+  { id: "trace", label: "Trace", icon: ActivityIcon },
+];
+
+interface DetailsProps {
+  tab: DetailsTab;
+  onTab: (tab: DetailsTab) => void;
+  projection: Projection;
+  isHost: boolean;
+  send: (command: Command) => void;
+  skillHits: { query: string; hits: SkillHit[] } | null;
+  trace: { run: TraceFound | null; session: TraceFound | null; waiting: boolean } | null;
+  onTrace: () => void;
+}
+
+export function DetailsPanel(props: DetailsProps) {
+  const { tab, onTab } = props;
+  return (
+    <aside className="flex w-(--thread-details-panel-width) min-w-[19rem] shrink-0 flex-col border-s bg-sidebar/40">
+      <div className="flex shrink-0 gap-0.5 border-b p-1.5">
+        {TABS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => onTab(item.id)}
+            title={item.label}
+            className={cn("flex h-7 flex-1 items-center justify-center rounded-md", tab === item.id ? "bg-foreground text-background" : "text-muted-foreground hover:bg-accent hover:text-foreground")}
+          >
+            <item.icon className="size-3.5" />
+          </button>
+        ))}
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto p-3">
+        <h2 className="mb-3 px-1 text-sm font-semibold">{TABS.find((item) => item.id === tab)?.label}</h2>
+        {tab === "people" ? <People {...props} /> : null}
+        {tab === "skills" ? <Skills {...props} /> : null}
+        {tab === "plugins" ? <Plugins {...props} /> : null}
+        {tab === "mcp" ? <Mcp {...props} /> : null}
+        {tab === "agents" ? <Agents {...props} /> : null}
+        {tab === "rules" ? <Rules {...props} /> : null}
+        {tab === "usage" ? <UsagePane {...props} /> : null}
+        {tab === "trace" ? <Trace {...props} /> : null}
+      </div>
+    </aside>
+  );
+}
+
+function Heading({ title, action }: { title: string; action?: ReactNode }) {
+  return (
+    <div className="mb-2 flex items-center justify-between gap-2">
+      <p className="text-xs font-medium text-muted-foreground">{title}</p>
+      {action}
+    </div>
+  );
+}
+
+function Row({ icon, title, detail, badge, actions }: { icon?: ReactNode; title: ReactNode; detail?: ReactNode; badge?: ReactNode; actions?: ReactNode }) {
+  return (
+    <div className="group flex items-start gap-2.5 rounded-xl px-2 py-2 hover:bg-accent/60">
+      {icon ? <span className="mt-0.5 shrink-0 text-muted-foreground">{icon}</span> : null}
+      <div className="min-w-0 flex-1">
+        <p className="flex items-center gap-1.5 truncate text-sm">
+          <span className="truncate">{title}</span> {badge}
+        </p>
+        {detail ? <p className="line-clamp-2 text-2xs text-muted-foreground">{detail}</p> : null}
+      </div>
+      {actions ? <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition group-hover:opacity-100">{actions}</div> : null}
+    </div>
+  );
+}
+
+function Empty({ children }: { children: ReactNode }) {
+  return <p className="rounded-xl border border-dashed px-3 py-4 text-center text-xs text-muted-foreground">{children}</p>;
+}
+
+function Field({ value, onChange, placeholder, mono = false }: { value: string; onChange: (value: string) => void; placeholder: string; mono?: boolean }) {
+  return <input value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} className={cn("h-8 w-full rounded-lg border border-input bg-background px-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring", mono && "font-mono")} />;
+}
+
+function People({ projection, isHost, send }: DetailsProps) {
+  const state = projection.state;
+  const people = Object.values(state.participants).sort((a, b) => Number(b.connected) - Number(a.connected));
+  return (
+    <>
+      <Heading title={`${people.length} in this session`} />
+      {people.map((person) => (
+        <Row
+          key={person.id}
+          icon={<Avatar name={label(state, person)} className={cn(!person.connected && "opacity-40")} />}
+          title={
+            <>
+              {label(state, person)}
+              {person.id === projection.meId ? <span className="text-muted-foreground"> (you)</span> : null}
+            </>
+          }
+          detail={`${person.role}${person.connected ? "" : " · offline"}`}
+          actions={
+            isHost && person.role !== "host" ? (
+              <>
+                <Button size="xs" variant="ghost-muted" onClick={() => send({ type: "participant.set_role", participant_id: person.id, role: person.role === "viewer" ? "participant" : "viewer" })}>
+                  {person.role === "viewer" ? "Let write" : "Watch only"}
+                </Button>
+                <Button size="icon-xs" variant="ghost-destructive" title="Remove" onClick={() => send({ type: "participant.revoke", participant_id: person.id })}>
+                  <Trash2Icon />
+                </Button>
+              </>
+            ) : undefined
+          }
+        />
+      ))}
+    </>
+  );
+}
+
+function Skills({ projection, isHost, send, skillHits }: DetailsProps) {
+  const [query, setQuery] = useState("");
+  const skills = projection.state.skills.filter((skill) => !skill.hidden);
+  return (
+    <>
+      {isHost ? (
+        <div className="mb-4">
+          <Heading title="Find on skills.sh" />
+          <form
+            className="flex gap-1.5"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (query.trim()) send({ type: "skills.search", query: query.trim() });
+            }}
+          >
+            <Field value={query} onChange={setQuery} placeholder="react, testing, docs…" />
+            <Button size="icon-sm" variant="outline" type="submit">
+              <SearchIcon />
+            </Button>
+          </form>
+          {skillHits ? (
+            <div className="mt-2">
+              {skillHits.hits.length === 0 ? <Empty>Nothing for “{skillHits.query}”.</Empty> : null}
+              {skillHits.hits.slice(0, 8).map((hit) => (
+                <Row
+                  key={hit.package}
+                  icon={<SparklesIcon className="size-4" />}
+                  title={hit.name}
+                  detail={`${hit.package} · ${hit.installs.toLocaleString()} installs`}
+                  actions={
+                    <Button size="xs" variant="outline" onClick={() => send({ type: "skills.install", package: hit.package, scope: "project" })}>
+                      <PlusIcon /> Add
+                    </Button>
+                  }
+                />
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+      <Heading title={`${skills.length} skills the agent can use`} />
+      {skills.length === 0 ? <Empty>No skills yet.</Empty> : null}
+      {skills.map((skill) => (
+        <Row
+          key={skill.name}
+          icon={<SparklesIcon className="size-4" />}
+          title={skill.name}
+          badge={skill.builtin ? <Badge variant="secondary" size="sm">built-in</Badge> : skill.scope === "global" ? <Badge variant="outline" size="sm">global</Badge> : null}
+          detail={skill.description}
+          actions={
+            isHost && !skill.builtin ? (
+              <Button size="icon-xs" variant="ghost-destructive" title="Remove" onClick={() => send({ type: "skills.remove", name: skill.name })}>
+                <Trash2Icon />
+              </Button>
+            ) : undefined
+          }
+        />
+      ))}
+    </>
+  );
+}
+
+function Plugins({ projection, isHost, send }: DetailsProps) {
+  const [name, setName] = useState("");
+  const plugins = projection.state.plugins;
+  return (
+    <>
+      {isHost ? (
+        <div className="mb-4">
+          <Heading
+            title="Make a plugin"
+            action={
+              <Button size="xs" variant="ghost-muted" onClick={() => send({ type: "plugins.reload" })}>
+                <RefreshCwIcon /> Reload
+              </Button>
+            }
+          />
+          <form
+            className="flex gap-1.5"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (name.trim()) {
+                send({ type: "plugins.create", name: name.trim() });
+                setName("");
+              }
+            }}
+          >
+            <Field value={name} onChange={setName} placeholder="my-plugin" mono />
+            <Button size="sm" type="submit">
+              <PlusIcon /> Create
+            </Button>
+          </form>
+          <p className="mt-1.5 text-2xs text-muted-foreground">Writes a starter plugin into the project. Ask the agent to fill it in, then Reload.</p>
+        </div>
+      ) : null}
+      <Heading title={`${plugins.length} plugins`} />
+      {plugins.length === 0 ? <Empty>No plugins loaded.</Empty> : null}
+      {plugins.map((plugin) => (
+        <Row
+          key={plugin.name}
+          icon={<BlocksIcon className="size-4" />}
+          title={plugin.name}
+          badge={plugin.status === "loaded" ? <Badge variant="success" size="sm">loaded</Badge> : <Badge variant="error" size="sm">failed</Badge>}
+          detail={plugin.error ?? ([...plugin.commands.map((command) => `/${command}`), ...plugin.tools.map((tool) => `${tool}()`)].join(" ") || plugin.path)}
+          actions={
+            isHost ? (
+              <Button size="icon-xs" variant="ghost-destructive" title="Remove" onClick={() => send({ type: "plugins.remove", name: plugin.name })}>
+                <Trash2Icon />
+              </Button>
+            ) : undefined
+          }
+        />
+      ))}
+    </>
+  );
+}
+
+function Mcp({ projection, isHost, send }: DetailsProps) {
+  const [name, setName] = useState("");
+  const [target, setTarget] = useState("");
+  const servers = projection.state.mcp;
+  const add = () => {
+    const where = target.trim();
+    if (!name.trim() || !where) return;
+    const remote = /^https?:\/\//.test(where);
+    const [command, ...args] = where.split(/\s+/);
+    send(remote ? { type: "mcp.add", name: name.trim(), url: where, scope: "project" } : { type: "mcp.add", name: name.trim(), command: command ?? where, args, scope: "project" });
+    setName("");
+    setTarget("");
+  };
+  return (
+    <>
+      {isHost ? (
+        <div className="mb-4 flex flex-col gap-1.5">
+          <Heading title="Add an MCP server" />
+          <Field value={name} onChange={setName} placeholder="name" mono />
+          <Field value={target} onChange={setTarget} placeholder="https://… or npx -y @scope/server" mono />
+          <Button size="sm" className="self-end" onClick={add}>
+            <PlusIcon /> Add
+          </Button>
+        </div>
+      ) : null}
+      <Heading title={`${servers.length} servers`} />
+      {servers.length === 0 ? <Empty>No MCP servers.</Empty> : null}
+      {servers.map((server) => (
+        <Row
+          key={server.name}
+          icon={<CircleDotIcon className={cn("size-4", server.status === "ready" ? "text-success" : server.status === "failed" ? "text-destructive" : server.status === "connecting" ? "text-warning" : "")} />}
+          title={server.name}
+          badge={<Badge variant="outline" size="sm">{server.tools} tools</Badge>}
+          detail={server.error ?? `${server.transport} · ${server.status}`}
+          actions={
+            isHost ? (
+              <>
+                <Button size="icon-xs" variant="ghost" title={server.status === "off" ? "Turn on" : "Turn off"} onClick={() => send({ type: "mcp.toggle", name: server.name, enabled: server.status === "off" })}>
+                  <PowerIcon />
+                </Button>
+                <Button size="icon-xs" variant="ghost" title="Restart" onClick={() => send({ type: "mcp.restart", name: server.name })}>
+                  <RefreshCwIcon />
+                </Button>
+                <Button size="icon-xs" variant="ghost-destructive" title="Remove" onClick={() => send({ type: "mcp.remove", name: server.name })}>
+                  <Trash2Icon />
+                </Button>
+              </>
+            ) : undefined
+          }
+        />
+      ))}
+    </>
+  );
+}
+
+function Agents({ projection, isHost, send }: DetailsProps) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [prompt, setPrompt] = useState("");
+  const agents = projection.state.agents;
+  return (
+    <>
+      <Heading
+        title={`${agents.length} sub-agents`}
+        action={
+          isHost ? (
+            <Button size="xs" variant="ghost-muted" onClick={() => setOpen((value) => !value)}>
+              <PlusIcon /> New
+            </Button>
+          ) : undefined
+        }
+      />
+      {open ? (
+        <div className="mb-3 flex flex-col gap-1.5 rounded-xl border bg-card p-2.5">
+          <Field value={name} onChange={setName} placeholder="name, like reviewer" mono />
+          <Field value={description} onChange={setDescription} placeholder="when the agent should hand off to it" />
+          <textarea value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder="its instructions" rows={4} className="w-full resize-none rounded-lg border border-input bg-background px-2.5 py-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+          <Button
+            size="sm"
+            className="self-end"
+            disabled={!name.trim() || !description.trim() || !prompt.trim()}
+            onClick={() => {
+              send({ type: "agents.create", name: name.trim(), description: description.trim(), prompt: prompt.trim(), scope: "project" });
+              setOpen(false);
+              setName("");
+              setDescription("");
+              setPrompt("");
+            }}
+          >
+            Create
+          </Button>
+        </div>
+      ) : null}
+      {agents.length === 0 ? <Empty>No sub-agents.</Empty> : null}
+      {agents.map((agent) => (
+        <Row
+          key={agent.name}
+          icon={<BotIcon className="size-4" />}
+          title={agent.name}
+          badge={agent.read_only ? <Badge variant="outline" size="sm">read-only</Badge> : null}
+          detail={agent.description}
+          actions={
+            isHost && agent.scope !== null ? (
+              <Button size="icon-xs" variant="ghost-destructive" title="Remove" onClick={() => send({ type: "agents.remove", name: agent.name })}>
+                <Trash2Icon />
+              </Button>
+            ) : undefined
+          }
+        />
+      ))}
+    </>
+  );
+}
+
+function Rules({ projection, isHost, send }: DetailsProps) {
+  const [tool, setTool] = useState("bash");
+  const [pattern, setPattern] = useState("");
+  const [action, setAction] = useState<"allow" | "ask" | "deny">("allow");
+  const rules = projection.state.policy;
+  return (
+    <>
+      {isHost ? (
+        <div className="mb-4 flex flex-col gap-1.5">
+          <Heading title="Add a rule" />
+          <div className="flex gap-1.5">
+            <Field value={tool} onChange={setTool} placeholder="tool" mono />
+            <select value={action} onChange={(event) => setAction(event.target.value as typeof action)} className="h-8 rounded-lg border border-input bg-background px-2 text-xs">
+              <option value="allow">allow</option>
+              <option value="ask">ask</option>
+              <option value="deny">deny</option>
+            </select>
+          </div>
+          <Field value={pattern} onChange={setPattern} placeholder="pattern, like npm test*" mono />
+          <Button
+            size="sm"
+            className="self-end"
+            disabled={!tool.trim() || !pattern.trim()}
+            onClick={() => {
+              send({ type: "policy.add", tool: tool.trim(), pattern: pattern.trim(), action });
+              setPattern("");
+            }}
+          >
+            <PlusIcon /> Add
+          </Button>
+        </div>
+      ) : null}
+      <Heading title={`${rules.length} session rules`} />
+      {rules.length === 0 ? <Empty>No rules: actions follow the permission mode.</Empty> : null}
+      {rules.map((rule) => (
+        <Row
+          key={rule.id}
+          icon={<ScrollTextIcon className="size-4" />}
+          title={<span className="font-mono text-xs">{ruleLine(rule)}</span>}
+          actions={
+            isHost ? (
+              <Button size="icon-xs" variant="ghost-destructive" title="Remove" onClick={() => send({ type: "policy.remove", rule_id: rule.id })}>
+                <Trash2Icon />
+              </Button>
+            ) : undefined
+          }
+        />
+      ))}
+    </>
+  );
+}
+
+function UsagePane({ projection, isHost, send }: DetailsProps) {
+  const state: SessionState = projection.state;
+  const context = state.context;
+  const share = context && context.window > 0 ? Math.min(1, context.tokens / context.window) : null;
+  return (
+    <>
+      {context ? (
+        <div className="mb-4 rounded-xl border bg-card p-3">
+          <div className="mb-2 flex items-baseline justify-between text-xs">
+            <span className="font-medium">Context</span>
+            <span className="tabular-nums text-muted-foreground">
+              {shortTokens(context.tokens)} / {shortTokens(context.window)}
+            </span>
+          </div>
+          <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+            <div className={cn("h-full rounded-full", share !== null && share >= context.compact_at ? "bg-destructive" : "bg-primary")} style={{ width: `${Math.round((share ?? 0) * 100)}%` }} />
+          </div>
+          {isHost ? (
+            <Button size="xs" variant="ghost-muted" className="mt-2" onClick={() => send({ type: "context.compact" })}>
+              Compact now
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+      <Heading title="Tokens by model" />
+      {state.usage.length === 0 ? <Empty>Nothing spent yet.</Empty> : null}
+      {state.usage.map((line) => (
+        <Row
+          key={`${line.agent}:${line.model}:${line.role}`}
+          icon={<CoinsIcon className="size-4" />}
+          title={line.model || line.agent}
+          detail={`${line.role} · ${line.uses} calls · in ${shortTokens(line.usage.input_tokens)} · out ${shortTokens(line.usage.output_tokens)} · cache ${shortTokens(line.usage.cache_read_tokens)}`}
+        />
+      ))}
+    </>
+  );
+}
+
+function duration(span: Span): string {
+  if (span.ended_ms === null) return "running";
+  const ms = span.ended_ms - span.started_ms;
+  return ms < 1000 ? `${ms}ms` : `${(ms / 1000).toFixed(1)}s`;
+}
+
+const KIND: Record<string, string> = { run: "bg-primary", llm: "bg-violet-500", tool: "bg-emerald-500", approval: "bg-amber-500", agent: "bg-sky-500" };
+
+function Trace({ trace, onTrace }: DetailsProps) {
+  const [open, setOpen] = useState<string | null>(null);
+  const found = trace?.session ?? trace?.run ?? null;
+  const spans = found?.spans ?? [];
+  const bounds = useMemo(() => {
+    if (spans.length === 0) return null;
+    const start = Math.min(...spans.map((span) => span.started_ms));
+    const end = Math.max(...spans.map((span) => span.ended_ms ?? span.started_ms));
+    return { start, total: Math.max(1, end - start) };
+  }, [spans]);
+  const depth = (span: Span): number => {
+    let level = 0;
+    let parent = span.parent_id;
+    while (parent !== null && level < 6) {
+      level += 1;
+      parent = spans.find((item) => item.id === parent)?.parent_id ?? null;
+    }
+    return level;
+  };
+  return (
+    <>
+      <Heading
+        title={found ? `${spans.length} spans` : "What the agent did, step by step"}
+        action={
+          <Button size="xs" variant="ghost-muted" onClick={onTrace}>
+            {trace?.waiting ? <Spinner size="xs" /> : <RefreshCwIcon />} {found ? "Refresh" : "Load"}
+          </Button>
+        }
+      />
+      {!found && !trace?.waiting ? <Empty>Load the trace to see every model call, tool and approval with its timing.</Empty> : null}
+      <div className="flex flex-col gap-0.5">
+        {spans.map((span) => (
+          <div key={span.id}>
+            <button type="button" onClick={() => setOpen(open === span.id ? null : span.id)} className="flex w-full items-center gap-1.5 rounded-lg px-1.5 py-1 text-left hover:bg-accent/60" style={{ paddingInlineStart: 6 + depth(span) * 10 }}>
+              <ChevronRightIcon className={cn("size-3 shrink-0 text-muted-foreground transition", open === span.id && "rotate-90")} />
+              <span className={cn("size-1.5 shrink-0 rounded-full", KIND[span.kind] ?? "bg-muted-foreground", span.status === "error" && "bg-destructive")} />
+              <span className="min-w-0 flex-1 truncate text-xs">{span.name}</span>
+              <span className="shrink-0 font-mono text-3xs text-muted-foreground tabular-nums">{duration(span)}</span>
+            </button>
+            {bounds ? (
+              <div className="relative mx-1.5 h-1">
+                <div
+                  className={cn("absolute top-0 h-1 rounded-full opacity-60", KIND[span.kind] ?? "bg-muted-foreground")}
+                  style={{ left: `${((span.started_ms - bounds.start) / bounds.total) * 100}%`, width: `${Math.max(1, (((span.ended_ms ?? span.started_ms) - span.started_ms) / bounds.total) * 100)}%` }}
+                />
+              </div>
+            ) : null}
+            {open === span.id ? (
+              <div className="my-1 space-y-1.5 rounded-lg border bg-code p-2 font-mono text-3xs">
+                <p className="text-muted-foreground">
+                  {span.kind}
+                  {span.model ? ` · ${span.model}` : ""} · {span.status}
+                  {span.usage ? ` · in ${shortTokens(span.usage.input_tokens)} out ${shortTokens(span.usage.output_tokens)}` : ""}
+                </p>
+                {span.detail ? <pre className="whitespace-pre-wrap">{span.detail}</pre> : null}
+                {span.input ? <pre className="max-h-32 overflow-auto whitespace-pre-wrap text-foreground/80">{span.input.slice(0, 2000)}</pre> : null}
+                {span.output ? <pre className="max-h-32 overflow-auto whitespace-pre-wrap">{span.output.slice(0, 2000)}</pre> : null}
+                {span.error ? <pre className="whitespace-pre-wrap text-destructive-foreground">{span.error}</pre> : null}
+              </div>
+            ) : null}
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}

@@ -30,6 +30,70 @@ export interface TelegramStatus {
   error: string | null;
 }
 
+export interface Engine {
+  installed: boolean;
+  command: string;
+  problem: string | null;
+}
+
+export interface Account {
+  linked: boolean;
+  email: string | null;
+  expiresAt: string | null;
+}
+
+export interface LoginEvent {
+  url?: string;
+  code?: string;
+  email?: string;
+  error?: string;
+}
+
+export interface Readiness {
+  state: string;
+  detail: string;
+  command: string | null;
+}
+
+export interface Preset {
+  id: string;
+  label: string;
+  provider: string;
+  baseUrl: string;
+  needsKey: boolean;
+  editableUrl: boolean;
+  models: string[];
+  hint: string;
+  connection: string;
+  keyEnv: string[];
+  extra: string | null;
+  tool: string | null;
+  readiness: Readiness;
+  key: { set: boolean; source: string | null; last4: string | null };
+  saved: { preset: string; model: string } | null;
+}
+
+export interface AgentTool {
+  id: string;
+  label: string;
+  installed: boolean;
+  command: string;
+  canInstall: boolean;
+  login: string;
+}
+
+export interface Catalog {
+  presets: Preset[];
+  current: { preset: string; model: string };
+  local: { name: string; preset: string; baseUrl: string; models: string[] }[];
+  tools: AgentTool[];
+}
+
+export interface StepResult {
+  ok: boolean;
+  message: string;
+}
+
 export interface PluralDesktop {
   whoami(): Promise<{ name: string; platform: string }>;
   pickFolder(): Promise<{ folder: string; name: string } | null>;
@@ -41,6 +105,19 @@ export interface PluralDesktop {
   reveal(folder: string): Promise<string>;
   onMenu(listener: (action: string) => void): () => void;
   openUrl(url: string): Promise<void>;
+  engine(): Promise<{ engine: Engine; account: Account }>;
+  installEngine(): Promise<{ opened: boolean; command: string }>;
+  login(): Promise<void>;
+  loginCancel(): Promise<void>;
+  logout(): Promise<void>;
+  onLogin(listener: (event: LoginEvent) => void): () => void;
+  catalog(): Promise<Catalog>;
+  agentKey(provider: string, key: string): Promise<StepResult>;
+  agentForgetKey(provider: string): Promise<StepResult>;
+  agentUse(provider: string, model: string | null): Promise<StepResult>;
+  agentTest(provider: string, model: string | null): Promise<StepResult>;
+  agentInstall(part: string): Promise<StepResult>;
+  agentSignIn(tool: string): Promise<StepResult>;
   telegram(): Promise<TelegramStatus>;
   telegramConnect(token: string | null): Promise<TelegramStatus>;
   telegramDisconnect(): Promise<TelegramStatus>;

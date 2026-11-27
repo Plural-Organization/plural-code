@@ -13,6 +13,7 @@ import {
   type Feed,
   type JoinLink,
   type PluginAsked,
+  type SkillHit,
   type TraceFound,
   type Tone,
 } from "@plural/client";
@@ -39,6 +40,8 @@ export interface SessionView {
   asks: PluginAsked[];
   // The trace on screen, null while it is closed: one run's spans, and the whole session's.
   trace: Trace | null;
+  // The last skills.sh search, for the details panel.
+  skillHits: { query: string; hits: SkillHit[] } | null;
 }
 
 export interface Trace {
@@ -68,7 +71,7 @@ export interface Session extends SessionView {
 }
 
 export class SessionStore {
-  private view: SessionView = { projection: new Projection(), feed: emptyFeed(), connection: "connecting", invite: null, pictures: {}, asks: [], trace: null };
+  private view: SessionView = { projection: new Projection(), feed: emptyFeed(), connection: "connecting", invite: null, pictures: {}, asks: [], trace: null, skillHits: null };
   private readonly asked = new Set<string>();
   private readonly listeners = new Set<() => void>();
   private client: SessionClient | null = null;
@@ -160,21 +163,14 @@ export class SessionStore {
             this.update({ pictures: { ...this.view.pictures, [event.attachment_id]: url } });
             continue;
           }
+          if (event.type === "skills.found") {
+            this.update({ skillHits: { query: event.query, hits: event.hits } });
+            continue;
+          }
           if (event.type === "invite.created") {
             this.update({ invite: { link: event.link, role: event.role, expiresAt: event.expires_at, reusable: event.reusable } });
           }
-          this.update({
-            feed:
-              event.type === "skills.found"
-                ? withNotice(
-                    this.view.feed,
-                    "accent",
-                    event.hits.length === 0
-                      ? `skills.sh has nothing for "${event.query}"`
-                      : [`skills.sh results for "${event.query}"`, ...event.hits.map((hit) => `  ${hit.package}  ${hit.installs} installs`), "add one with /skills add <package> [--global]"].join("\n"),
-                  )
-                : absorb(this.view.feed, event, client.projection),
-          });
+          this.update({ feed: absorb(this.view.feed, event, client.projection) });
         }
       } catch (error) {
         if (alive) {

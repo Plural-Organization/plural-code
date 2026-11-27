@@ -12,7 +12,7 @@ import {
   routeOf,
   type JoinLink,
 } from "@plural/client";
-import { AtSignIcon, GlobeIcon, CheckIcon, ChevronDownIcon, CopyIcon, EllipsisIcon, FolderIcon, LinkIcon, PowerIcon, ShieldIcon, UsersIcon } from "lucide-react";
+import { AtSignIcon, GitForkIcon, GlobeIcon, PanelRightIcon, CheckIcon, ChevronDownIcon, CopyIcon, EllipsisIcon, FolderIcon, LinkIcon, PowerIcon, ShieldIcon, UsersIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { activity as activityOf } from "~/lib/activity";
 import { pluginHints, skillHints } from "~/lib/commands";
@@ -21,6 +21,7 @@ import { desktop, folderName, type Hosted } from "~/platform";
 import { useSession } from "~/session/useSession";
 import { useSubmit } from "~/session/useSubmit";
 import { Composer } from "./chat/Composer";
+import { DetailsPanel, type DetailsTab } from "./details/DetailsPanel";
 import { Requests } from "./chat/Requests";
 import { Avatar, Timeline } from "./chat/Timeline";
 import { LogoMark } from "./LogoMark";
@@ -66,6 +67,23 @@ function Connected({ link, hosted, title, name, onStop, onShare, onClosed }: Ses
   const running = state.run !== null;
   const meter = contextMeter(state);
   const others = Object.values(state.participants).filter((person) => person.id !== projection.meId);
+  const [details, setDetails] = useState<DetailsTab | null>(() => {
+    try {
+      return (localStorage.getItem("plural.desktop.details") as DetailsTab | null) ?? null;
+    } catch {
+      return null;
+    }
+  });
+  const showDetails = (tab: DetailsTab | null) => {
+    setDetails(tab);
+    try {
+      if (tab === null) localStorage.removeItem("plural.desktop.details");
+      else localStorage.setItem("plural.desktop.details", tab);
+    } catch {
+      // Only remembers whether the panel was open.
+    }
+    if (tab === "trace" && session.trace === null) session.openTrace("session");
+  };
   const scroller = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
 
@@ -99,7 +117,8 @@ function Connected({ link, hosted, title, name, onStop, onShare, onClosed }: Ses
   const placeholder = inMentionMode(state) ? `Message the room · @${AGENT_MENTION.label} asks the agent` : "Ask the agent anything · / for commands · @ to mention";
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="flex h-full min-h-0">
+      <div className="relative flex min-w-0 flex-1 flex-col">
       <header className="drag-region flex h-(--workspace-topbar-height) shrink-0 items-center gap-2 border-b px-(--workspace-gutter)">
         <div className="no-drag flex min-w-0 flex-1 items-center gap-2">
           <h1 className="min-w-0 truncate text-sm font-medium text-foreground">{title}</h1>
@@ -156,6 +175,9 @@ function Connected({ link, hosted, title, name, onStop, onShare, onClosed }: Ses
               </MenuPopup>
             </Menu>
           ) : null}
+          <Button size="icon-sm" variant={details !== null ? "outline" : "ghost"} title="Session details" onClick={() => showDetails(details === null ? "people" : null)}>
+            <PanelRightIcon />
+          </Button>
           <Menu>
             <MenuTrigger render={<Button size="icon-sm" variant="ghost" />}>
               <EllipsisIcon />
@@ -192,7 +214,15 @@ function Connected({ link, hosted, title, name, onStop, onShare, onClosed }: Ses
               <MenuItem onClick={() => void desktop().reveal(hosted.folder)}>
                 <FolderIcon /> Show the folder
               </MenuItem>
-              <MenuItem onClick={() => session.openTrace("session")}>Trace of this session</MenuItem>
+              <MenuItem onClick={() => showDetails("trace")}>Trace of this session</MenuItem>
+              <MenuItem onClick={() => showDetails("skills")}>Skills</MenuItem>
+              <MenuItem onClick={() => showDetails("plugins")}>Plugins</MenuItem>
+              <MenuItem onClick={() => showDetails("mcp")}>MCP servers</MenuItem>
+              {isHost ? (
+                <MenuItem onClick={() => send({ type: "session.fork" })}>
+                  <GitForkIcon /> Fork into a new session
+                </MenuItem>
+              ) : null}
               {isHost ? (
                 <MenuItem variant="destructive" onClick={onStop}>
                   <PowerIcon /> Stop hosting
@@ -276,6 +306,19 @@ function Connected({ link, hosted, title, name, onStop, onShare, onClosed }: Ses
           </>
         }
       />
+      </div>
+      {details !== null ? (
+        <DetailsPanel
+          tab={details}
+          onTab={showDetails}
+          projection={projection}
+          isHost={isHost}
+          send={send}
+          skillHits={session.skillHits}
+          trace={session.trace}
+          onTrace={() => session.openTrace("session")}
+        />
+      ) : null}
     </div>
   );
 }
