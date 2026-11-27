@@ -35,6 +35,7 @@ export function Onboarding({ setup, telegram, onFinish, onOpenFolder }: { setup:
 
   return (
     <div className="onboarding-stage relative flex h-full flex-col overflow-hidden">
+      <div className="pixel-grid" />
       <div className="drag-region flex h-(--workspace-topbar-height) shrink-0 items-center justify-center">
         <ol className="no-drag flex items-center gap-1.5">
           {STEPS.map((item, position) => (
@@ -60,10 +61,7 @@ export function Onboarding({ setup, telegram, onFinish, onOpenFolder }: { setup:
         <div className={cn("mx-auto flex min-h-full w-full flex-col justify-center px-6 py-8", step === "ai" ? "max-w-4xl" : "max-w-xl")}>
           {step === "welcome" ? (
             <div className="flex flex-col items-center gap-6 text-center">
-              <div className="relative">
-                <div className="absolute inset-0 -z-1 scale-150 rounded-full bg-primary/25 blur-3xl" />
-                <LogoMark className="size-20 text-foreground" />
-              </div>
+              <LogoMark className="size-20 text-foreground drop-shadow-[0_8px_24px_rgb(0_0_0/45%)]" />
               <div className="space-y-3">
                 <h1 className="text-4xl font-semibold tracking-tight text-balance">One coding agent. Your whole team.</h1>
                 <p className="mx-auto max-w-md text-base text-muted-foreground text-pretty">Plural runs the agent on your computer with your model. Teammates join the same session, prompt it, and every risky step waits for your yes.</p>

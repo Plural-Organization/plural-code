@@ -4,6 +4,8 @@
 @import "tailwindcss";
 @import "@fontsource-variable/inter";
 @import "@heroui/styles";
+@import "@fontsource/geist-mono/400.css";
+@import "@fontsource/geist-mono/500.css";
 
 @custom-variant dark (&:is(.dark, .dark *));
 @custom-variant light (&:not(.dark, .dark *));
@@ -94,11 +96,26 @@
 }
 
 /* Font tokens live outside the inline theme so utilities reference the variables. */
+@font-face {
+  font-family: "Satoshi";
+  src: url("./assets/fonts/satoshi-500.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Satoshi";
+  src: url("./assets/fonts/satoshi-700.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+
 @theme {
+  /* Headings in Satoshi, as on plrl.host; code in Geist Mono. */
+  --font-display: "Satoshi", "Inter Variable", system-ui, sans-serif;
   --font-sans:
     -apple-system, BlinkMacSystemFont, "Inter Variable", "Segoe UI", system-ui, sans-serif;
   --font-mono:
-    ui-monospace, "SF Mono", "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+    "Geist Mono", ui-monospace, "SF Mono", "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
 }
 
 @theme inline {
@@ -446,12 +463,14 @@
     /* The canvas is true black, matching the sidebar. Raised surfaces keep the tone they had
        over neutral-950, so cards, popovers, and the composer still lift. Borders and hover
        states provide separation without milky gray fills. */
-    --background: #000;
-    --surface-raised: color-mix(in srgb, var(--color-neutral-950) 97%, var(--color-white));
+    /* Off-black with the slight violet tint of plrl.host, not pure #000. */
+    --background: oklch(0.155 0.004 286);
+    --app-chrome-background: oklch(0.12 0.004 286);
+    --surface-raised: oklch(0.19 0.005 286);
     --foreground: var(--color-neutral-100);
-    --card: color-mix(in srgb, var(--color-neutral-950) 97%, var(--color-white));
+    --card: oklch(0.19 0.005 286);
     --card-foreground: var(--color-neutral-100);
-    --popover: color-mix(in srgb, var(--color-neutral-950) 97%, var(--color-white));
+    --popover: oklch(0.21 0.005 286);
     --popover-foreground: var(--color-neutral-100);
     --primary: oklch(0.571 0.21 264);
     --secondary: --alpha(var(--color-white) / 3%);
@@ -461,7 +480,7 @@
     --accent: --alpha(var(--color-white) / 4%);
     --accent-foreground: var(--color-neutral-100);
     /* A user turn sits above the composer tone, level with the selected sidebar row. */
-    --message-surface: color-mix(in srgb, var(--color-neutral-950) 92%, var(--color-white));
+    --message-surface: oklch(0.235 0.006 286);
     --error: color-mix(in srgb, var(--color-red-500) 90%, var(--color-white));
     --error-foreground: var(--color-red-400);
     --tool-error-icon: #fca5a5;
@@ -474,7 +493,7 @@
     --warning-foreground: var(--color-amber-400);
     --warning-surface: color-mix(in srgb, var(--warning) 16%, transparent);
     --update-foreground: var(--color-blue-400);
-    --sidebar: var(--card);
+    --sidebar: var(--app-chrome-background);
     --sidebar-control-surface: var(--muted);
     --sidebar-row-hover: var(--accent);
     --sidebar-row-active: var(--accent);
@@ -510,9 +529,9 @@
   --sidebar-stage-fade: var(--sidebar);
 
   @variant dark {
-    --background: #000;
+    --background: oklch(0.12 0.004 286);
     --foreground: #f1f3f7;
-    --card: #000;
+    --card: oklch(0.12 0.004 286);
     --card-foreground: var(--foreground);
     --accent: #191a1d;
     --accent-foreground: #f7f9ff;
@@ -823,8 +842,7 @@ body {
 /* The first-run stage: a soft wash of the primary colour from the top, over the grain. */
 .onboarding-stage {
   background:
-    radial-gradient(80% 55% at 50% -10%, color-mix(in srgb, var(--primary) 16%, transparent), transparent 70%),
-    radial-gradient(40% 40% at 100% 100%, color-mix(in srgb, var(--color-violet-500) 8%, transparent), transparent 70%),
+    radial-gradient(60% 45% at 50% -5%, color-mix(in srgb, var(--foreground) 7%, transparent), transparent 70%),
     var(--background);
 }
 .onboarding-stage::before {
@@ -941,4 +959,62 @@ body {
 .dark .hero {
   --segment: color-mix(in srgb, var(--color-white) 12%, transparent);
   --default: color-mix(in srgb, var(--color-white) 7%, transparent);
+}
+
+
+/* Headings read in the display face. */
+:where(h1, h2, .font-display) {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+  text-wrap-style: balance;
+}
+
+/* The landing's pixel grid: texture without colour, echoing the pixel logo. */
+.pixel-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(color-mix(in srgb, var(--foreground) 9%, transparent) 1px, transparent 1.2px);
+  background-size: 18px 18px;
+  mask-image: radial-gradient(ellipse 70% 62% at 50% 40%, black, transparent 100%);
+}
+
+/* Raised, tactile controls: a lit top edge, a shade at the bottom, and a press that sinks. */
+.tactile {
+  background-image: linear-gradient(to bottom, rgb(255 255 255 / 16%), transparent 55%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 28%),
+    inset 0 -1px 0 rgb(0 0 0 / 18%),
+    0 1px 0 color-mix(in oklab, var(--primary) 55%, black),
+    0 3px 10px -3px color-mix(in oklab, var(--primary) 60%, transparent);
+  transition: transform 120ms ease, box-shadow 120ms ease, filter 120ms ease;
+}
+.tactile:not(:disabled):hover {
+  filter: brightness(1.06);
+}
+.tactile:not(:disabled):active,
+.tactile[data-pressed] {
+  transform: translateY(1px);
+  box-shadow:
+    inset 0 1px 2px rgb(0 0 0 / 22%),
+    0 0 0 color-mix(in oklab, var(--primary) 55%, black);
+}
+.tactile-quiet {
+  background-image: linear-gradient(to bottom, color-mix(in srgb, var(--foreground) 5%, transparent), transparent 60%);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--foreground) 7%, transparent),
+    0 1px 0 rgb(0 0 0 / 28%),
+    0 2px 6px -2px rgb(0 0 0 / 30%);
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+.tactile-quiet:not(:disabled):active,
+.tactile-quiet[data-pressed] {
+  transform: translateY(1px);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 25%);
+}
+:root:not(.dark) .tactile-quiet {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 80%),
+    0 1px 0 rgb(0 0 0 / 8%),
+    0 2px 5px -2px rgb(0 0 0 / 12%);
 }

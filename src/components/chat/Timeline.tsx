@@ -13,7 +13,7 @@ import {
   WrenchIcon,
   XIcon,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { cn } from "~/lib/utils";
 import { Spinner } from "../ui/spinner";
 import { Markdown } from "./Markdown";
@@ -22,19 +22,30 @@ import type { Activity as Current } from "~/lib/activity";
 
 type Item<K extends FeedItem["kind"]> = Extract<FeedItem, { kind: K }>;
 
-function initials(name: string): string {
-  return name.trim().slice(0, 1).toUpperCase() || "?";
+// Everyone gets a soft orb of colour, the same one every time for the same person, as on plrl.host.
+const ORBS: [string, string, string][] = [
+  ["#b4e1ee", "#35b6e6", "#6c63f2"],
+  ["#b6ecd0", "#3fcf8e", "#2f7fe0"],
+  ["#d9c8f5", "#a56cf0", "#5b45e6"],
+  ["#f7d9bd", "#f59a4a", "#e0503a"],
+  ["#f6c9d6", "#ee6a9a", "#a13fd8"],
+  ["#f3ecb4", "#e8c53a", "#39b57a"],
+  ["#c5d4f7", "#5a86f0", "#30c4c0"],
+  ["#f4c7bd", "#ea6a4f", "#d9367a"],
+  ["#c9f0e6", "#34c7a8", "#8a5cf0"],
+  ["#e6d3f2", "#c76ee0", "#ec6a7a"],
+  ["#d6e9b8", "#8ccb45", "#2fa8c9"],
+];
+
+export function orbFor(seed: string): CSSProperties {
+  let hash = 0;
+  for (const char of seed) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  const [base, middle, core] = ORBS[hash % ORBS.length]!;
+  return { background: `radial-gradient(circle at ${54 + (hash % 24)}% ${58 + (hash % 19)}%, ${core} 0, ${middle} 34%, transparent 68%), ${base}` };
 }
 
-const HUES = ["bg-sky-500", "bg-violet-500", "bg-emerald-500", "bg-amber-500", "bg-rose-500", "bg-fuchsia-500", "bg-teal-500"];
-
 export function Avatar({ name, className }: { name: string; className?: string }) {
-  const hue = HUES[[...name].reduce((sum, char) => sum + char.charCodeAt(0), 0) % HUES.length];
-  return (
-    <span className={cn("inline-flex size-5 shrink-0 items-center justify-center rounded-full text-3xs font-semibold text-white", hue, className)} title={name}>
-      {initials(name)}
-    </span>
-  );
+  return <span className={cn("inline-block size-5 shrink-0 rounded-full shadow-[inset_0_1px_1px_rgb(255_255_255/45%),0_1px_2px_rgb(0_0_0/30%)]", className)} style={orbFor(name)} title={name} aria-hidden />;
 }
 
 function UserRow({ item, mine }: { item: Item<"user">; mine: boolean }) {

@@ -1,4 +1,4 @@
-import { AlertTriangleIcon, BotIcon, FolderPlusIcon, SettingsIcon, UsersIcon } from "lucide-react";
+import { AlertTriangleIcon, ArrowRightIcon, BotIcon, ChevronRightIcon, FolderPlusIcon, UsersIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AppSidebar, type Project } from "./components/AppSidebar";
 import { ErrorBoundary } from "./components/ErrorBoundary";
@@ -7,12 +7,14 @@ import { SessionView } from "./components/SessionView";
 import { ProviderLogo } from "./components/ProviderLogo";
 import { Onboarding } from "./components/setup/Onboarding";
 import { Settings } from "./components/setup/Settings";
-import { useTelegram } from "./components/TelegramDialog";
+import { TelegramMark, useTelegram } from "./components/TelegramDialog";
+import { Avatar } from "./components/chat/Timeline";
+import { cn } from "./lib/utils";
 import { markOnboarded, onboarded, useSetup } from "./state/setup";
 import { shareDefault } from "./state/share";
 import { Button } from "./components/ui/button";
 import { Spinner } from "./components/ui/spinner";
-import { desktop, reason, type Hosted, type SavedSession } from "./platform";
+import { ago, desktop, folderName, reason, type Hosted, type SavedSession, type TelegramStatus } from "./platform";
 
 const FOLDERS_KEY = "plural.desktop.folders";
 
@@ -44,7 +46,7 @@ export function App() {
   const setup = useSetup();
   const telegram = useTelegram();
   const [touring, setTouring] = useState(() => !onboarded());
-  const [settings, setSettings] = useState<null | "account" | "connectors" | "ai">(null);
+  const [settings, setSettings] = useState<null | "account" | "connectors" | "ai" | "sharing">(null);
 
   const refresh = useCallback(async () => {
     const api = desktop();
@@ -76,7 +78,7 @@ export function App() {
       if (session.workspace === null) continue;
       project(session.workspace).threads.push({
         room: session.room,
-        title: session.title || "Untitled session",
+        title: !session.title || session.title.startsWith("(no prompt") ? "New session" : session.title,
         updatedAt: session.updated_at,
         running: running.has(session.room),
         starting: starting?.room === session.room,
@@ -149,7 +151,8 @@ export function App() {
   );
 
   const current = hosted.find((entry) => entry.room === active) ?? null;
-  const title = sessions.find((entry) => entry.room === active)?.title || "New session";
+  const rawTitle = sessions.find((entry) => entry.room === active)?.title ?? "";
+  const title = !rawTitle || rawTitle.startsWith("(no prompt") ? "New session" : rawTitle;
 
   // Without the engine nothing runs, so its step shows until it is there, tour or not.
   const needsEngine = !setup.loading && setup.engine !== null && !setup.engine.installed;
@@ -228,7 +231,14 @@ export function App() {
         ) : (
           <Welcome
             agent={agent === null ? null : { id: agent.id, label: agent.label, ready: agent.readiness.state === "ready" }}
+            account={setup.account}
+            telegram={telegram}
+            recent={sessions
+              .filter((entry) => entry.workspace !== null && entry.prompts > 0)
+              .slice(0, 3)
+              .map((entry) => ({ room: entry.room, folder: entry.workspace!, title: entry.title, updatedAt: entry.updated_at }))}
             onOpenFolder={() => void openFolder()}
+            onOpen={open}
             onSettings={(section) => setSettings(section)}
           />
         )}
@@ -237,42 +247,125 @@ export function App() {
   );
 }
 
-function Welcome({ agent, onOpenFolder, onSettings }: { agent: { id: string; label: string; ready: boolean } | null; onOpenFolder: () => void; onSettings: (section: "ai" | "connectors" | "account") => void }) {
+interface Recent {
+  room: string;
+  folder: string;
+  title: string;
+  updatedAt: string;
+}
+
+function Welcome({
+  agent,
+  account,
+  telegram,
+  recent,
+  onOpenFolder,
+  onOpen,
+  onSettings,
+}: {
+  agent: { id: string; label: string; ready: boolean } | null;
+  account: { linked: boolean; email: string | null } | null;
+  telegram: TelegramStatus | null;
+  recent: Recent[];
+  onOpenFolder: () => void;
+  onOpen: (folder: string, room: string) => void;
+  onSettings: (section: "ai" | "connectors" | "account" | "sharing") => void;
+}) {
+  const share = shareDefault();
   return (
-    <div className="drag-region relative flex h-full flex-col items-center justify-center gap-8 overflow-hidden px-6 text-center">
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(60%_100%_at_50%_0%,color-mix(in_srgb,var(--primary)_18%,transparent),transparent)]" />
-      <div className="relative flex flex-col items-center gap-4">
-        <LogoMark className="size-14 text-foreground" />
-        <div className="space-y-2">
-          <h1 className="text-3xl font-semibold tracking-tight">What are we building?</h1>
-          <p className="max-w-md text-sm text-muted-foreground">Open a project and start a session. Your team joins it with one link; you approve what the agent does.</p>
-        </div>
-        <Button size="lg" className="no-drag h-11 rounded-xl px-6" onClick={onOpenFolder}>
-          <FolderPlusIcon /> Open a project folder
-        </Button>
+    <div className="@container relative h-full min-h-0 overflow-y-auto">
+      <div className="pixel-grid" />
+      <div className="drag-region absolute inset-x-0 top-0 h-(--workspace-topbar-height)" />
+      <div className="relative flex min-h-full">
+      <div className="relative m-auto grid w-full max-w-5xl grid-cols-1 items-center gap-8 px-7 py-8 @xl:grid-cols-[minmax(0,1fr)_minmax(0,17rem)] @4xl:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] @2xl:gap-10">
+        <section className="flex min-w-0 flex-col gap-5">
+          <LogoMark className="size-10 text-foreground" />
+          <div className="space-y-3">
+            <h1 className="text-3xl font-bold leading-[1.05] text-foreground @4xl:text-4xl">
+              What are we
+              <br />
+              <span className="text-muted-foreground">building today?</span>
+            </h1>
+            <p className="max-w-[44ch] text-sm leading-relaxed text-muted-foreground">Open a project and start a session. Your team joins with one link, prompts the same agent, and you approve what it does.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="lg" className="no-drag h-10 rounded-xl px-5" onClick={onOpenFolder}>
+              <FolderPlusIcon /> Open a project folder
+            </Button>
+            <span className="text-xs text-muted-foreground">or press ⌘N</span>
+          </div>
+          {recent.length > 0 ? (
+            <div className="flex min-w-0 flex-col gap-1">
+              <p className="text-xs font-medium text-muted-foreground">Continue where you left off</p>
+              {recent.map((item) => (
+                <button
+                  key={item.room}
+                  type="button"
+                  onClick={() => onOpen(item.folder, item.room)}
+                  className="group flex min-w-0 items-center gap-3 rounded-xl px-2 py-2 text-left transition hover:bg-accent"
+                >
+                  <Avatar name={item.room} className="size-7" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm">{item.title}</span>
+                    <span className="block truncate text-2xs text-muted-foreground">
+                      {folderName(item.folder)} · {ago(item.updatedAt)} ago
+                    </span>
+                  </span>
+                  <ArrowRightIcon className="size-4 shrink-0 text-muted-foreground opacity-0 transition group-hover:translate-x-0.5 group-hover:opacity-100" />
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </section>
+        <aside className="flex min-w-0 flex-col gap-2 self-center">
+          <p className="px-1 text-xs font-medium text-muted-foreground">This computer</p>
+          <div className="flex flex-col divide-y overflow-hidden rounded-2xl border bg-card/80 backdrop-blur-sm">
+            <StatusRow
+              icon={agent ? <ProviderLogo id={agent.id} label={agent.label} size={28} /> : <BotIcon className="size-5" />}
+              title={agent ? agent.label : "Pick an AI"}
+              note={agent ? (agent.ready ? "Runs new sessions" : "Needs setting up") : "Claude Code, Codex, API keys…"}
+              tone={agent?.ready ? "ok" : "warn"}
+              onClick={() => onSettings("ai")}
+            />
+            <StatusRow
+              icon={<Avatar name={account?.email ?? "you"} className="size-7" />}
+              title={account?.linked ? (account.email ?? "Signed in") : "Not signed in"}
+              note={account?.linked ? "Plural account" : "Sign in to share through the relay"}
+              tone={account?.linked ? "ok" : "warn"}
+              onClick={() => onSettings("account")}
+            />
+            <StatusRow
+              icon={<TelegramMark className="size-7" />}
+              title="Telegram"
+              note={telegram?.state === "on" ? `@${telegram.bot}` : "Prompt sessions from chat"}
+              tone={telegram?.state === "on" ? "ok" : "off"}
+              onClick={() => onSettings("connectors")}
+            />
+            <StatusRow
+              icon={<span className="flex size-7 items-center justify-center rounded-full bg-accent text-foreground"><UsersIcon className="size-4" /></span>}
+              title={share === "relay" ? "Relay sharing" : "This computer only"}
+              note={share === "relay" ? "Invites work anywhere" : "Invites work here only"}
+              tone="ok"
+              onClick={() => onSettings("sharing")}
+            />
+          </div>
+        </aside>
       </div>
-      <div className="no-drag relative grid w-full max-w-2xl grid-cols-3 gap-3">
-        <Tile
-          icon={agent ? <ProviderLogo id={agent.id} label={agent.label} size={28} /> : <BotIcon className="size-5" />}
-          title={agent ? agent.label : "Pick an AI"}
-          note={agent ? (agent.ready ? "The agent for new sessions" : "Needs setting up") : "Claude Code, Codex, API keys…"}
-          onClick={() => onSettings("ai")}
-        />
-        <Tile icon={<UsersIcon className="size-5" />} title="Work together" note="Invite from a session's header" onClick={onOpenFolder} />
-        <Tile icon={<SettingsIcon className="size-5" />} title="Connectors" note="Prompt sessions from Telegram" onClick={() => onSettings("connectors")} />
       </div>
     </div>
   );
 }
 
-function Tile({ icon, title, note, onClick }: { icon: React.ReactNode; title: string; note: string; onClick: () => void }) {
+function StatusRow({ icon, title, note, tone, onClick }: { icon: React.ReactNode; title: string; note: string; tone: "ok" | "warn" | "off"; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="flex flex-col items-start gap-3 rounded-2xl border bg-card p-4 text-left transition hover:-translate-y-0.5 hover:border-foreground/20 hover:shadow-md">
-      <span className="flex size-9 items-center justify-center rounded-xl bg-accent text-foreground">{icon}</span>
-      <span>
-        <span className="block text-sm font-medium">{title}</span>
-        <span className="block text-xs text-muted-foreground">{note}</span>
+    <button type="button" onClick={onClick} className="no-drag group flex min-w-0 items-center gap-3 px-3 py-2.5 text-left transition hover:bg-accent/60">
+      {icon}
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-medium">{title}</span>
+        <span className="block truncate text-2xs text-muted-foreground">{note}</span>
       </span>
+      <span className={cn("size-1.5 shrink-0 rounded-full", tone === "ok" ? "bg-success" : tone === "warn" ? "bg-warning" : "bg-muted-foreground/40")} />
+      <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground transition group-hover:translate-x-0.5" />
     </button>
   );
 }

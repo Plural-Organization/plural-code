@@ -3,6 +3,7 @@
 import { CheckCircle2Icon, ExternalLinkIcon, LogOutIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { desktop, type Account, type LoginEvent } from "~/platform";
+import { Avatar } from "../chat/Timeline";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 
@@ -40,7 +41,7 @@ export function AccountCard({ account, onChanged }: { account: Account | null; o
   if (account?.linked) {
     return (
       <div className="flex items-center gap-3 rounded-2xl border bg-card p-4">
-        <span className="flex size-10 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">{(account.email ?? "?").slice(0, 1).toUpperCase()}</span>
+        <Avatar name={account.email ?? "you"} className="size-10" />
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-1.5 text-sm font-medium">
             <CheckCircle2Icon className="size-4 text-success" /> Signed in
