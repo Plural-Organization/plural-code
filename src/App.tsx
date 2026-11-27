@@ -9,6 +9,7 @@ import { useAppearance } from "./state/appearance";
 import { LogoMark } from "./components/LogoMark";
 import { SessionView } from "./components/SessionView";
 import { ProviderLogo } from "./components/ProviderLogo";
+import { Intro, introSeen } from "./components/Intro";
 import { Onboarding } from "./components/setup/Onboarding";
 import { Settings, type Section as SettingsSection } from "./components/setup/Settings";
 import { TelegramMark, useTelegram } from "./components/TelegramDialog";
@@ -81,6 +82,8 @@ export function App() {
   }, [toggleSidebar]);
   const telegram = useTelegram();
   const [touring, setTouring] = useState(() => !onboarded());
+  const [intro, setIntro] = useState(() => !introSeen());
+  const endIntro = useCallback(() => setIntro(false), []);
   const [settings, setSettings] = useState<null | SettingsSection>(null);
 
   const refresh = useCallback(async () => {
@@ -239,6 +242,7 @@ export function App() {
           }}
           onOpenFolder={() => void openFolder()}
         />
+        {intro ? <Intro onDone={endIntro} /> : null}
       </div>
     );
   }
@@ -247,6 +251,7 @@ export function App() {
 
   return (
     <SetupContext.Provider value={setup}>
+    {intro ? <Intro onDone={endIntro} /> : null}
     <div className="flex h-full bg-sidebar">
       {sidebarHidden ? (
         <div className={cn("drag-region flex shrink-0 flex-col items-center gap-1 pt-2", me?.platform === "darwin" ? "w-[5.5rem] pt-11" : "w-12")}>
