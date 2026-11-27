@@ -10,7 +10,8 @@
     "dev": "node scripts/dev.mjs",
     "build": "vite build && node scripts/build-electron.mjs",
     "start": "npm run build && electron .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "dist:mac": "npm run build && electron-builder --mac"
   },
   "dependencies": {
     "@base-ui/react": "^1.0.0",
@@ -32,9 +33,65 @@
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^5.0.0",
     "electron": "44.10.1",
+    "electron-builder": "26.18.1",
     "esbuild": "^0.25.0",
     "tailwindcss": "^4.1.0",
     "typescript": "5.6.3",
     "vite": "^7.1.0"
+  },
+  "build": {
+    "appId": "host.plrl.desktop",
+    "productName": "Plural",
+    "copyright": "Plural",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**",
+      "dist-electron/**",
+      "package.json",
+      "!node_modules/**"
+    ],
+    "asar": true,
+    "npmRebuild": false,
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "icon": "build/icon.icns",
+      "category": "public.app-category.developer-tools",
+      "identity": "-",
+      "darkModeSupport": true,
+      "hardenedRuntime": false
+    },
+    "dmg": {
+      "title": "Plural",
+      "icon": "build/icon.icns",
+      "background": "build/background.png",
+      "window": {
+        "width": 540,
+        "height": 380
+      },
+      "iconSize": 96,
+      "contents": [
+        {
+          "x": 140,
+          "y": 172,
+          "type": "file"
+        },
+        {
+          "x": 400,
+          "y": 172,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ]
+    }
   }
 }

@@ -163,6 +163,9 @@ ipcMain.handle("plural:telegram-forget", () => telegram?.forget());
 nativeTheme.on("updated", () => main?.setBackgroundColor(backgroundColor()));
 
 app.whenReady().then(() => {
+  // The packaged app carries its icon in the bundle; while developing, give the dock the same one.
+  const devIcon = join(__dirname, "..", "build", "icon.png");
+  if (!app.isPackaged && process.platform === "darwin" && existsSync(devIcon)) app.dock?.setIcon(devIcon);
   menu();
   main = createWindow();
   telegram = new TelegramBridge(join(app.getPath("userData"), "telegram-token.bin"), (status) => main?.webContents.send("plural:telegram-status", status));
