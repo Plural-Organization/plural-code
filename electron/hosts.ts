@@ -98,6 +98,19 @@ export class Hosts {
     return this.describe(handle.room, entry);
   }
 
+  /** Switches the agent of a running session, as the terminal's model picker does. */
+  async configure(room: string, preset: string, model: string | null): Promise<{ ok: boolean; error?: string }> {
+    const entry = this.running.get(room);
+    if (entry === undefined) return { ok: false, error: "the session is not running" };
+    const settings = loadSettings();
+    setPresets(await entry.handle.control.catalog());
+    const plan = planAgent({ ...settings, agent: { ...(settings.agentChoices[preset as keyof typeof settings.agentChoices] ?? { preset, model: "", baseUrl: "", contextWindow: "" }), preset: preset as never, ...(model ? { model } : {}) } }, loadKeys(), { provider: null, model: null, effort: null });
+    if (plan.problem !== null) return { ok: false, error: plan.problem };
+    if (plan.choice === null) return { ok: true };
+    const applied = await entry.handle.control.configure(toConfig(plan.choice, plan.key));
+    return applied.ok ? { ok: true } : { ok: false, error: applied.error ?? "the host refused it" };
+  }
+
   async stop(room: string): Promise<void> {
     const entry = this.running.get(room);
     if (entry === undefined) return;

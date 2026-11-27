@@ -1,7 +1,7 @@
 // The session's details beside the chat, as T3 Code's thread details panel sits beside a thread:
 // who is here, and what the agent can use (skills, plugins, MCP servers, sub-agents, rules), what
 // it spent, and the trace of what it did.
-import { label, ruleLine, shortTokens, type Command, type Projection, type SessionState, type SkillHit, type Span, type TraceFound } from "@plural/client";
+import { label, ruleLine, shortTokens, type FeedItem, type Command, type Projection, type SessionState, type SkillHit, type Span, type TraceFound } from "@plural/client";
 import {
   ActivityIcon,
   BlocksIcon,
@@ -28,6 +28,9 @@ import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 import { ResizeHandle } from "../ResizeHandle";
+import { CONNECTORS } from "~/lib/connectors";
+import { McpStore } from "./McpStore";
+import { CrewStage } from "./Crew";
 
 export type DetailsTab = "people" | "skills" | "plugins" | "mcp" | "agents" | "rules" | "usage" | "trace";
 
@@ -52,6 +55,7 @@ interface DetailsProps {
   trace: { run: TraceFound | null; session: TraceFound | null; waiting: boolean } | null;
   onTrace: () => void;
   onClose: () => void;
+  items: FeedItem[];
   width: number;
   onWidth: (width: number) => void;
 }
@@ -279,6 +283,7 @@ function Plugins({ projection, isHost, send }: DetailsProps) {
 }
 
 function Mcp({ projection, isHost, send }: DetailsProps) {
+  const [store, setStore] = useState(false);
   const [name, setName] = useState("");
   const [target, setTarget] = useState("");
   const servers = projection.state.mcp;
@@ -294,8 +299,37 @@ function Mcp({ projection, isHost, send }: DetailsProps) {
   return (
     <>
       {isHost ? (
+        <>
+          <button
+            type="button"
+            onClick={() => setStore(true)}
+            className="group mb-4 flex w-full items-center gap-3 overflow-hidden rounded-2xl bg-[radial-gradient(120%_120%_at_0%_0%,color-mix(in_srgb,var(--primary)_28%,transparent),transparent_60%)] p-3 text-left ring-1 ring-foreground/10 transition hover:ring-primary/50"
+          >
+            <span className="flex -space-x-1.5">
+              {CONNECTORS.slice(0, 4).map((connector) => (
+                <span key={connector.id} className="flex size-7 items-center justify-center rounded-lg bg-white ring-2 ring-card">
+                  {connector.icon ? (
+                    <svg viewBox="0 0 24 24" className="size-4" fill={Number.parseInt(connector.icon.hex, 16) < 0x333333 ? "#000" : `#${connector.icon.hex}`}>
+                      <path d={connector.icon.path} />
+                    </svg>
+                  ) : (
+                    <span className="text-xs font-bold text-black">{connector.name[0]}</span>
+                  )}
+                </span>
+              ))}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-medium">Browse the MCP store</span>
+              <span className="block text-2xs text-muted-foreground">Context7, GitHub, Linear, Notion, Higgsfield and more</span>
+            </span>
+            <ChevronRightIcon className="size-4 text-muted-foreground transition group-hover:translate-x-0.5" />
+          </button>
+          <McpStore open={store} onOpenChange={setStore} servers={projection.state.mcp} send={send} />
+        </>
+      ) : null}
+      {isHost ? (
         <div className="mb-4 flex flex-col gap-1.5">
-          <Heading title="Add an MCP server" />
+          <Heading title="Add by hand" />
           <Field value={name} onChange={setName} placeholder="name" mono />
           <Field value={target} onChange={setTarget} placeholder="https://… or npx -y @scope/server" mono />
           <Button size="sm" className="self-end" onClick={add}>
@@ -333,7 +367,7 @@ function Mcp({ projection, isHost, send }: DetailsProps) {
   );
 }
 
-function Agents({ projection, isHost, send }: DetailsProps) {
+function Agents({ projection, isHost, send, items }: DetailsProps) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -341,6 +375,7 @@ function Agents({ projection, isHost, send }: DetailsProps) {
   const agents = projection.state.agents;
   return (
     <>
+      <CrewStage agents={agents} items={items} />
       <Heading
         title={`${agents.length} sub-agents`}
         action={

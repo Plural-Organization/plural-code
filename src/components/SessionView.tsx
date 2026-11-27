@@ -21,6 +21,8 @@ import { desktop, folderName, type Hosted } from "~/platform";
 import { useSession } from "~/session/useSession";
 import { useSubmit } from "~/session/useSubmit";
 import { Composer } from "./chat/Composer";
+import { ModelPicker } from "./chat/ModelPicker";
+import { CrewStrip } from "./details/Crew";
 import { DetailsPanel, type DetailsTab } from "./details/DetailsPanel";
 import { Requests } from "./chat/Requests";
 import { Avatar, Timeline } from "./chat/Timeline";
@@ -40,6 +42,7 @@ interface SessionViewProps {
   onShare: () => void;
   onRestart: () => Promise<void>;
   onDelete: () => void;
+  onOpenSettings: () => void;
   onClosed: (reason: string) => void;
 }
 
@@ -49,7 +52,7 @@ export function SessionView(props: SessionViewProps) {
   return <Connected key={props.hosted.hostLink} link={link} {...props} />;
 }
 
-function Connected({ link, hosted, title, name, onStop, onShare, onRestart, onDelete, onClosed }: SessionViewProps & { link: JoinLink }) {
+function Connected({ link, hosted, title, name, onStop, onShare, onRestart, onDelete, onOpenSettings, onClosed }: SessionViewProps & { link: JoinLink }) {
   const closed = useRef(onClosed);
   closed.current = onClosed;
   const session = useSession(link, name, (reason) => closed.current(reason));
@@ -150,9 +153,7 @@ function Connected({ link, hosted, title, name, onStop, onShare, onRestart, onDe
           banner={<Requests state={state} isHost={isHost} asks={session.asks} send={send} answer={session.answer} />}
           footer={
             <>
-              <span className="max-w-48 truncate rounded-md px-1.5 py-0.5 text-foreground/80" title="The model this session runs">
-                {state.agent}
-              </span>
+  <ModelPicker room={hosted.room} agent={state.agent} disabled={!isHost || connection !== "online"} onDone={(text) => setFlash(text)} onSetUp={onOpenSettings} />
               {isHost ? (
                 <Menu>
                   <MenuTrigger render={<Button size="xs" variant="ghost-muted" />}>
@@ -364,6 +365,7 @@ function Connected({ link, hosted, title, name, onStop, onShare, onRestart, onDe
         </div>
       ) : null}
 
+      {empty ? null : <CrewStrip items={feed.items} />}
       {empty ? null : composerView}
       </div>
       {details !== null ? (
@@ -377,6 +379,7 @@ function Connected({ link, hosted, title, name, onStop, onShare, onRestart, onDe
           trace={session.trace}
           onTrace={() => session.openTrace("session")}
           onClose={() => showDetails(null)}
+          items={feed.items}
           width={detailsWidth}
           onWidth={setDetailsWidth}
         />

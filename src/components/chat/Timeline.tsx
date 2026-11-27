@@ -23,7 +23,7 @@ import type { Activity as Current } from "~/lib/activity";
 type Item<K extends FeedItem["kind"]> = Extract<FeedItem, { kind: K }>;
 
 // Everyone gets a soft orb of colour, the same one every time for the same person, as on plrl.host.
-const ORBS: [string, string, string][] = [
+export const ORBS: [string, string, string][] = [
   ["#b4e1ee", "#35b6e6", "#6c63f2"],
   ["#b6ecd0", "#3fcf8e", "#2f7fe0"],
   ["#d9c8f5", "#a56cf0", "#5b45e6"],
@@ -36,6 +36,11 @@ const ORBS: [string, string, string][] = [
   ["#e6d3f2", "#c76ee0", "#ec6a7a"],
   ["#d6e9b8", "#8ccb45", "#2fa8c9"],
 ];
+
+export function orbStyle(index: number, hash = index * 7): CSSProperties {
+  const [base, middle, core] = ORBS[index % ORBS.length]!;
+  return { background: `radial-gradient(circle at ${54 + (hash % 24)}% ${58 + (hash % 19)}%, ${core} 0, ${middle} 34%, transparent 68%), ${base}` };
+}
 
 export function orbFor(seed: string): CSSProperties {
   let hash = 0;

@@ -107,6 +107,16 @@ ipcMain.handle("plural:sessions", () => hosts.sessions());
 ipcMain.handle("plural:hosted", () => hosts.list());
 ipcMain.handle("plural:start", (_event, folder: string, resume: string | null, share: "relay" | "local" | null) => hosts.start(folder, resume, share));
 ipcMain.handle("plural:stop", (_event, room: string) => hosts.stop(room));
+ipcMain.handle("plural:configure", (_event, room: string, preset: string, model: string | null) => hosts.configure(room, preset, model));
+// The official MCP registry, read here so the page needs no cross-origin access.
+ipcMain.handle("plural:mcp-registry", async (_event, query: string, cursor: string | null) => {
+  const params = new URLSearchParams({ limit: "30", version: "latest" });
+  if (query.trim()) params.set("search", query.trim());
+  if (cursor) params.set("cursor", cursor);
+  const response = await fetch(`https://registry.modelcontextprotocol.io/v0.1/servers?${params}`, { signal: AbortSignal.timeout(15_000) });
+  if (!response.ok) throw new Error(`the MCP registry answered ${response.status}`);
+  return response.json();
+});
 ipcMain.handle("plural:touch", (_event, room: string) => hosts.touch(room));
 // Ends the session for everyone in it, then removes its history from this computer.
 ipcMain.handle("plural:delete", async (_event, room: string) => {

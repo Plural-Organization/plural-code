@@ -11,6 +11,7 @@ import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 import { AccountCard } from "./AccountCard";
+import { AvatarPicker } from "./AvatarPicker";
 import { AgentPicker } from "./AgentPicker";
 import { Connectors } from "./Connectors";
 
@@ -53,7 +54,12 @@ export function Settings({ setup, telegram, initial = "account", onClose, onRunS
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto">
         <div className={cn("mx-auto flex w-full min-w-0 flex-col gap-6 px-6 py-6", section === "ai" ? "max-w-5xl" : section === "appearance" ? "max-w-3xl" : "max-w-2xl")}>
-          {section === "account" ? <AccountCard account={setup.account} onChanged={setup.refresh} /> : null}
+          {section === "account" ? (
+            <>
+              <AccountCard account={setup.account} onChanged={setup.refresh} />
+              <AvatarPicker seed={setup.account?.email ?? "you"} />
+            </>
+          ) : null}
           {section === "ai" ? (setup.catalog ? <AgentPicker catalog={setup.catalog} onChanged={setup.refreshCatalog} /> : <p className="text-sm text-muted-foreground">{setup.catalogError ?? "Loading…"}</p>) : null}
           {section === "apps" ? <AgentApps setup={setup} /> : null}
           {section === "connectors" ? <Connectors telegram={telegram} /> : null}

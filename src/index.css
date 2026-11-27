@@ -1048,3 +1048,35 @@ body {
   cursor: col-resize;
   user-select: none;
 }
+
+/* The crew: pixel people that breathe, blink, work, hop and slump. Steps keep the pixel feel. */
+.critter-body { transform-box: fill-box; transform-origin: 50% 100%; }
+.critter-eyes { transform-box: fill-box; transform-origin: 50% 50%; animation: critter-blink 4.2s steps(1) infinite; animation-delay: inherit; }
+.critter-arm { transform-box: fill-box; }
+.critter-arm-left { transform-origin: 100% 0%; }
+.critter-arm-right { transform-origin: 0% 0%; }
+.critter-shadow { opacity: 0.25; transform-box: fill-box; transform-origin: 50% 50%; }
+
+.critter-idle .critter-body { animation: critter-breathe 2.8s steps(4) infinite; }
+.critter-working .critter-body { animation: critter-bob 0.5s steps(2) infinite; }
+.critter-working .critter-arm-left { animation: critter-arm-left 0.5s steps(2) infinite; }
+.critter-working .critter-arm-right { animation: critter-arm-right 0.5s steps(2) infinite reverse; }
+.critter-working .critter-shadow { animation: critter-shadow 0.5s steps(2) infinite; }
+.critter-done .critter-body { animation: critter-hop 1.6s cubic-bezier(0.32, 0.72, 0, 1) 2; }
+.critter-done .critter-arm-left { transform: rotate(-35deg); }
+.critter-done .critter-arm-right { transform: rotate(35deg); }
+.critter-failed .critter-body { transform: translateY(1px) scaleY(0.92); filter: grayscale(0.6); }
+.critter-failed .critter-eyes { transform: scaleY(0.25); animation: none; }
+.critter-bubble { animation: critter-pop 260ms cubic-bezier(0.32, 0.72, 0, 1); }
+
+@keyframes critter-blink { 0%, 92%, 100% { transform: scaleY(1); } 94%, 97% { transform: scaleY(0.15); } }
+@keyframes critter-breathe { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.96) translateY(0.2px); } }
+@keyframes critter-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-0.6px); } }
+@keyframes critter-arm-left { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-30deg); } }
+@keyframes critter-arm-right { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(30deg); } }
+@keyframes critter-shadow { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(0.8); } }
+@keyframes critter-hop { 0%, 100% { transform: translateY(0); } 30% { transform: translateY(-2.2px) scaleY(1.04); } 55% { transform: translateY(0) scaleY(0.94); } 70% { transform: translateY(-0.6px); } }
+@keyframes critter-pop { from { opacity: 0; transform: translateY(4px) scale(0.92); } }
+@media (prefers-reduced-motion: reduce) {
+  .critter *, .critter-bubble { animation: none !important; }
+}

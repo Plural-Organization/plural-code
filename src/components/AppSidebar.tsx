@@ -5,7 +5,7 @@ import { useState } from "react";
 import { cn } from "~/lib/utils";
 import { ago, folderName } from "~/platform";
 import { LogoMark } from "./LogoMark";
-import { Avatar } from "./chat/Timeline";
+import { MyAvatar } from "./MyAvatar";
 import { Button } from "./ui/button";
 import { ResizeHandle } from "./ResizeHandle";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "./ui/menu";
@@ -168,7 +168,7 @@ export function AppSidebar({ projects, active, name, mac, account, telegram, onS
           onClick={() => onSettings("account")}
           className="flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-[var(--control-radius)] px-2 text-left hover:bg-sidebar-row-hover"
         >
-          <Avatar name={account?.email ?? name ?? "?"} className="size-6 text-2xs" />
+          <MyAvatar seed={account?.email ?? name ?? "?"} className="size-6" />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm leading-tight">{account?.linked ? (account.email ?? name) : name}</span>
             <span className="block truncate text-2xs leading-tight text-sidebar-muted-foreground">{account?.linked ? "Plural account" : "Sign in"}</span>

@@ -12,9 +12,11 @@ import { Onboarding } from "./components/setup/Onboarding";
 import { Settings } from "./components/setup/Settings";
 import { TelegramMark, useTelegram } from "./components/TelegramDialog";
 import { Avatar } from "./components/chat/Timeline";
+import { MyAvatar } from "./components/MyAvatar";
 import { cn } from "./lib/utils";
 import { markOnboarded, onboarded, useSetup } from "./state/setup";
 import { shareDefault } from "./state/share";
+import { SetupContext } from "./state/context";
 import { Button } from "./components/ui/button";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogPopup, DialogTitle } from "./components/ui/dialog";
 import { Spinner } from "./components/ui/spinner";
@@ -241,6 +243,7 @@ export function App() {
   const agent = setup.catalog?.presets.find((preset) => preset.id === setup.catalog?.current.preset) ?? null;
 
   return (
+    <SetupContext.Provider value={setup}>
     <div className="flex h-full bg-sidebar">
       {sidebarHidden ? (
         <div className={cn("drag-region flex shrink-0 flex-col items-center gap-1 pt-2", me?.platform === "darwin" ? "w-[5.5rem] pt-11" : "w-12")}>
@@ -308,6 +311,7 @@ export function App() {
                     await start(entry.folder, room);
                   }}
                   onDelete={() => setDeleting({ room, title: titleOf(room) })}
+                  onOpenSettings={() => setSettings("ai")}
                   onClosed={(text) => {
                     setProblem(text);
                     if (active === room) setActive(null);
@@ -355,6 +359,7 @@ export function App() {
         </DialogPopup>
       </Dialog>
     </div>
+    </SetupContext.Provider>
   );
 }
 
@@ -440,7 +445,7 @@ function Welcome({
               onClick={() => onSettings("ai")}
             />
             <StatusRow
-              icon={<Avatar name={account?.email ?? "you"} className="size-7" />}
+              icon={<MyAvatar seed={account?.email ?? "you"} className="size-7" />}
               title={account?.linked ? (account.email ?? "Signed in") : "Not signed in"}
               note={account?.linked ? "Plural account" : "Sign in to share through the relay"}
               tone={account?.linked ? "ok" : "warn"}

@@ -102,6 +102,8 @@ export interface PluralDesktop {
   start(folder: string, resume: string | null, share?: "relay" | "local" | null): Promise<Hosted>;
   stop(room: string): Promise<void>;
   touch(room: string): Promise<void>;
+  mcpRegistry(query: string, cursor: string | null): Promise<{ servers: unknown[]; metadata?: { nextCursor?: string } }>;
+  configure(room: string, preset: string, model: string | null): Promise<{ ok: boolean; error?: string }>;
   deleteSession(room: string): Promise<void>;
   copy(text: string): Promise<void>;
   reveal(folder: string): Promise<string>;
