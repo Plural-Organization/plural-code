@@ -1,5 +1,6 @@
 // Projects and their sessions, laid out like T3 Code's sidebar (https://github.com/pingdotgg/t3code,
 // MIT License): a folder per project, its sessions under it, the running ones marked.
+import { usePreferences } from "~/state/preferences";
 import { ChevronRightIcon, EllipsisIcon, FolderIcon, PowerIcon, Trash2Icon, FolderPlusIcon, PanelLeftCloseIcon, PlusIcon, SendIcon, Settings2Icon, SquarePenIcon } from "lucide-react";
 import { useState } from "react";
 import { cn } from "~/lib/utils";
@@ -44,9 +45,10 @@ interface AppSidebarProps {
   onDelete: (room: string) => void;
 }
 
-const SHOWN = 6;
 
 export function AppSidebar({ projects, active, name, mac, account, telegram, onSettings, width, onWidth, onCollapse, onOpenFolder, onNewSession, onOpen, onStop, onDelete }: AppSidebarProps) {
+  const prefs = usePreferences();
+  const SHOWN = prefs.perProject;
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const toggle = (set: Set<string>, folder: string) => {
@@ -93,7 +95,7 @@ export function AppSidebar({ projects, active, name, mac, account, telegram, onS
           </button>
         ) : null}
         {projects.map((project) => {
-          const isCollapsed = collapsed.has(project.folder);
+          const isCollapsed = prefs.foldProjects !== collapsed.has(project.folder);
           const showAll = expanded.has(project.folder);
           const threads = showAll ? project.threads : project.threads.slice(0, SHOWN);
           return (

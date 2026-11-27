@@ -36,15 +36,15 @@ export interface Appearance {
 }
 
 const KEY = "plural.desktop.appearance";
-const DEFAULT: Appearance = { mode: "system", accent: "blue", wallpaper: "nightfall", dim: 0.28, halftone: true, behindChats: false, custom: null };
+export const DEFAULT_APPEARANCE: Appearance = { mode: "system", accent: "blue", wallpaper: "nightfall", dim: 0.28, halftone: true, behindChats: false, custom: null };
 
 function load(): Appearance {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Appearance>;
     const legacy = localStorage.getItem("plural.desktop.theme");
-    return { ...DEFAULT, ...(legacy === "light" || legacy === "dark" ? { mode: legacy } : {}), ...saved };
+    return { ...DEFAULT_APPEARANCE, ...(legacy === "light" || legacy === "dark" ? { mode: legacy } : {}), ...saved };
   } catch {
-    return DEFAULT;
+    return DEFAULT_APPEARANCE;
   }
 }
 

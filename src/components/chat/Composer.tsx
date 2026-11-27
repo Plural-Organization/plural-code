@@ -1,5 +1,6 @@
 // The prompt box: T3 Code's composer surface (https://github.com/pingdotgg/t3code, MIT License)
 // around Plural's input, with / commands and @ mentions from @plural/client.
+import { preferences } from "~/state/preferences";
 import { mentionCompletions, mentionNote, type Mentionable, type Role } from "@plural/client";
 import { ArrowUpIcon, SquareIcon } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
@@ -79,9 +80,12 @@ export function Composer({ role, people, commands, placeholder, disabled, runnin
       }
     }
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-      event.preventDefault();
-      submit();
-      return;
+      const withMod = event.metaKey || event.ctrlKey;
+      if (preferences().send === "enter" || withMod) {
+        event.preventDefault();
+        submit();
+        return;
+      }
     }
     if (event.key === "Escape" && value === "" && running && canStop) {
       event.preventDefault();
@@ -134,7 +138,7 @@ export function Composer({ role, people, commands, placeholder, disabled, runnin
                     <SquareIcon className="size-3 fill-current" />
                   </Button>
                 ) : null}
-                <Button size="icon-sm" className="rounded-full" disabled={value.trim() === "" || disabled !== null} onClick={submit} title="Send (Enter)">
+                <Button size="icon-sm" className="rounded-full" disabled={value.trim() === "" || disabled !== null} onClick={submit} title={preferences().send === "enter" ? "Send (Enter)" : "Send (⌘Enter)"}>
                   <ArrowUpIcon />
                 </Button>
               </div>

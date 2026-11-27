@@ -1080,3 +1080,26 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .critter *, .critter-bubble { animation: none !important; }
 }
+
+/* Settings sheet: the scrim fades, the panel rises a little, each page settles in. */
+.settings-scrim {
+  animation: settings-fade 220ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+.settings-panel {
+  animation: settings-rise 380ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+.settings-page {
+  animation: settings-page 320ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+@keyframes settings-fade {
+  from { opacity: 0; }
+}
+@keyframes settings-rise {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+}
+@keyframes settings-page {
+  from { opacity: 0; transform: translateY(6px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-scrim, .settings-panel, .settings-page { animation: none; }
+}

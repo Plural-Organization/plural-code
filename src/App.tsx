@@ -1,3 +1,4 @@
+import { preferences } from "~/state/preferences";
 import { AlertTriangleIcon, ArrowRightIcon, BotIcon, ChevronRightIcon, FolderPlusIcon, PanelLeftOpenIcon, Trash2Icon, UsersIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AppSidebar, type Project } from "./components/AppSidebar";
@@ -9,7 +10,7 @@ import { LogoMark } from "./components/LogoMark";
 import { SessionView } from "./components/SessionView";
 import { ProviderLogo } from "./components/ProviderLogo";
 import { Onboarding } from "./components/setup/Onboarding";
-import { Settings } from "./components/setup/Settings";
+import { Settings, type Section as SettingsSection } from "./components/setup/Settings";
 import { TelegramMark, useTelegram } from "./components/TelegramDialog";
 import { Avatar } from "./components/chat/Timeline";
 import { MyAvatar } from "./components/MyAvatar";
@@ -80,7 +81,7 @@ export function App() {
   }, [toggleSidebar]);
   const telegram = useTelegram();
   const [touring, setTouring] = useState(() => !onboarded());
-  const [settings, setSettings] = useState<null | "account" | "connectors" | "ai" | "sharing">(null);
+  const [settings, setSettings] = useState<null | SettingsSection>(null);
 
   const refresh = useCallback(async () => {
     const api = desktop();
@@ -192,6 +193,8 @@ export function App() {
     }
   };
 
+  const askDelete = (room: string) => (preferences().confirmDelete ? setDeleting({ room, title: titleOf(room) }) : void remove(room));
+
   // Sessions opened in this window stay connected, so moving between them is instant.
   const [mounted, setMounted] = useState<string[]>([]);
   useEffect(() => {
@@ -257,17 +260,17 @@ export function App() {
         onWidth={setSidebarWidth}
         onCollapse={toggleSidebar}
         projects={projects}
-        active={settings === null ? active : null}
+        active={active}
         name={me?.name ?? ""}
         mac={me?.platform === "darwin"}
         account={setup.account}
         telegram={telegram}
-        onSettings={(section) => setSettings(section ?? "account")}
+        onSettings={(section) => setSettings(section ?? "general")}
         onOpenFolder={() => void openFolder()}
         onNewSession={(folder) => void start(folder, null)}
         onOpen={open}
         onStop={(room) => void stop(room)}
-        onDelete={(room) => setDeleting({ room, title: titleOf(room) })}
+        onDelete={(room) => askDelete(room)}
       />
       )}
       <main className="relative my-2 me-2 flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border bg-background shadow-sm/5 surface-grain">
@@ -296,7 +299,7 @@ export function App() {
         {mounted.map((room) => {
           const entry = hosted.find((item) => item.room === room);
           if (entry === undefined) return null;
-          const shown = settings === null && active === room;
+          const shown = active === room;
           return (
             <div key={room} className={shown ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
               <ErrorBoundary>
@@ -310,7 +313,7 @@ export function App() {
                     await desktop().stop(room);
                     await start(entry.folder, room);
                   }}
-                  onDelete={() => setDeleting({ room, title: titleOf(room) })}
+                  onDelete={() => askDelete(room)}
                   onOpenSettings={() => setSettings("ai")}
                   onClosed={(text) => {
                     setProblem(text);
@@ -321,7 +324,7 @@ export function App() {
             </div>
           );
         })}
-        {settings !== null || (current !== null && mounted.includes(current.room)) ? null : starting !== null && current === null ? (
+        {current !== null && mounted.includes(current.room) ? null : starting !== null && current === null ? (
           <div className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground">
             <Spinner size="sm" /> Starting the session…
           </div>

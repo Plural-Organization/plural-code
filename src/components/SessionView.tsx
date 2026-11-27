@@ -1,5 +1,6 @@
 // One session on screen: T3 Code's chat layout (https://github.com/pingdotgg/t3code, MIT License)
 // over a Plural room the app hosts, with the room's people, invites and modes in the header.
+import { notify, usePreferences } from "~/state/preferences";
 import {
   AGENT_MENTION,
   contextMeter,
@@ -86,6 +87,21 @@ function Connected({ link, hosted, title, name, onStop, onShare, onRestart, onDe
   const people = useMemo(() => [AGENT_MENTION, ...mentionable(state, projection.meId)], [state.participants, projection.meId]);
   const activity = activityOf(projection, feed);
   const running = state.run !== null;
+  const prefs = usePreferences();
+  // Tell the person when the agent finishes or waits on them, if they asked for that.
+  const wasRunning = useRef(running);
+  const knownApprovals = useRef(new Set(Object.keys(state.approvals)));
+  useEffect(() => {
+    if (wasRunning.current && !running) notify(title || "Plural", "The agent finished.");
+    wasRunning.current = running;
+  }, [running, title]);
+  useEffect(() => {
+    for (const [id, approval] of Object.entries(state.approvals)) {
+      if (knownApprovals.current.has(id)) continue;
+      knownApprovals.current.add(id);
+      if (isHost) notify(title || "Plural", `Waiting for your approval: ${approval.call.name} ${approval.call.subject}`.trim());
+    }
+  }, [state.approvals, isHost, title]);
   const meter = contextMeter(state);
   const others = Object.values(state.participants).filter((person) => person.id !== projection.meId);
   const [details, setDetails] = useState<DetailsTab | null>(() => {
@@ -353,7 +369,7 @@ function Connected({ link, hosted, title, name, onStop, onShare, onRestart, onDe
           stick.current = element.scrollHeight - element.scrollTop - element.clientHeight < 80;
         }}
       >
-        <Timeline items={feed.items} meId={projection.meId} activity={activity} />
+        <Timeline items={prefs.showTools ? feed.items : feed.items.filter((item) => item.kind !== "tool")} meId={projection.meId} activity={activity} />
       </div>
 
       {flash !== null ? (
@@ -365,7 +381,7 @@ function Connected({ link, hosted, title, name, onStop, onShare, onRestart, onDe
         </div>
       ) : null}
 
-      {empty ? null : <CrewStrip items={feed.items} />}
+      {empty || !prefs.crewStrip ? null : <CrewStrip items={feed.items} />}
       {empty ? null : composerView}
       </div>
       {details !== null ? (

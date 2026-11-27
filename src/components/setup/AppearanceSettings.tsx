@@ -178,18 +178,18 @@ export function AppearanceSettings() {
               </Slider.Track>
             </Slider>
             <Switch className="flex-row items-center gap-3" isSelected={appearance.halftone} onChange={(halftone: boolean) => setAppearance({ halftone })}>
-              <Switch.Control>
-                <Switch.Thumb />
-              </Switch.Control>
-              <Switch.Content>
+              <Switch.Content className="flex items-center gap-3">
+                <Switch.Control>
+                  <Switch.Thumb />
+                </Switch.Control>
                 <Label>Halftone screen</Label>
               </Switch.Content>
             </Switch>
             <Switch className="flex-row items-center gap-3" isSelected={appearance.behindChats} onChange={(behindChats: boolean) => setAppearance({ behindChats })}>
-              <Switch.Control>
-                <Switch.Thumb />
-              </Switch.Control>
-              <Switch.Content>
+              <Switch.Content className="flex items-center gap-3">
+                <Switch.Control>
+                  <Switch.Thumb />
+                </Switch.Control>
                 <Label>Behind conversations too, quieter</Label>
               </Switch.Content>
             </Switch>
