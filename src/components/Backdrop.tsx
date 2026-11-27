@@ -2,7 +2,7 @@
 // colour from below so text stays readable, and grain, the way capy.ai frames its art.
 import { WALLPAPERS, wallpaperUrl } from "~/lib/wallpapers";
 import { cn } from "~/lib/utils";
-import { useAppearance } from "~/state/appearance";
+import { isDark, useAppearance } from "~/state/appearance";
 
 export function Backdrop({ strength = "full" }: { strength?: "full" | "quiet" }) {
   const appearance = useAppearance();
@@ -14,7 +14,9 @@ export function Backdrop({ strength = "full" }: { strength?: "full" | "quiet" })
           return scene ? wallpaperUrl(scene) : null;
         })();
   if (image === null) return null;
-  const dim = strength === "quiet" ? Math.min(0.92, appearance.dim + 0.35) : appearance.dim;
+  // The scenes are dark; in light mode a heavier wash turns them into a pastel under dark text.
+  const base = isDark(appearance) ? appearance.dim : Math.max(0.66, appearance.dim + 0.4);
+  const dim = strength === "quiet" ? Math.min(0.92, base + 0.35) : base;
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
       <div className="wallpaper-art absolute inset-0 bg-cover bg-center" style={{ backgroundImage: image }} />

@@ -656,7 +656,7 @@ function Trace({ trace, onTrace }: DetailsProps) {
                       <button
                         type="button"
                         onClick={() => setOpen(selected ? null : span.id)}
-                        className={cn("grid w-full grid-cols-[minmax(0,44%)_minmax(0,1fr)] items-center gap-2 px-2.5 py-1 text-left hover:bg-foreground/[0.04]", selected && "bg-foreground/[0.06]")}
+                        className={cn("grid w-full grid-cols-[minmax(0,40%)_minmax(0,1fr)_2.75rem] items-center gap-2 px-2.5 py-1 text-left hover:bg-foreground/[0.04]", selected && "bg-foreground/[0.06]")}
                       >
                         <span className="flex min-w-0 items-center gap-1.5" style={{ paddingInlineStart: depth * 10 }}>
                           <span className={cn("size-1.5 shrink-0 rounded-full", span.status === "error" || span.status === "denied" ? "bg-destructive" : look.dot)} />
@@ -668,8 +668,8 @@ function Trace({ trace, onTrace }: DetailsProps) {
                             className={cn("absolute inset-y-1 rounded-full shadow-[inset_0_1px_0_rgb(255_255_255/25%)]", span.status === "error" ? "bg-destructive/80" : look.bar, span.ended_ms === null && "animate-status-pulse")}
                             style={{ left: `${Math.min(left, 99)}%`, width: `${Math.min(width, 100 - Math.min(left, 99))}%` }}
                           />
-                          <span className="absolute inset-y-0 end-0 flex items-center font-mono text-3xs text-muted-foreground tabular-nums">{duration(span)}</span>
                         </span>
+                        <span className="text-end font-mono text-3xs text-muted-foreground tabular-nums">{duration(span)}</span>
                       </button>
                       {selected ? (
                         <div className="mx-2.5 my-1.5 overflow-hidden rounded-lg bg-code ring-1 ring-foreground/8">
