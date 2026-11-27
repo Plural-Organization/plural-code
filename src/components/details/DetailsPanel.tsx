@@ -27,6 +27,7 @@ import { Avatar } from "../chat/Timeline";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
+import { ResizeHandle } from "../ResizeHandle";
 
 export type DetailsTab = "people" | "skills" | "plugins" | "mcp" | "agents" | "rules" | "usage" | "trace";
 
@@ -51,12 +52,15 @@ interface DetailsProps {
   trace: { run: TraceFound | null; session: TraceFound | null; waiting: boolean } | null;
   onTrace: () => void;
   onClose: () => void;
+  width: number;
+  onWidth: (width: number) => void;
 }
 
 export function DetailsPanel(props: DetailsProps) {
   const { tab, onTab } = props;
   return (
-    <aside className="absolute inset-y-0 end-0 z-30 flex w-[19rem] shrink-0 flex-col border-s bg-card shadow-2xl @4xl:static @4xl:bg-sidebar/40 @4xl:shadow-none">
+    <aside className="absolute inset-y-0 end-0 z-30 flex shrink-0 flex-col border-s bg-card shadow-2xl @4xl:relative @4xl:bg-sidebar/40 @4xl:shadow-none" style={{ width: props.width }}>
+      <ResizeHandle side="right" width={props.width} onWidth={props.onWidth} />
       <div className="flex shrink-0 gap-0.5 border-b p-1.5">
         {TABS.map((item) => (
           <button
@@ -481,75 +485,186 @@ function UsagePane({ projection, isHost, send }: DetailsProps) {
 
 function duration(span: Span): string {
   if (span.ended_ms === null) return "running";
-  const ms = span.ended_ms - span.started_ms;
-  return ms < 1000 ? `${ms}ms` : `${(ms / 1000).toFixed(1)}s`;
+  return ms(span.ended_ms - span.started_ms);
 }
 
-const KIND: Record<string, string> = { run: "bg-primary", llm: "bg-violet-500", tool: "bg-emerald-500", approval: "bg-amber-500", agent: "bg-sky-500" };
+function ms(value: number): string {
+  if (value < 1000) return `${Math.max(0, Math.round(value))}ms`;
+  if (value < 60_000) return `${(value / 1000).toFixed(1)}s`;
+  return `${Math.floor(value / 60_000)}m ${Math.round((value % 60_000) / 1000)}s`;
+}
+
+const KIND: Record<string, { bar: string; dot: string; label: string }> = {
+  run: { bar: "bg-primary/70", dot: "bg-primary", label: "Run" },
+  llm: { bar: "bg-violet-500/80", dot: "bg-violet-500", label: "Model" },
+  tool: { bar: "bg-emerald-500/80", dot: "bg-emerald-500", label: "Tool" },
+  approval: { bar: "bg-amber-500/80", dot: "bg-amber-500", label: "Approval" },
+  agent: { bar: "bg-sky-500/80", dot: "bg-sky-500", label: "Sub-agent" },
+};
+
+interface Node {
+  span: Span;
+  depth: number;
+}
+
+/** A run's spans in tree order, each with its depth under the run. */
+function flatten(root: Span, children: Map<string, Span[]>): Node[] {
+  const out: Node[] = [];
+  const walk = (span: Span, depth: number) => {
+    for (const child of children.get(span.id) ?? []) {
+      out.push({ span: child, depth });
+      walk(child, depth + 1);
+    }
+  };
+  walk(root, 0);
+  return out;
+}
 
 function Trace({ trace, onTrace }: DetailsProps) {
-  const [open, setOpen] = useState<string | null>(null);
   const found = trace?.session ?? trace?.run ?? null;
   const spans = found?.spans ?? [];
-  const bounds = useMemo(() => {
-    if (spans.length === 0) return null;
-    const start = Math.min(...spans.map((span) => span.started_ms));
-    const end = Math.max(...spans.map((span) => span.ended_ms ?? span.started_ms));
-    return { start, total: Math.max(1, end - start) };
-  }, [spans]);
-  const depth = (span: Span): number => {
-    let level = 0;
-    let parent = span.parent_id;
-    while (parent !== null && level < 6) {
-      level += 1;
-      parent = spans.find((item) => item.id === parent)?.parent_id ?? null;
+  const [open, setOpen] = useState<string | null>(null);
+  const [folded, setFolded] = useState<Set<string>>(new Set());
+  const [tab, setTab] = useState<"input" | "output" | "error">("output");
+
+  const { runs, children, totals } = useMemo(() => {
+    const byParent = new Map<string, Span[]>();
+    for (const span of spans) {
+      if (span.parent_id === null) continue;
+      byParent.set(span.parent_id, [...(byParent.get(span.parent_id) ?? []), span]);
     }
-    return level;
-  };
+    for (const list of byParent.values()) list.sort((a, b) => a.started_ms - b.started_ms);
+    const roots = spans.filter((span) => span.parent_id === null).sort((a, b) => b.started_ms - a.started_ms);
+    const sum = { time: 0, model: 0, tools: 0, input: 0, output: 0 };
+    for (const span of spans) {
+      if (span.kind === "run" && span.ended_ms !== null) sum.time += span.ended_ms - span.started_ms;
+      if (span.kind === "llm") sum.model += 1;
+      if (span.kind === "tool") sum.tools += 1;
+      sum.input += span.usage?.input_tokens ?? 0;
+      sum.output += span.usage?.output_tokens ?? 0;
+    }
+    return { runs: roots, children: byParent, totals: sum };
+  }, [spans]);
+
+  const toggle = (id: string) =>
+    setFolded((set) => {
+      const next = new Set(set);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
   return (
-    <>
-      <Heading
-        title={found ? `${spans.length} spans` : "What the agent did, step by step"}
-        action={
-          <Button size="xs" variant="ghost-muted" onClick={onTrace}>
-            {trace?.waiting ? <Spinner size="xs" /> : <RefreshCwIcon />} {found ? "Refresh" : "Load"}
-          </Button>
-        }
-      />
-      {!found && !trace?.waiting ? <Empty>Load the trace to see every model call, tool and approval with its timing.</Empty> : null}
-      <div className="flex flex-col gap-0.5">
-        {spans.map((span) => (
-          <div key={span.id}>
-            <button type="button" onClick={() => setOpen(open === span.id ? null : span.id)} className="flex w-full items-center gap-1.5 rounded-lg px-1.5 py-1 text-left hover:bg-accent/60" style={{ paddingInlineStart: 6 + depth(span) * 10 }}>
-              <ChevronRightIcon className={cn("size-3 shrink-0 text-muted-foreground transition", open === span.id && "rotate-90")} />
-              <span className={cn("size-1.5 shrink-0 rounded-full", KIND[span.kind] ?? "bg-muted-foreground", span.status === "error" && "bg-destructive")} />
-              <span className="min-w-0 flex-1 truncate text-xs">{span.name}</span>
-              <span className="shrink-0 font-mono text-3xs text-muted-foreground tabular-nums">{duration(span)}</span>
-            </button>
-            {bounds ? (
-              <div className="relative mx-1.5 h-1">
-                <div
-                  className={cn("absolute top-0 h-1 rounded-full opacity-60", KIND[span.kind] ?? "bg-muted-foreground")}
-                  style={{ left: `${((span.started_ms - bounds.start) / bounds.total) * 100}%`, width: `${Math.max(1, (((span.ended_ms ?? span.started_ms) - span.started_ms) / bounds.total) * 100)}%` }}
-                />
-              </div>
-            ) : null}
-            {open === span.id ? (
-              <div className="my-1 space-y-1.5 rounded-lg border bg-code p-2 font-mono text-3xs">
-                <p className="text-muted-foreground">
-                  {span.kind}
-                  {span.model ? ` · ${span.model}` : ""} · {span.status}
-                  {span.usage ? ` · in ${shortTokens(span.usage.input_tokens)} out ${shortTokens(span.usage.output_tokens)}` : ""}
-                </p>
-                {span.detail ? <pre className="whitespace-pre-wrap">{span.detail}</pre> : null}
-                {span.input ? <pre className="max-h-32 overflow-auto whitespace-pre-wrap text-foreground/80">{span.input.slice(0, 2000)}</pre> : null}
-                {span.output ? <pre className="max-h-32 overflow-auto whitespace-pre-wrap">{span.output.slice(0, 2000)}</pre> : null}
-                {span.error ? <pre className="whitespace-pre-wrap text-destructive-foreground">{span.error}</pre> : null}
-              </div>
-            ) : null}
-          </div>
-        ))}
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap gap-1.5">
+          {Object.entries(KIND).map(([kind, look]) => (
+            <span key={kind} className="inline-flex items-center gap-1 rounded-full bg-foreground/[0.05] px-2 py-0.5 text-3xs text-muted-foreground">
+              <span className={cn("size-1.5 rounded-full", look.dot)} />
+              {look.label}
+            </span>
+          ))}
+        </div>
+        <Button size="xs" variant="ghost-muted" onClick={onTrace}>
+          {trace?.waiting ? <Spinner size="xs" /> : <RefreshCwIcon />}
+        </Button>
       </div>
-    </>
+
+      {found ? (
+        <div className="grid grid-cols-4 gap-px overflow-hidden rounded-xl bg-foreground/8 ring-1 ring-foreground/8">
+          {[
+            ["Time", ms(totals.time)],
+            ["Model", String(totals.model)],
+            ["Tools", String(totals.tools)],
+            ["Tokens", `${shortTokens(totals.input)}↓ ${shortTokens(totals.output)}↑`],
+          ].map(([name, value]) => (
+            <div key={name} className="bg-card px-2.5 py-2">
+              <p className="text-3xs text-muted-foreground">{name}</p>
+              <p className="truncate font-mono text-xs tabular-nums">{value}</p>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      {!found && !trace?.waiting ? <Empty>Load the trace to see every model call, tool and approval with its timing.</Empty> : null}
+      {trace?.waiting && !found ? (
+        <div className="flex flex-col gap-2">
+          {[0, 1, 2, 3].map((index) => (
+            <div key={index} className="h-6 animate-skeleton rounded-md bg-foreground/[0.06]" style={{ width: `${90 - index * 12}%` }} />
+          ))}
+        </div>
+      ) : null}
+
+      {runs.map((run, index) => {
+        const nodes = flatten(run, children);
+        const end = Math.max(run.ended_ms ?? run.started_ms, ...nodes.map((node) => node.span.ended_ms ?? node.span.started_ms));
+        const total = Math.max(1, end - run.started_ms);
+        const isFolded = folded.has(run.id);
+        return (
+          <section key={run.id} className="overflow-hidden rounded-xl bg-foreground/[0.03] ring-1 ring-foreground/8">
+            <button type="button" onClick={() => toggle(run.id)} className="flex w-full items-center gap-2 px-2.5 py-2 text-left hover:bg-foreground/[0.04]">
+              <ChevronRightIcon className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform duration-200", !isFolded && "rotate-90")} />
+              <span className={cn("size-2 shrink-0 rounded-full", run.status === "error" ? "bg-destructive" : run.status === "running" ? "animate-status-pulse bg-primary" : "bg-primary")} />
+              <span className="text-xs font-medium">Run {runs.length - index}</span>
+              <span className="text-3xs text-muted-foreground">{nodes.length} steps</span>
+              <span className="ms-auto font-mono text-2xs text-muted-foreground tabular-nums">{duration(run)}</span>
+            </button>
+            {!isFolded ? (
+              <div className="border-t border-foreground/8 py-1">
+                {nodes.map(({ span, depth }) => {
+                  const look = KIND[span.kind] ?? KIND.tool!;
+                  const left = ((span.started_ms - run.started_ms) / total) * 100;
+                  const width = Math.max(0.8, (((span.ended_ms ?? end) - span.started_ms) / total) * 100);
+                  const selected = open === span.id;
+                  return (
+                    <div key={span.id}>
+                      <button
+                        type="button"
+                        onClick={() => setOpen(selected ? null : span.id)}
+                        className={cn("grid w-full grid-cols-[minmax(0,44%)_minmax(0,1fr)] items-center gap-2 px-2.5 py-1 text-left hover:bg-foreground/[0.04]", selected && "bg-foreground/[0.06]")}
+                      >
+                        <span className="flex min-w-0 items-center gap-1.5" style={{ paddingInlineStart: depth * 10 }}>
+                          <span className={cn("size-1.5 shrink-0 rounded-full", span.status === "error" || span.status === "denied" ? "bg-destructive" : look.dot)} />
+                          <span className="truncate text-xs">{span.name}</span>
+                        </span>
+                        <span className="relative h-4">
+                          <span className="absolute inset-y-[7px] start-0 end-0 rounded-full bg-foreground/[0.05]" />
+                          <span
+                            className={cn("absolute inset-y-1 rounded-full shadow-[inset_0_1px_0_rgb(255_255_255/25%)]", span.status === "error" ? "bg-destructive/80" : look.bar, span.ended_ms === null && "animate-status-pulse")}
+                            style={{ left: `${Math.min(left, 99)}%`, width: `${Math.min(width, 100 - Math.min(left, 99))}%` }}
+                          />
+                          <span className="absolute inset-y-0 end-0 flex items-center font-mono text-3xs text-muted-foreground tabular-nums">{duration(span)}</span>
+                        </span>
+                      </button>
+                      {selected ? (
+                        <div className="mx-2.5 my-1.5 overflow-hidden rounded-lg bg-code ring-1 ring-foreground/8">
+                          <div className="flex items-center gap-1 border-b border-foreground/8 px-2 py-1.5">
+                            {(["output", "input", "error"] as const)
+                              .filter((name) => (name === "error" ? span.error : name === "input" ? span.input : span.output || span.detail))
+                              .map((name) => (
+                                <button key={name} type="button" onClick={() => setTab(name)} className={cn("rounded-md px-2 py-0.5 text-3xs capitalize", tab === name ? "bg-foreground/10 text-foreground" : "text-muted-foreground hover:text-foreground")}>
+                                  {name}
+                                </button>
+                              ))}
+                            <span className="ms-auto truncate text-3xs text-muted-foreground">
+                              {look.label}
+                              {span.model ? ` · ${span.model}` : ""}
+                              {span.usage && span.usage.input_tokens + span.usage.output_tokens > 0 ? ` · ${shortTokens(span.usage.input_tokens)}↓ ${shortTokens(span.usage.output_tokens)}↑` : ""}
+                            </span>
+                          </div>
+                          <pre className={cn("max-h-56 overflow-auto px-2.5 py-2 font-mono text-3xs leading-relaxed whitespace-pre-wrap", tab === "error" && "text-destructive-foreground")}>
+                            {(tab === "error" ? span.error : tab === "input" ? span.input : span.output || span.detail).slice(0, 6000) || "Nothing here."}
+                          </pre>
+                        </div>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : null}
+          </section>
+        );
+      })}
+    </div>
   );
 }

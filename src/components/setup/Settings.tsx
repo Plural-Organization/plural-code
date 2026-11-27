@@ -4,7 +4,7 @@ import { useState } from "react";
 import { cn } from "~/lib/utils";
 import type { Setup } from "~/state/setup";
 import { desktop, type TelegramStatus } from "~/platform";
-import { useTheme, type Theme } from "~/state/theme";
+import { AppearanceSettings } from "./AppearanceSettings";
 import { useShareDefault } from "~/state/share";
 import { ProviderLogo } from "../ProviderLogo";
 import { Badge } from "../ui/badge";
@@ -52,13 +52,13 @@ export function Settings({ setup, telegram, initial = "account", onClose, onRunS
           </Button>
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className={cn("mx-auto flex w-full min-w-0 flex-col gap-6 px-6 py-6", section === "ai" ? "max-w-5xl" : "max-w-2xl")}>
+        <div className={cn("mx-auto flex w-full min-w-0 flex-col gap-6 px-6 py-6", section === "ai" ? "max-w-5xl" : section === "appearance" ? "max-w-3xl" : "max-w-2xl")}>
           {section === "account" ? <AccountCard account={setup.account} onChanged={setup.refresh} /> : null}
           {section === "ai" ? (setup.catalog ? <AgentPicker catalog={setup.catalog} onChanged={setup.refreshCatalog} /> : <p className="text-sm text-muted-foreground">{setup.catalogError ?? "Loading…"}</p>) : null}
           {section === "apps" ? <AgentApps setup={setup} /> : null}
           {section === "connectors" ? <Connectors telegram={telegram} /> : null}
           {section === "sharing" ? <Sharing /> : null}
-          {section === "appearance" ? <Appearance /> : null}
+          {section === "appearance" ? <AppearanceSettings /> : null}
           {section === "about" ? <About setup={setup} onRunSetup={onRunSetup} /> : null}
         </div>
         </div>
@@ -145,21 +145,6 @@ function Sharing() {
       options={[
         { value: "relay", label: "Through the Plural relay", note: "Invites work anywhere. The relay forwards the session; your code and keys stay on this computer.", icon: GlobeIcon },
         { value: "local", label: "This computer only", note: "Nothing leaves the machine. Invites work only here.", icon: MonitorIcon },
-      ]}
-    />
-  );
-}
-
-function Appearance() {
-  const [theme, setTheme] = useTheme();
-  return (
-    <Choice<Theme>
-      value={theme}
-      onChange={setTheme}
-      options={[
-        { value: "system", label: "System", note: "Follow macOS.", icon: MonitorIcon },
-        { value: "dark", label: "Dark", note: "True black, like T3 Code.", icon: MoonIcon },
-        { value: "light", label: "Light", note: "Quiet zinc surfaces.", icon: SunIcon },
       ]}
     />
   );

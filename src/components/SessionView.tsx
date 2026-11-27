@@ -24,7 +24,9 @@ import { Composer } from "./chat/Composer";
 import { DetailsPanel, type DetailsTab } from "./details/DetailsPanel";
 import { Requests } from "./chat/Requests";
 import { Avatar, Timeline } from "./chat/Timeline";
-import { LogoMark } from "./LogoMark";
+import { Backdrop } from "./Backdrop";
+import { useStoredWidth } from "./ResizeHandle";
+import { useAppearance } from "~/state/appearance";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Menu, MenuGroup, MenuGroupLabel, MenuItem, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from "./ui/menu";
@@ -48,6 +50,8 @@ function Connected({ link, hosted, title, name, onStop, onShare, onClosed }: Ses
   const closed = useRef(onClosed);
   closed.current = onClosed;
   const session = useSession(link, name, (reason) => closed.current(reason));
+  const appearance = useAppearance();
+  const [detailsWidth, setDetailsWidth] = useStoredWidth("plural.desktop.details.width", 320, 280, 560);
   const { projection, feed, connection, invite, send } = session;
   const state = projection.state;
   const me = projection.me;
@@ -116,10 +120,64 @@ function Connected({ link, hosted, title, name, onStop, onShare, onClosed }: Ses
   const draftRoute = route("x");
   const placeholder = inMentionMode(state) ? `Message the room · @${AGENT_MENTION.label} asks the agent` : "Ask the agent anything · / for commands · @ to mention";
 
+  const empty = feed.items.filter((item) => item.kind !== "banner").length === 0 && !running;
+  const composerView = (
+    <Composer
+          role={me?.role}
+          people={people}
+          commands={commands}
+          placeholder={placeholder}
+          disabled={connection === "online" ? (draftRoute.kind === "command" && draftRoute.blocked ? draftRoute.note : null) : "Connecting to the session…"}
+          running={running}
+          canStop={isHost}
+          onSubmit={submit}
+          onStop={() => send({ type: "run.abort" })}
+          onTyping={() => undefined}
+          banner={<Requests state={state} isHost={isHost} asks={session.asks} send={send} answer={session.answer} />}
+          footer={
+            <>
+              <span className="max-w-48 truncate rounded-md px-1.5 py-0.5 text-foreground/80" title="The model this session runs">
+                {state.agent}
+              </span>
+              {isHost ? (
+                <Menu>
+                  <MenuTrigger render={<Button size="xs" variant="ghost-muted" />}>
+                    <ShieldIcon />
+                    {PERMISSION_LABELS[state.permission_mode]}
+                  </MenuTrigger>
+                  <MenuPopup align="start">
+                    <MenuRadioGroup value={state.permission_mode} onValueChange={(value) => send({ type: "session.set_permission_mode", mode: value as typeof state.permission_mode })}>
+                      {PERMISSION_MODES.map((mode) => (
+                        <MenuRadioItem key={mode} value={mode}>
+                          {PERMISSION_LABELS[mode]}
+                        </MenuRadioItem>
+                      ))}
+                    </MenuRadioGroup>
+                  </MenuPopup>
+                </Menu>
+              ) : null}
+              {inMentionMode(state) ? (
+                <span className="inline-flex items-center gap-0.5" title="Plain messages are team chat; tag the agent to ask it">
+                  <AtSignIcon className="size-3" />
+                  {AGENT_MENTION.label}
+                </span>
+              ) : null}
+              {state.queue.length > 0 ? <span>{state.queue.length} queued</span> : null}
+              {meter !== null ? (
+                <span className={cn("ms-auto tabular-nums", meter.level === "danger" ? "text-destructive-foreground" : meter.level === "warn" ? "text-warning-foreground" : "")} title={`${meter.tokens} of ${meter.window} tokens`}>
+                  {meter.percent}%
+                </span>
+              ) : null}
+            </>
+          }
+        />
+  );
+
   return (
     <div className="@container relative flex h-full min-h-0">
       <div className="relative flex min-w-0 flex-1 flex-col">
-      <header className="drag-region flex h-(--workspace-topbar-height) shrink-0 items-center gap-2 border-b px-(--workspace-gutter)">
+      {empty || appearance.behindChats ? <Backdrop strength={empty ? "full" : "quiet"} /> : null}
+      <header className={cn("drag-region relative flex h-(--workspace-topbar-height) shrink-0 items-center gap-2 border-b px-(--workspace-gutter)", empty && "border-transparent")}>
         <div className="no-drag flex min-w-0 flex-1 items-center gap-2">
           <h1 className="min-w-0 truncate text-sm font-medium text-foreground">{title}</h1>
           <Badge variant="outline" className="hidden gap-1 sm:inline-flex" render={<button type="button" onClick={() => void desktop().reveal(hosted.folder)} />}>
@@ -233,19 +291,21 @@ function Connected({ link, hosted, title, name, onStop, onShare, onClosed }: Ses
         </div>
       </header>
 
+      {empty ? (
+        <div className="relative flex min-h-0 flex-1 flex-col justify-center pb-10">
+          <EmptyState folder={folderName(hosted.folder)} agent={state.agent} note={hosted.note} />
+          {composerView}
+        </div>
+      ) : null}
       <div
         ref={scroller}
-        className="min-h-0 flex-1 overflow-y-auto"
+        className={cn("relative min-h-0 flex-1 overflow-y-auto", empty && "hidden")}
         onScroll={(event) => {
           const element = event.currentTarget;
           stick.current = element.scrollHeight - element.scrollTop - element.clientHeight < 80;
         }}
       >
-        {feed.items.filter((item) => item.kind !== "banner").length === 0 && !running ? (
-          <EmptyState folder={folderName(hosted.folder)} agent={state.agent} note={hosted.note} />
-        ) : (
-          <Timeline items={feed.items} meId={projection.meId} activity={activity} />
-        )}
+        <Timeline items={feed.items} meId={projection.meId} activity={activity} />
       </div>
 
       {flash !== null ? (
@@ -257,55 +317,7 @@ function Connected({ link, hosted, title, name, onStop, onShare, onClosed }: Ses
         </div>
       ) : null}
 
-      <Composer
-        role={me?.role}
-        people={people}
-        commands={commands}
-        placeholder={placeholder}
-        disabled={connection === "online" ? (draftRoute.kind === "command" && draftRoute.blocked ? draftRoute.note : null) : "Connecting to the session…"}
-        running={running}
-        canStop={isHost}
-        onSubmit={submit}
-        onStop={() => send({ type: "run.abort" })}
-        onTyping={() => undefined}
-        banner={<Requests state={state} isHost={isHost} asks={session.asks} send={send} answer={session.answer} />}
-        footer={
-          <>
-            <span className="max-w-48 truncate rounded-md px-1.5 py-0.5 text-foreground/80" title="The model this session runs">
-              {state.agent}
-            </span>
-            {isHost ? (
-              <Menu>
-                <MenuTrigger render={<Button size="xs" variant="ghost-muted" />}>
-                  <ShieldIcon />
-                  {PERMISSION_LABELS[state.permission_mode]}
-                </MenuTrigger>
-                <MenuPopup align="start">
-                  <MenuRadioGroup value={state.permission_mode} onValueChange={(value) => send({ type: "session.set_permission_mode", mode: value as typeof state.permission_mode })}>
-                    {PERMISSION_MODES.map((mode) => (
-                      <MenuRadioItem key={mode} value={mode}>
-                        {PERMISSION_LABELS[mode]}
-                      </MenuRadioItem>
-                    ))}
-                  </MenuRadioGroup>
-                </MenuPopup>
-              </Menu>
-            ) : null}
-            {inMentionMode(state) ? (
-              <span className="inline-flex items-center gap-0.5" title="Plain messages are team chat; tag the agent to ask it">
-                <AtSignIcon className="size-3" />
-                {AGENT_MENTION.label}
-              </span>
-            ) : null}
-            {state.queue.length > 0 ? <span>{state.queue.length} queued</span> : null}
-            {meter !== null ? (
-              <span className={cn("ms-auto tabular-nums", meter.level === "danger" ? "text-destructive-foreground" : meter.level === "warn" ? "text-warning-foreground" : "")} title={`${meter.tokens} of ${meter.window} tokens`}>
-                {meter.percent}%
-              </span>
-            ) : null}
-          </>
-        }
-      />
+      {empty ? null : composerView}
       </div>
       {details !== null ? (
         <DetailsPanel
@@ -318,6 +330,8 @@ function Connected({ link, hosted, title, name, onStop, onShare, onClosed }: Ses
           trace={session.trace}
           onTrace={() => session.openTrace("session")}
           onClose={() => showDetails(null)}
+          width={detailsWidth}
+          onWidth={setDetailsWidth}
         />
       ) : null}
     </div>
@@ -326,12 +340,10 @@ function Connected({ link, hosted, title, name, onStop, onShare, onClosed }: Ses
 
 function EmptyState({ folder, agent, note }: { folder: string; agent: string; note: string | null }) {
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
-      <LogoMark className="size-10 text-foreground/80" />
-      <h2 className="text-2xl font-semibold tracking-tight text-foreground">What should we build in {folder}?</h2>
-      <p className="max-w-md text-sm text-muted-foreground">
-        {agent ? `${agent} works in this folder. ` : ""}Invite your team from the header: everyone sees the same session, and you approve what the agent does.
-      </p>
+    <div className="mx-auto flex w-full max-w-(--chat-content-max-width) flex-col items-center gap-2 px-(--workspace-gutter) pb-5 text-center">
+      <span className="rounded-full bg-foreground/10 px-2.5 py-0.5 text-[10px] font-medium tracking-[0.18em] text-foreground/80 uppercase backdrop-blur-sm">{folder}</span>
+      <h2 className="text-3xl font-bold text-foreground drop-shadow-[0_2px_12px_rgb(0_0_0/40%)]">What should we build?</h2>
+      <p className="max-w-md text-sm text-foreground/70">{agent ? `${agent} works in this folder. ` : ""}Invite your team from the header; you approve what the agent does.</p>
       {note ? <p className="max-w-md text-xs text-warning-foreground">{note}</p> : null}
     </div>
   );

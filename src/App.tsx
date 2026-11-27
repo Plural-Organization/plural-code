@@ -1,7 +1,10 @@
-import { AlertTriangleIcon, ArrowRightIcon, BotIcon, ChevronRightIcon, FolderPlusIcon, UsersIcon } from "lucide-react";
+import { AlertTriangleIcon, ArrowRightIcon, BotIcon, ChevronRightIcon, FolderPlusIcon, PanelLeftOpenIcon, UsersIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AppSidebar, type Project } from "./components/AppSidebar";
 import { ErrorBoundary } from "./components/ErrorBoundary";
+import { Backdrop } from "./components/Backdrop";
+import { useStoredWidth } from "./components/ResizeHandle";
+import { useAppearance } from "./state/appearance";
 import { LogoMark } from "./components/LogoMark";
 import { SessionView } from "./components/SessionView";
 import { ProviderLogo } from "./components/ProviderLogo";
@@ -44,6 +47,34 @@ export function App() {
   const [starting, setStarting] = useState<{ folder: string; room: string | null } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const setup = useSetup();
+  const [sidebarWidth, setSidebarWidth] = useStoredWidth("plural.desktop.sidebar", 256, 200, 420);
+  const [sidebarHidden, setSidebarHidden] = useState(() => {
+    try {
+      return localStorage.getItem("plural.desktop.sidebar.hidden") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const toggleSidebar = useCallback(() => {
+    setSidebarHidden((hidden) => {
+      try {
+        localStorage.setItem("plural.desktop.sidebar.hidden", hidden ? "0" : "1");
+      } catch {
+        // Only remembers the choice.
+      }
+      return !hidden;
+    });
+  }, []);
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "b") {
+        event.preventDefault();
+        toggleSidebar();
+      }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [toggleSidebar]);
   const telegram = useTelegram();
   const [touring, setTouring] = useState(() => !onboarded());
   const [settings, setSettings] = useState<null | "account" | "connectors" | "ai" | "sharing">(null);
@@ -176,7 +207,17 @@ export function App() {
 
   return (
     <div className="flex h-full bg-sidebar">
+      {sidebarHidden ? (
+        <div className={cn("drag-region flex shrink-0 flex-col items-center gap-1 pt-2", me?.platform === "darwin" ? "w-[5.5rem] pt-11" : "w-12")}>
+          <Button size="icon-sm" variant="ghost" className="no-drag" title="Show the sidebar (⌘B)" onClick={toggleSidebar}>
+            <PanelLeftOpenIcon />
+          </Button>
+        </div>
+      ) : (
       <AppSidebar
+        width={sidebarWidth}
+        onWidth={setSidebarWidth}
+        onCollapse={toggleSidebar}
         projects={projects}
         active={settings === null ? active : null}
         name={me?.name ?? ""}
@@ -188,6 +229,7 @@ export function App() {
         onNewSession={(folder) => void start(folder, null)}
         onOpen={open}
       />
+      )}
       <main className="relative my-2 me-2 flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border bg-background shadow-sm/5 surface-grain">
         {problem !== null ? (
           <div className="mx-auto mt-3 flex w-full max-w-(--chat-content-max-width) items-start gap-2 rounded-xl border border-destructive/30 bg-error-surface px-3 py-2 text-sm text-destructive-foreground">
@@ -272,9 +314,10 @@ function Welcome({
   onSettings: (section: "ai" | "connectors" | "account" | "sharing") => void;
 }) {
   const share = shareDefault();
+  const { wallpaper } = useAppearance();
   return (
     <div className="@container relative h-full min-h-0 overflow-y-auto">
-      <div className="pixel-grid" />
+      {wallpaper === "none" ? <div className="pixel-grid" /> : <Backdrop />}
       <div className="drag-region absolute inset-x-0 top-0 h-(--workspace-topbar-height)" />
       <div className="relative flex min-h-full">
       <div className="relative m-auto grid w-full max-w-5xl grid-cols-1 items-center gap-8 px-7 py-8 @xl:grid-cols-[minmax(0,1fr)_minmax(0,17rem)] @4xl:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] @2xl:gap-10">
@@ -319,7 +362,7 @@ function Welcome({
         </section>
         <aside className="flex min-w-0 flex-col gap-2 self-center">
           <p className="px-1 text-xs font-medium text-muted-foreground">This computer</p>
-          <div className="flex flex-col divide-y overflow-hidden rounded-2xl border bg-card/80 backdrop-blur-sm">
+          <div className="flex flex-col divide-y divide-foreground/8 overflow-hidden rounded-2xl bg-card/70 ring-1 ring-foreground/10 shadow-[inset_0_1px_1px_rgb(255_255_255/8%),0_20px_50px_-20px_rgb(0_0_0/60%)] backdrop-blur-xl">
             <StatusRow
               icon={agent ? <ProviderLogo id={agent.id} label={agent.label} size={28} /> : <BotIcon className="size-5" />}
               title={agent ? agent.label : "Pick an AI"}

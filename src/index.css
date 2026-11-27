@@ -1018,3 +1018,33 @@ body {
     0 1px 0 rgb(0 0 0 / 8%),
     0 2px 5px -2px rgb(0 0 0 / 12%);
 }
+
+/* Wallpapers. A halftone screen of fine dots darkens the art between them, as in print. */
+.wallpaper-art {
+  transform: scale(1.04);
+  animation: wallpaper-drift 40s cubic-bezier(0.32, 0.72, 0, 1) infinite alternate;
+}
+@keyframes wallpaper-drift {
+  to {
+    transform: scale(1.08) translate3d(-1.2%, -0.8%, 0);
+  }
+}
+.wallpaper-halftone {
+  background-image: radial-gradient(circle at center, transparent 0 1.1px, rgb(0 0 0 / 55%) 1.6px);
+  background-size: 4px 4px;
+  mix-blend-mode: multiply;
+}
+.wallpaper-grain {
+  background-image: var(--surface-grain);
+  background-size: var(--surface-grain-size);
+  opacity: 0.9;
+  mix-blend-mode: overlay;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wallpaper-art { animation: none; }
+}
+
+:root[data-resizing] {
+  cursor: col-resize;
+  user-select: none;
+}

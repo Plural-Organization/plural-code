@@ -90,7 +90,7 @@ export function Composer({ role, people, commands, placeholder, disabled, runnin
   };
 
   return (
-    <div className="mx-auto w-full max-w-(--chat-content-max-width) px-(--workspace-gutter) pb-3">
+    <div className="relative mx-auto w-full max-w-(--chat-content-max-width) px-(--workspace-gutter) pb-3">
       <ComposerSurface.Shell>
         {banner}
         {hints.length > 0 && value !== hints[pick]?.insert ? (

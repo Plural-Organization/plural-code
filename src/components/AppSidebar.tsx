@@ -1,12 +1,13 @@
 // Projects and their sessions, laid out like T3 Code's sidebar (https://github.com/pingdotgg/t3code,
 // MIT License): a folder per project, its sessions under it, the running ones marked.
-import { ChevronRightIcon, FolderIcon, FolderPlusIcon, PlusIcon, SendIcon, Settings2Icon, SquarePenIcon } from "lucide-react";
+import { ChevronRightIcon, FolderIcon, FolderPlusIcon, PanelLeftCloseIcon, PlusIcon, SendIcon, Settings2Icon, SquarePenIcon } from "lucide-react";
 import { useState } from "react";
 import { cn } from "~/lib/utils";
 import { ago, folderName } from "~/platform";
 import { LogoMark } from "./LogoMark";
 import { Avatar } from "./chat/Timeline";
 import { Button } from "./ui/button";
+import { ResizeHandle } from "./ResizeHandle";
 import { TelegramMark } from "./TelegramDialog";
 import type { Account, TelegramStatus } from "~/platform";
 
@@ -32,6 +33,9 @@ interface AppSidebarProps {
   account: Account | null;
   telegram: TelegramStatus | null;
   onSettings: (section?: "account" | "connectors") => void;
+  width: number;
+  onWidth: (width: number) => void;
+  onCollapse: () => void;
   onOpenFolder: () => void;
   onNewSession: (folder: string) => void;
   onOpen: (folder: string, room: string) => void;
@@ -39,7 +43,7 @@ interface AppSidebarProps {
 
 const SHOWN = 6;
 
-export function AppSidebar({ projects, active, name, mac, account, telegram, onSettings, onOpenFolder, onNewSession, onOpen }: AppSidebarProps) {
+export function AppSidebar({ projects, active, name, mac, account, telegram, onSettings, width, onWidth, onCollapse, onOpenFolder, onNewSession, onOpen }: AppSidebarProps) {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const toggle = (set: Set<string>, folder: string) => {
@@ -50,13 +54,17 @@ export function AppSidebar({ projects, active, name, mac, account, telegram, onS
   };
 
   return (
-    <aside data-app-sidebar className="flex h-full w-64 shrink-0 flex-col bg-sidebar text-sidebar-foreground">
+    <aside data-app-sidebar className="relative flex h-full shrink-0 flex-col bg-sidebar text-sidebar-foreground" style={{ width }}>
+      <ResizeHandle side="left" width={width} onWidth={onWidth} />
       <div className={cn("drag-region flex h-(--workspace-topbar-height) shrink-0 items-center gap-2 px-3", mac && "ps-20")}>
         <LogoMark className="size-4 text-foreground" />
         <span className="text-sm font-semibold tracking-tight">Plural</span>
         <div className="no-drag ms-auto flex items-center">
           <Button size="icon-sm" variant="ghost" title="Open a project folder" onClick={onOpenFolder}>
             <FolderPlusIcon />
+          </Button>
+          <Button size="icon-sm" variant="ghost" title="Hide the sidebar (⌘B)" onClick={onCollapse}>
+            <PanelLeftCloseIcon />
           </Button>
         </div>
       </div>
