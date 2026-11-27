@@ -12,7 +12,7 @@ import {
   routeOf,
   type JoinLink,
 } from "@plural/client";
-import { AtSignIcon, CheckIcon, ChevronDownIcon, CopyIcon, EllipsisIcon, FolderIcon, LinkIcon, PowerIcon, ShieldIcon, UsersIcon } from "lucide-react";
+import { AtSignIcon, GlobeIcon, CheckIcon, ChevronDownIcon, CopyIcon, EllipsisIcon, FolderIcon, LinkIcon, PowerIcon, ShieldIcon, UsersIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { activity as activityOf } from "~/lib/activity";
 import { pluginHints, skillHints } from "~/lib/commands";
@@ -33,6 +33,7 @@ interface SessionViewProps {
   title: string;
   name: string;
   onStop: () => void;
+  onShare: () => void;
   onClosed: (reason: string) => void;
 }
 
@@ -42,7 +43,7 @@ export function SessionView(props: SessionViewProps) {
   return <Connected key={props.hosted.hostLink} link={link} {...props} />;
 }
 
-function Connected({ link, hosted, title, name, onStop, onClosed }: SessionViewProps & { link: JoinLink }) {
+function Connected({ link, hosted, title, name, onStop, onShare, onClosed }: SessionViewProps & { link: JoinLink }) {
   const closed = useRef(onClosed);
   closed.current = onClosed;
   const session = useSession(link, name, (reason) => closed.current(reason));
@@ -126,6 +127,15 @@ function Connected({ link, hosted, title, name, onStop, onClosed }: SessionViewP
                 <ChevronDownIcon className="size-3" />
               </MenuTrigger>
               <MenuPopup align="end" className="min-w-60">
+                {!hosted.shared ? (
+                  <>
+                    <div className="max-w-64 px-2 py-1.5 text-xs text-muted-foreground">This session runs on this computer only, so its invites work here only.</div>
+                    <MenuItem onClick={onShare}>
+                      <GlobeIcon /> Share over the internet
+                    </MenuItem>
+                    <MenuSeparator />
+                  </>
+                ) : null}
                 <MenuGroup>
                 <MenuGroupLabel>Share this session</MenuGroupLabel>
                 <MenuItem onClick={() => send({ type: "invite.create", role: "participant", ttl_s: 3600, reusable: true })}>

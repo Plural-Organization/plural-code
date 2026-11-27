@@ -15,10 +15,21 @@ export interface Hosted {
   hostLink: string;
   guestLink: string;
   note: string | null;
+  /** Through a relay, so invites work beyond this computer. */
+  shared: boolean;
+}
+
+export type Share = "relay" | "local";
+
+interface Entry {
+  handle: HostHandle;
+  folder: string;
+  note: string | null;
+  shared: boolean;
 }
 
 export class Hosts {
-  private readonly running = new Map<string, { handle: HostHandle; folder: string; note: string | null }>();
+  private readonly running = new Map<string, Entry>();
 
   get name(): string {
     return userInfo().username;
@@ -33,15 +44,17 @@ export class Hosts {
   }
 
   /** A new session in the folder, or a saved one continued when `resume` names it. */
-  async start(folder: string, resume: string | null): Promise<Hosted> {
+  async start(folder: string, resume: string | null, share: Share | null = null): Promise<Hosted> {
     if (resume !== null) {
       const known = this.running.get(resume);
-      if (known !== undefined) return this.describe(resume, known);
+      if (known !== undefined && (share === null || known.shared === (share === "relay"))) return this.describe(resume, known);
+      if (known !== undefined) await this.stop(resume);
     }
     const settings = loadSettings();
     const named = ["--workspace", folder, "--name", this.name, ...(resume === null ? [] : ["--room", resume])];
     const port = await freePort();
-    const launch = shareLaunch(settings, [...named, "--port", String(port)], port, lanAddress());
+    const choice = { share: share ?? settings.share, relayUrl: settings.relayUrl };
+    const launch = shareLaunch(choice, [...named, "--port", String(port)], port, lanAddress());
     const handle = await startLocalHost(launch.args);
     try {
       setPresets(await handle.control.catalog());
@@ -57,7 +70,7 @@ export class Hosts {
       await handle.stop();
       throw error;
     }
-    const entry = { handle, folder, note: launch.note };
+    const entry: Entry = { handle, folder, note: launch.note, shared: !launch.args.includes("--local") };
     this.running.set(handle.room, entry);
     return this.describe(handle.room, entry);
   }
@@ -73,7 +86,7 @@ export class Hosts {
     await Promise.all([...this.running.keys()].map((room) => this.stop(room)));
   }
 
-  private describe(room: string, entry: { handle: HostHandle; folder: string; note: string | null }): Hosted {
-    return { room, folder: entry.folder, hostLink: entry.handle.hostLink, guestLink: entry.handle.guestLink, note: entry.note };
+  private describe(room: string, entry: Entry): Hosted {
+    return { room, folder: entry.folder, hostLink: entry.handle.hostLink, guestLink: entry.handle.guestLink, note: entry.note, shared: entry.shared };
   }
 }

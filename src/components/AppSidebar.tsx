@@ -7,6 +7,7 @@ import { ago, folderName } from "~/platform";
 import { LogoMark } from "./LogoMark";
 import { Avatar } from "./chat/Timeline";
 import { Button } from "./ui/button";
+import { TelegramDialog, TelegramMark, useTelegram } from "./TelegramDialog";
 
 export interface Thread {
   room: string;
@@ -36,6 +37,18 @@ const SHOWN = 6;
 
 export function AppSidebar({ projects, active, name, mac, onOpenFolder, onNewSession, onOpen }: AppSidebarProps) {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const telegram = useTelegram();
+  const [telegramOpen, setTelegramOpen] = useState(false);
+  const telegramLabel =
+    telegram === null || telegram.state === "off"
+      ? telegram?.hasToken ? "Off" : "Connect"
+      : telegram.state === "starting"
+        ? "Starting…"
+        : telegram.state === "error"
+          ? "Problem"
+          : telegram.owners.length === 0
+            ? "Pair"
+            : `@${telegram.bot}`;
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const toggle = (set: Set<string>, folder: string) => {
     const next = new Set(set);
@@ -128,6 +141,28 @@ export function AppSidebar({ projects, active, name, mac, onOpenFolder, onNewSes
           );
         })}
       </div>
+
+      <div className="shrink-0 px-2 pb-2">
+        <p className="px-(--sidebar-row-content-inset) pb-1 text-xs font-medium text-sidebar-muted-foreground">Connectors</p>
+        <button
+          type="button"
+          onClick={() => setTelegramOpen(true)}
+          className="flex h-8 w-full items-center gap-2 rounded-[var(--control-radius)] px-(--sidebar-row-content-inset) text-sm hover:bg-sidebar-row-hover"
+        >
+          <TelegramMark className="size-4" />
+          Telegram
+          <span className="ms-auto flex min-w-0 items-center gap-1.5 text-2xs text-sidebar-muted-foreground">
+            <span className="truncate">{telegramLabel}</span>
+            <span
+              className={cn(
+                "size-1.5 shrink-0 rounded-full",
+                telegram?.state === "on" && telegram.owners.length > 0 ? "bg-success" : telegram?.state === "on" || telegram?.state === "starting" ? "bg-warning" : telegram?.state === "error" ? "bg-destructive" : "bg-muted-foreground/40",
+              )}
+            />
+          </span>
+        </button>
+      </div>
+      <TelegramDialog open={telegramOpen} onOpenChange={setTelegramOpen} status={telegram} />
 
       <div className="flex h-12 shrink-0 items-center gap-2 border-t border-sidebar-border px-3 text-sm">
         <Avatar name={name || "?"} />

@@ -199,7 +199,7 @@ export function Timeline({ items, meId, activity }: { items: FeedItem[]; meId: s
           case "user":
             return <UserRow key={item.id} item={item} mine={item.participantId === meId} />;
           case "assistant":
-            return item.text.trim() === "" && !item.streaming ? null : <Markdown key={item.id} text={item.text} streaming={item.streaming} className="px-1" />;
+            return item.text.trim() === "" ? null : <Markdown key={item.id} text={item.text} streaming={item.streaming} className="px-1" />;
           case "tool":
             return <ToolRow key={item.id} item={item} />;
           case "chat":

@@ -83,11 +83,12 @@ export function App() {
     return [...byFolder.values()].sort((a, b) => latest(b).localeCompare(latest(a)));
   }, [folders, sessions, hosted, starting]);
 
-  const start = async (folder: string, resume: string | null) => {
+  // The app is for working together, so its sessions go through the relay unless told otherwise.
+  const start = async (folder: string, resume: string | null, share: "relay" | "local" = "relay") => {
     setProblem(null);
     setStarting({ folder, room: resume });
     try {
-      const entry = await desktop().start(folder, resume);
+      const entry = await desktop().start(folder, resume, share);
       setHosted((current) => [...current.filter((item) => item.room !== entry.room), entry]);
       setActive(entry.room);
       rememberFolder(folder);
@@ -170,6 +171,7 @@ export function App() {
             title={title}
             name={me?.name ?? "host"}
             onStop={() => void stop(current.room)}
+            onShare={() => void start(current.folder, current.room, "relay")}
             onClosed={(text) => {
               setProblem(text);
               setActive(null);

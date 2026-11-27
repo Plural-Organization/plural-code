@@ -7,10 +7,20 @@ contextBridge.exposeInMainWorld("plural", {
   pickFolder: () => ipcRenderer.invoke("plural:pick-folder"),
   sessions: () => ipcRenderer.invoke("plural:sessions"),
   hosted: () => ipcRenderer.invoke("plural:hosted"),
-  start: (folder: string, resume: string | null) => ipcRenderer.invoke("plural:start", folder, resume),
+  start: (folder: string, resume: string | null, share: "relay" | "local" | null = null) => ipcRenderer.invoke("plural:start", folder, resume, share),
   stop: (room: string) => ipcRenderer.invoke("plural:stop", room),
   copy: (text: string) => ipcRenderer.invoke("plural:copy", text),
   reveal: (folder: string) => ipcRenderer.invoke("plural:reveal", folder),
+  openUrl: (url: string) => ipcRenderer.invoke("plural:open-url", url),
+  telegram: () => ipcRenderer.invoke("plural:telegram"),
+  telegramConnect: (token: string | null) => ipcRenderer.invoke("plural:telegram-connect", token),
+  telegramDisconnect: () => ipcRenderer.invoke("plural:telegram-disconnect"),
+  telegramForget: () => ipcRenderer.invoke("plural:telegram-forget"),
+  onTelegram: (listener: (status: unknown) => void) => {
+    const handler = (_event: unknown, status: unknown) => listener(status);
+    ipcRenderer.on("plural:telegram-status", handler);
+    return () => ipcRenderer.removeListener("plural:telegram-status", handler);
+  },
   onMenu: (listener: (action: string) => void) => {
     const handler = (_event: unknown, action: string) => listener(action);
     ipcRenderer.on("plural:menu", handler);

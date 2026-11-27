@@ -1,20 +1,29 @@
 // The Plural desktop app: one window over the sessions this computer hosts. The window layout
 // and titlebar follow T3 Code (https://github.com/pingdotgg/t3code, MIT License).
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme, shell } from "electron";
-import { writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { Hosts } from "./hosts";
+import { TelegramBridge } from "./telegram";
 
 const DEV_URL = process.env["PLURAL_GUI_DEV_URL"];
 
 // Opened from the Dock, the app gets launchd's short PATH; the installer puts plural-host here.
 const extra = [join(homedir(), ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin"];
 process.env["PATH"] = [...(process.env["PATH"] ?? "").split(":").filter(Boolean), ...extra.filter((dir) => !(process.env["PATH"] ?? "").includes(dir))].join(":");
+// Run from the repository, the app uses the repository's own host, which has the newest parts
+// (the chat bridge, the running-rooms list the bridge reads); installed, it uses plural-host.
+const repoHost = join(__dirname, "..", "..", ".venv", "bin", "plural-host");
+if (!process.env["PLURAL_HOST_CMD"] && existsSync(repoHost)) process.env["PLURAL_HOST_CMD"] = repoHost;
 const hosts = new Hosts();
 let main: BrowserWindow | null = null;
+let telegram: TelegramBridge | null = null;
 
 app.setName("Plural");
+// The relay serves Plural clients only and knows them by their User-Agent; a browser page cannot
+// set one, but the app can, for every request its window makes.
+app.userAgentFallback = `plural/${app.getVersion()} (desktop)`;
 
 function backgroundColor(): string {
   return nativeTheme.shouldUseDarkColors ? "#000000" : "#fcfcfc";
@@ -93,16 +102,24 @@ ipcMain.handle("plural:pick-folder", async () => {
 });
 ipcMain.handle("plural:sessions", () => hosts.sessions());
 ipcMain.handle("plural:hosted", () => hosts.list());
-ipcMain.handle("plural:start", (_event, folder: string, resume: string | null) => hosts.start(folder, resume));
+ipcMain.handle("plural:start", (_event, folder: string, resume: string | null, share: "relay" | "local" | null) => hosts.start(folder, resume, share));
 ipcMain.handle("plural:stop", (_event, room: string) => hosts.stop(room));
 ipcMain.handle("plural:copy", (_event, text: string) => clipboard.writeText(text));
 ipcMain.handle("plural:reveal", (_event, folder: string) => shell.openPath(folder));
+ipcMain.handle("plural:open-url", (_event, url: string) => (/^https:\/\/t\.me\//.test(url) ? shell.openExternal(url) : undefined));
+ipcMain.handle("plural:telegram", () => telegram?.current());
+ipcMain.handle("plural:telegram-connect", (_event, token: string | null) => telegram?.connect(token));
+ipcMain.handle("plural:telegram-disconnect", () => telegram?.disconnect());
+ipcMain.handle("plural:telegram-forget", () => telegram?.forget());
 
 nativeTheme.on("updated", () => main?.setBackgroundColor(backgroundColor()));
 
 app.whenReady().then(() => {
   menu();
   main = createWindow();
+  telegram = new TelegramBridge(join(app.getPath("userData"), "telegram-token.bin"), (status) => main?.webContents.send("plural:telegram-status", status));
+  // A bot connected before comes back with the app.
+  if (telegram.current().hasToken) void telegram.connect(null);
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) main = createWindow();
   });
@@ -112,10 +129,13 @@ app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
 });
 
+// Stopped from a terminal, the app still stops the hosts it started.
+for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => app.quit());
+
 let quitting = false;
 app.on("before-quit", (event) => {
   if (quitting) return;
   event.preventDefault();
   quitting = true;
-  void hosts.stopAll().finally(() => app.quit());
+  void Promise.all([hosts.stopAll(), telegram?.disconnect()]).finally(() => app.quit());
 });
