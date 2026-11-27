@@ -9,6 +9,8 @@ contextBridge.exposeInMainWorld("plural", {
   hosted: () => ipcRenderer.invoke("plural:hosted"),
   start: (folder: string, resume: string | null, share: "relay" | "local" | null = null) => ipcRenderer.invoke("plural:start", folder, resume, share),
   stop: (room: string) => ipcRenderer.invoke("plural:stop", room),
+  touch: (room: string) => ipcRenderer.invoke("plural:touch", room),
+  deleteSession: (room: string) => ipcRenderer.invoke("plural:delete", room),
   copy: (text: string) => ipcRenderer.invoke("plural:copy", text),
   reveal: (folder: string) => ipcRenderer.invoke("plural:reveal", folder),
   openUrl: (url: string) => ipcRenderer.invoke("plural:open-url", url),

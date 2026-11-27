@@ -1,4 +1,4 @@
-import { AlertTriangleIcon, ArrowRightIcon, BotIcon, ChevronRightIcon, FolderPlusIcon, PanelLeftOpenIcon, UsersIcon } from "lucide-react";
+import { AlertTriangleIcon, ArrowRightIcon, BotIcon, ChevronRightIcon, FolderPlusIcon, PanelLeftOpenIcon, Trash2Icon, UsersIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AppSidebar, type Project } from "./components/AppSidebar";
 import { ErrorBoundary } from "./components/ErrorBoundary";
@@ -16,6 +16,7 @@ import { cn } from "./lib/utils";
 import { markOnboarded, onboarded, useSetup } from "./state/setup";
 import { shareDefault } from "./state/share";
 import { Button } from "./components/ui/button";
+import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogPopup, DialogTitle } from "./components/ui/dialog";
 import { Spinner } from "./components/ui/spinner";
 import { ago, desktop, folderName, reason, type Hosted, type SavedSession, type TelegramStatus } from "./platform";
 
@@ -133,7 +134,8 @@ export function App() {
     setStarting({ folder, room: resume });
     try {
       const entry = await desktop().start(folder, resume, share);
-      setHosted((current) => [...current.filter((item) => item.room !== entry.room), entry]);
+      // Starting one may have closed the oldest to stay within the relay's limit.
+      setHosted(await desktop().hosted());
       setActive(entry.room);
       rememberFolder(folder);
       setFolders(savedFolders());
@@ -165,8 +167,43 @@ export function App() {
   const stop = async (room: string) => {
     await desktop().stop(room);
     setHosted((current) => current.filter((item) => item.room !== room));
-    setActive(null);
+    if (active === room) setActive(null);
     void refresh();
+  };
+
+  const [deleting, setDeleting] = useState<{ room: string; title: string } | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const remove = async (room: string) => {
+    setDeleteBusy(true);
+    try {
+      await desktop().deleteSession(room);
+      setHosted((current) => current.filter((item) => item.room !== room));
+      setMounted((current) => current.filter((item) => item !== room));
+      if (active === room) setActive(null);
+      setDeleting(null);
+      void refresh();
+    } catch (error) {
+      setProblem(reason(error));
+      setDeleting(null);
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
+
+  // Sessions opened in this window stay connected, so moving between them is instant.
+  const [mounted, setMounted] = useState<string[]>([]);
+  useEffect(() => {
+    if (active !== null) {
+      void desktop().touch(active);
+      setMounted((current) => (current.includes(active) ? current : [...current, active]));
+    }
+  }, [active]);
+  useEffect(() => {
+    setMounted((current) => current.filter((room) => hosted.some((entry) => entry.room === room)));
+  }, [hosted]);
+  const titleOf = (room: string) => {
+    const raw = sessions.find((entry) => entry.room === room)?.title ?? "";
+    return !raw || raw.startsWith("(no prompt") ? "New session" : raw;
   };
 
   useEffect(
@@ -182,8 +219,6 @@ export function App() {
   );
 
   const current = hosted.find((entry) => entry.room === active) ?? null;
-  const rawTitle = sessions.find((entry) => entry.room === active)?.title ?? "";
-  const title = !rawTitle || rawTitle.startsWith("(no prompt") ? "New session" : rawTitle;
 
   // Without the engine nothing runs, so its step shows until it is there, tour or not.
   const needsEngine = !setup.loading && setup.engine !== null && !setup.engine.installed;
@@ -228,6 +263,8 @@ export function App() {
         onOpenFolder={() => void openFolder()}
         onNewSession={(folder) => void start(folder, null)}
         onOpen={open}
+        onStop={(room) => void stop(room)}
+        onDelete={(room) => setDeleting({ room, title: titleOf(room) })}
       />
       )}
       <main className="relative my-2 me-2 flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border bg-background shadow-sm/5 surface-grain">
@@ -252,24 +289,38 @@ export function App() {
               setTouring(true);
             }}
           />
-        ) : starting !== null && current === null ? (
+        ) : null}
+        {mounted.map((room) => {
+          const entry = hosted.find((item) => item.room === room);
+          if (entry === undefined) return null;
+          const shown = settings === null && active === room;
+          return (
+            <div key={room} className={shown ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+              <ErrorBoundary>
+                <SessionView
+                  hosted={entry}
+                  title={titleOf(room)}
+                  name={me?.name ?? "host"}
+                  onStop={() => void stop(room)}
+                  onShare={() => void start(entry.folder, room, "relay")}
+                  onRestart={async () => {
+                    await desktop().stop(room);
+                    await start(entry.folder, room);
+                  }}
+                  onDelete={() => setDeleting({ room, title: titleOf(room) })}
+                  onClosed={(text) => {
+                    setProblem(text);
+                    if (active === room) setActive(null);
+                  }}
+                />
+              </ErrorBoundary>
+            </div>
+          );
+        })}
+        {settings !== null || (current !== null && mounted.includes(current.room)) ? null : starting !== null && current === null ? (
           <div className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground">
             <Spinner size="sm" /> Starting the session…
           </div>
-        ) : current !== null ? (
-          <ErrorBoundary key={current.room}>
-            <SessionView
-              hosted={current}
-              title={title}
-              name={me?.name ?? "host"}
-              onStop={() => void stop(current.room)}
-              onShare={() => void start(current.folder, current.room, "relay")}
-              onClosed={(text) => {
-                setProblem(text);
-                setActive(null);
-              }}
-            />
-          </ErrorBoundary>
         ) : (
           <Welcome
             agent={agent === null ? null : { id: agent.id, label: agent.label, ready: agent.readiness.state === "ready" }}
@@ -285,6 +336,24 @@ export function App() {
           />
         )}
       </main>
+      <Dialog open={deleting !== null} onOpenChange={(open) => !open && !deleteBusy && setDeleting(null)}>
+        <DialogPopup className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Delete this session for everyone?</DialogTitle>
+            <DialogDescription>
+              “{deleting?.title}” ends for everyone in it, and its history is removed from this computer. This cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="ghost" disabled={deleteBusy} onClick={() => setDeleting(null)}>
+              Keep it
+            </Button>
+            <Button variant="destructive" disabled={deleteBusy} onClick={() => deleting && void remove(deleting.room)}>
+              {deleteBusy ? <Spinner size="sm" /> : <Trash2Icon />} Delete for everyone
+            </Button>
+          </DialogFooter>
+        </DialogPopup>
+      </Dialog>
     </div>
   );
 }

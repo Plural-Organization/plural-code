@@ -1,6 +1,6 @@
 // Projects and their sessions, laid out like T3 Code's sidebar (https://github.com/pingdotgg/t3code,
 // MIT License): a folder per project, its sessions under it, the running ones marked.
-import { ChevronRightIcon, FolderIcon, FolderPlusIcon, PanelLeftCloseIcon, PlusIcon, SendIcon, Settings2Icon, SquarePenIcon } from "lucide-react";
+import { ChevronRightIcon, EllipsisIcon, FolderIcon, PowerIcon, Trash2Icon, FolderPlusIcon, PanelLeftCloseIcon, PlusIcon, SendIcon, Settings2Icon, SquarePenIcon } from "lucide-react";
 import { useState } from "react";
 import { cn } from "~/lib/utils";
 import { ago, folderName } from "~/platform";
@@ -8,6 +8,7 @@ import { LogoMark } from "./LogoMark";
 import { Avatar } from "./chat/Timeline";
 import { Button } from "./ui/button";
 import { ResizeHandle } from "./ResizeHandle";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "./ui/menu";
 import { TelegramMark } from "./TelegramDialog";
 import type { Account, TelegramStatus } from "~/platform";
 
@@ -39,11 +40,13 @@ interface AppSidebarProps {
   onOpenFolder: () => void;
   onNewSession: (folder: string) => void;
   onOpen: (folder: string, room: string) => void;
+  onStop: (room: string) => void;
+  onDelete: (room: string) => void;
 }
 
 const SHOWN = 6;
 
-export function AppSidebar({ projects, active, name, mac, account, telegram, onSettings, width, onWidth, onCollapse, onOpenFolder, onNewSession, onOpen }: AppSidebarProps) {
+export function AppSidebar({ projects, active, name, mac, account, telegram, onSettings, width, onWidth, onCollapse, onOpenFolder, onNewSession, onOpen, onStop, onDelete }: AppSidebarProps) {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const toggle = (set: Set<string>, folder: string) => {
@@ -113,21 +116,37 @@ export function AppSidebar({ projects, active, name, mac, account, telegram, onS
               {!isCollapsed ? (
                 <div className="mt-0.5 flex flex-col gap-px">
                   {threads.map((thread) => (
-                    <button
-                      key={thread.room}
-                      type="button"
-                      data-active={active === thread.room || undefined}
-                      onClick={() => onOpen(project.folder, thread.room)}
-                      className="flex h-8 w-full min-w-0 items-center gap-2 rounded-[var(--control-radius)] ps-9 pe-2 text-left text-sm text-sidebar-foreground/85 hover:bg-sidebar-row-hover data-active:bg-sidebar-row-selected data-active:font-medium data-active:text-sidebar-foreground"
-                    >
-                      <span className="min-w-0 flex-1 truncate">{thread.title}</span>
-                      {thread.starting ? (
-                        <span className="size-1.5 shrink-0 animate-status-pulse rounded-full bg-warning" title="Starting" />
-                      ) : thread.running ? (
-                        <span className="size-1.5 shrink-0 rounded-full bg-success" title="Hosted now" />
-                      ) : null}
-                      <span className="shrink-0 text-2xs text-sidebar-muted-foreground tabular-nums">{ago(thread.updatedAt)}</span>
-                    </button>
+                    <div key={thread.room} className="group/row relative">
+                      <button
+                        type="button"
+                        data-active={active === thread.room || undefined}
+                        onClick={() => onOpen(project.folder, thread.room)}
+                        className="flex h-8 w-full min-w-0 items-center gap-2 rounded-[var(--control-radius)] ps-9 pe-2 text-left text-sm text-sidebar-foreground/85 hover:bg-sidebar-row-hover data-active:bg-sidebar-row-selected data-active:font-medium data-active:text-sidebar-foreground"
+                      >
+                        <span className="min-w-0 flex-1 truncate">{thread.title}</span>
+                        {thread.starting ? (
+                          <span className="size-1.5 shrink-0 animate-status-pulse rounded-full bg-warning" title="Starting" />
+                        ) : thread.running ? (
+                          <span className="size-1.5 shrink-0 rounded-full bg-success" title="Hosted now" />
+                        ) : null}
+                        <span className="shrink-0 text-2xs text-sidebar-muted-foreground tabular-nums group-hover/row:opacity-0">{ago(thread.updatedAt)}</span>
+                      </button>
+                      <Menu>
+                        <MenuTrigger render={<Button size="icon-xs" variant="ghost" className="absolute end-1 top-1/2 -translate-y-1/2 opacity-0 group-hover/row:opacity-100 data-popup-open:opacity-100" />} aria-label="Session actions">
+                          <EllipsisIcon />
+                        </MenuTrigger>
+                        <MenuPopup align="end" className="min-w-52">
+                          {thread.running ? (
+                            <MenuItem onClick={() => onStop(thread.room)}>
+                              <PowerIcon /> Stop hosting
+                            </MenuItem>
+                          ) : null}
+                          <MenuItem variant="destructive" onClick={() => onDelete(thread.room)}>
+                            <Trash2Icon /> Delete for everyone…
+                          </MenuItem>
+                        </MenuPopup>
+                      </Menu>
+                    </div>
                   ))}
                   {project.threads.length > SHOWN ? (
                     <button type="button" onClick={() => setExpanded((set) => toggle(set, project.folder))} className="h-7 ps-9 text-left text-xs text-sidebar-muted-foreground hover:text-sidebar-foreground">

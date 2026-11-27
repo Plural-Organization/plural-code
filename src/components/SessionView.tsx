@@ -12,7 +12,7 @@ import {
   routeOf,
   type JoinLink,
 } from "@plural/client";
-import { AtSignIcon, GitForkIcon, GlobeIcon, PanelRightIcon, CheckIcon, ChevronDownIcon, CopyIcon, EllipsisIcon, FolderIcon, LinkIcon, PowerIcon, ShieldIcon, UsersIcon } from "lucide-react";
+import { AtSignIcon, GitForkIcon, GlobeIcon, PanelRightIcon, RotateCcwIcon, Trash2Icon, WifiOffIcon, CheckIcon, ChevronDownIcon, CopyIcon, EllipsisIcon, FolderIcon, LinkIcon, PowerIcon, ShieldIcon, UsersIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { activity as activityOf } from "~/lib/activity";
 import { pluginHints, skillHints } from "~/lib/commands";
@@ -29,6 +29,7 @@ import { useStoredWidth } from "./ResizeHandle";
 import { useAppearance } from "~/state/appearance";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
+import { Spinner } from "./ui/spinner";
 import { Menu, MenuGroup, MenuGroupLabel, MenuItem, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from "./ui/menu";
 
 interface SessionViewProps {
@@ -37,6 +38,8 @@ interface SessionViewProps {
   name: string;
   onStop: () => void;
   onShare: () => void;
+  onRestart: () => Promise<void>;
+  onDelete: () => void;
   onClosed: (reason: string) => void;
 }
 
@@ -46,13 +49,24 @@ export function SessionView(props: SessionViewProps) {
   return <Connected key={props.hosted.hostLink} link={link} {...props} />;
 }
 
-function Connected({ link, hosted, title, name, onStop, onShare, onClosed }: SessionViewProps & { link: JoinLink }) {
+function Connected({ link, hosted, title, name, onStop, onShare, onRestart, onDelete, onClosed }: SessionViewProps & { link: JoinLink }) {
   const closed = useRef(onClosed);
   closed.current = onClosed;
   const session = useSession(link, name, (reason) => closed.current(reason));
   const appearance = useAppearance();
   const [detailsWidth, setDetailsWidth] = useStoredWidth("plural.desktop.details.width", 320, 280, 560);
   const { projection, feed, connection, invite, send } = session;
+  // Offline for a while means the room is not reachable: say why and offer to start it again.
+  const [stuck, setStuck] = useState(false);
+  const [restarting, setRestarting] = useState(false);
+  useEffect(() => {
+    if (connection === "online") {
+      setStuck(false);
+      return;
+    }
+    const timer = setTimeout(() => setStuck(true), 8000);
+    return () => clearTimeout(timer);
+  }, [connection]);
   const state = projection.state;
   const me = projection.me;
   const isHost = me?.role === "host";
@@ -282,15 +296,48 @@ function Connected({ link, hosted, title, name, onStop, onShare, onClosed }: Ses
                 </MenuItem>
               ) : null}
               {isHost ? (
-                <MenuItem variant="destructive" onClick={onStop}>
-                  <PowerIcon /> Stop hosting
-                </MenuItem>
+                <>
+                  <MenuSeparator />
+                  <MenuItem onClick={onStop}>
+                    <PowerIcon /> Stop hosting
+                  </MenuItem>
+                  <MenuItem variant="destructive" onClick={onDelete}>
+                    <Trash2Icon /> Delete for everyone…
+                  </MenuItem>
+                </>
               ) : null}
             </MenuPopup>
           </Menu>
         </div>
       </header>
 
+      {stuck ? (
+        <div className="relative mx-auto mt-3 flex w-[calc(100%-2*var(--workspace-gutter))] max-w-(--chat-content-max-width) items-start gap-3 rounded-2xl bg-card/90 p-3 ring-1 ring-warning/30 backdrop-blur-sm">
+          <WifiOffIcon className="mt-0.5 size-4 shrink-0 text-warning" />
+          <div className="min-w-0 flex-1 text-sm">
+            <p className="font-medium">This session cannot be reached</p>
+            <p className="text-xs text-muted-foreground">
+              {hosted.shared
+                ? "The Plural relay keeps up to five open sessions per computer, and its host may have lost the connection. Starting it again usually fixes it; your history stays."
+                : "Its host on this computer stopped answering. Starting it again keeps the history."}
+            </p>
+          </div>
+          <Button
+            size="sm"
+            disabled={restarting}
+            onClick={async () => {
+              setRestarting(true);
+              try {
+                await onRestart();
+              } finally {
+                setRestarting(false);
+              }
+            }}
+          >
+            {restarting ? <Spinner size="sm" /> : <RotateCcwIcon />} Start again
+          </Button>
+        </div>
+      ) : null}
       {empty ? (
         <div className="relative flex min-h-0 flex-1 flex-col justify-center pb-10">
           <EmptyState folder={folderName(hosted.folder)} agent={state.agent} note={hosted.note} />

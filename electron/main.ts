@@ -5,7 +5,7 @@ import { existsSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { Hosts } from "./hosts";
-import { agent, catalog, engine, Login, logout } from "./services";
+import { agent, catalog, engine, Login, logout, run } from "./services";
 import { TelegramBridge } from "./telegram";
 import { execFile } from "node:child_process";
 
@@ -107,6 +107,15 @@ ipcMain.handle("plural:sessions", () => hosts.sessions());
 ipcMain.handle("plural:hosted", () => hosts.list());
 ipcMain.handle("plural:start", (_event, folder: string, resume: string | null, share: "relay" | "local" | null) => hosts.start(folder, resume, share));
 ipcMain.handle("plural:stop", (_event, room: string) => hosts.stop(room));
+ipcMain.handle("plural:touch", (_event, room: string) => hosts.touch(room));
+// Ends the session for everyone in it, then removes its history from this computer.
+ipcMain.handle("plural:delete", async (_event, room: string) => {
+  if (!/^r_[0-9A-Z]{26}$/.test(room)) throw new Error("that is not a session id");
+  await hosts.stop(room);
+  const removed = await run(["rm", room, "--yes"], null, 30_000);
+  // A session that never got a prompt may have no history on disk: there is nothing left to delete.
+  if (removed.code !== 0 && !/There is no session/.test(removed.out + removed.err)) throw new Error((removed.err.trim() || removed.out.trim()).split("\n").at(-1) || "could not delete the session");
+});
 ipcMain.handle("plural:copy", (_event, text: string) => clipboard.writeText(text));
 ipcMain.handle("plural:reveal", (_event, folder: string) => shell.openPath(folder));
 ipcMain.handle("plural:open-url", (_event, url: string) => (/^https:\/\/(t\.me|plrl\.host|github\.com|skills\.sh|docs\.plrl\.host)\//.test(url) ? shell.openExternal(url) : undefined));

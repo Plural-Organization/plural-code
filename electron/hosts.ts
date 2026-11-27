@@ -28,8 +28,29 @@ interface Entry {
   shared: boolean;
 }
 
+/** The Plural relay lets a computer open five rooms at once; one is left for the terminal client. */
+export const MAX_HOSTED = 4;
+
 export class Hosts {
   private readonly running = new Map<string, Entry>();
+  private readonly used = new Map<string, number>();
+
+  /** The room the person is looking at now, so it is the last to be closed for room. */
+  touch(room: string): void {
+    if (this.running.has(room)) this.used.set(room, Date.now());
+  }
+
+  /** Stops the least recently looked-at sessions until one more fits; says which it stopped. */
+  private async makeRoom(keep: string | null): Promise<string[]> {
+    const stopped: string[] = [];
+    while (this.running.size >= MAX_HOSTED) {
+      const oldest = [...this.running.keys()].filter((room) => room !== keep).sort((a, b) => (this.used.get(a) ?? 0) - (this.used.get(b) ?? 0))[0];
+      if (oldest === undefined) break;
+      await this.stop(oldest);
+      stopped.push(oldest);
+    }
+    return stopped;
+  }
 
   get name(): string {
     return userInfo().username;
@@ -50,6 +71,7 @@ export class Hosts {
       if (known !== undefined && (share === null || known.shared === (share === "relay"))) return this.describe(resume, known);
       if (known !== undefined) await this.stop(resume);
     }
+    await this.makeRoom(resume);
     const settings = loadSettings();
     const named = ["--workspace", folder, "--name", this.name, ...(resume === null ? [] : ["--room", resume])];
     const port = await freePort();
@@ -72,6 +94,7 @@ export class Hosts {
     }
     const entry: Entry = { handle, folder, note: launch.note, shared: !launch.args.includes("--local") };
     this.running.set(handle.room, entry);
+    this.used.set(handle.room, Date.now());
     return this.describe(handle.room, entry);
   }
 
@@ -79,6 +102,7 @@ export class Hosts {
     const entry = this.running.get(room);
     if (entry === undefined) return;
     this.running.delete(room);
+    this.used.delete(room);
     await entry.handle.stop();
   }
 

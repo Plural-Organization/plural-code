@@ -62,7 +62,8 @@ export async function engine(): Promise<{ engine: Engine; account: Account }> {
     return { engine: { installed: false, command, problem: null }, account: { linked: false, email: null, expiresAt: null } };
   }
   try {
-    const parsed = JSON.parse(result.out.trim().split("\n").at(-1) ?? "{}") as { linked?: boolean; email?: string; certificate_expires_at?: string };
+    const line = result.out.split("\n").reverse().find((text) => text.trim().startsWith("{")) ?? "";
+    const parsed = JSON.parse(line) as { linked?: boolean; email?: string; certificate_expires_at?: string };
     return {
       engine: { installed: true, command, problem: null },
       account: { linked: parsed.linked === true, email: parsed.email ?? null, expiresAt: parsed.certificate_expires_at ?? null },

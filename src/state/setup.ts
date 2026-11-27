@@ -50,13 +50,18 @@ export function useSetup(): Setup {
   const refresh = useCallback(async () => {
     const found = await desktop().engine();
     setEngine(found.engine);
-    setAccount(found.account);
+    // A check that failed says nothing about the account: keep what was known.
+    if (found.engine.problem === null) setAccount(found.account);
     if (found.engine.installed) await refreshCatalog();
     setLoading(false);
   }, [refreshCatalog]);
 
   useEffect(() => {
     void refresh();
+    // Signing in or out from the terminal shows up when the window comes back.
+    const again = () => void refresh();
+    window.addEventListener("focus", again);
+    return () => window.removeEventListener("focus", again);
   }, [refresh]);
 
   return { loading, engine, account, catalog, catalogError, refresh, refreshCatalog };
