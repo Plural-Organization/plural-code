@@ -1,0 +1,276 @@
+// One session on screen: T3 Code's chat layout (https://github.com/pingdotgg/t3code, MIT License)
+// over a Plural room the app hosts, with the room's people, invites and modes in the header.
+import {
+  AGENT_MENTION,
+  contextMeter,
+  inMentionMode,
+  label,
+  mentionable,
+  parseLink,
+  PERMISSION_LABELS,
+  PERMISSION_MODES,
+  routeOf,
+  status,
+  type JoinLink,
+} from "@plural/client";
+import { AtSignIcon, CheckIcon, ChevronDownIcon, CopyIcon, EllipsisIcon, FolderIcon, LinkIcon, PowerIcon, ShieldIcon, UsersIcon } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { pluginHints, skillHints } from "~/lib/commands";
+import { cn } from "~/lib/utils";
+import { desktop, folderName, type Hosted } from "~/platform";
+import { useSession } from "~/session/useSession";
+import { useSubmit } from "~/session/useSubmit";
+import { Composer } from "./chat/Composer";
+import { Requests } from "./chat/Requests";
+import { Avatar, Timeline } from "./chat/Timeline";
+import { LogoMark } from "./LogoMark";
+import { Badge } from "./ui/badge";
+import { Button } from "./ui/button";
+import { Menu, MenuGroupLabel, MenuItem, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from "./ui/menu";
+
+interface SessionViewProps {
+  hosted: Hosted;
+  title: string;
+  name: string;
+  onStop: () => void;
+  onClosed: (reason: string) => void;
+}
+
+export function SessionView(props: SessionViewProps) {
+  const link = useMemo<JoinLink>(() => parseLink(props.hosted.hostLink), [props.hosted.hostLink]);
+  // The page keeps one connection per session; a new link means a new host process.
+  return <Connected key={props.hosted.hostLink} link={link} {...props} />;
+}
+
+function Connected({ link, hosted, title, name, onStop, onClosed }: SessionViewProps & { link: JoinLink }) {
+  const closed = useRef(onClosed);
+  closed.current = onClosed;
+  const session = useSession(link, name, (reason) => closed.current(reason));
+  const { projection, feed, connection, invite, send } = session;
+  const state = projection.state;
+  const me = projection.me;
+  const isHost = me?.role === "host";
+  const [flash, setFlash] = useState<string | null>(null);
+  const submit = useSubmit({
+    session,
+    editing: null,
+    onEdited: () => undefined,
+    onLeave: onStop,
+    flash: (text) => setFlash(text),
+    onDraw: () => session.notify("dim", "the board opens in the web client"),
+  });
+  const commands = useMemo(() => [...pluginHints(state.commands), ...skillHints(state.skills)], [state.commands, state.skills]);
+  const people = useMemo(() => [AGENT_MENTION, ...mentionable(state, projection.meId)], [state.participants, projection.meId]);
+  const working = status(projection);
+  const running = state.run !== null;
+  const meter = contextMeter(state);
+  const others = Object.values(state.participants).filter((person) => person.id !== projection.meId);
+  const scroller = useRef<HTMLDivElement>(null);
+  const stick = useRef(true);
+
+  useEffect(() => {
+    if (flash === null) return;
+    const timer = setTimeout(() => setFlash(null), 2200);
+    return () => clearTimeout(timer);
+  }, [flash]);
+
+  // Follow the bottom while the person is there; leave them be once they scroll up.
+  useEffect(() => {
+    const element = scroller.current;
+    if (element !== null && stick.current) element.scrollTop = element.scrollHeight;
+  }, [feed.items, working]);
+
+  useEffect(() => {
+    if (invite !== null) {
+      void desktop().copy(invite.link);
+      setFlash(`Invite link copied${invite.reusable ? "" : " (one use)"}`);
+      session.clearInvite();
+    }
+  }, [invite]);
+
+  const copy = (text: string, what: string) => {
+    void desktop().copy(text);
+    setFlash(`${what} copied`);
+  };
+
+  const route = (text: string) => routeOf(text, state, projection.meId);
+  const draftRoute = route("x");
+  const placeholder = inMentionMode(state) ? `Message the room · @${AGENT_MENTION.label} asks the agent` : "Ask the agent anything · / for commands · @ to mention";
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <header className="drag-region flex h-(--workspace-topbar-height) shrink-0 items-center gap-2 border-b px-(--workspace-gutter)">
+        <div className="no-drag flex min-w-0 flex-1 items-center gap-2">
+          <h1 className="min-w-0 truncate text-sm font-medium text-foreground">{title}</h1>
+          <Badge variant="outline" className="hidden gap-1 sm:inline-flex" render={<button type="button" onClick={() => void desktop().reveal(hosted.folder)} />}>
+            <FolderIcon className="size-3" />
+            {folderName(hosted.folder)}
+          </Badge>
+          {connection !== "online" ? (
+            <Badge variant={connection === "offline" ? "error" : "warning"}>{connection === "offline" ? "Offline" : "Connecting…"}</Badge>
+          ) : null}
+        </div>
+        <div className="no-drag flex shrink-0 items-center gap-1">
+          {others.length > 0 ? (
+            <div className="me-1 flex -space-x-1.5" title={others.map((person) => `${label(state, person)} (${person.role})`).join("\n")}>
+              {others.slice(0, 5).map((person) => (
+                <Avatar key={person.id} name={label(state, person)} className={cn("ring-2 ring-background", !person.connected && "opacity-40")} />
+              ))}
+            </div>
+          ) : null}
+          {isHost ? (
+            <Menu>
+              <MenuTrigger render={<Button size="sm" variant="outline" />}>
+                <UsersIcon />
+                Invite
+                <ChevronDownIcon className="size-3" />
+              </MenuTrigger>
+              <MenuPopup align="end" className="min-w-60">
+                <MenuGroupLabel>Share this session</MenuGroupLabel>
+                <MenuItem onClick={() => send({ type: "invite.create", role: "participant", ttl_s: 3600, reusable: true })}>
+                  <LinkIcon /> Copy an invite link (1 hour)
+                </MenuItem>
+                <MenuItem onClick={() => send({ type: "invite.create", role: "participant", ttl_s: 3600 })}>
+                  <LinkIcon /> Copy a one-use invite
+                </MenuItem>
+                <MenuItem onClick={() => send({ type: "invite.create", role: "viewer", ttl_s: 3600 })}>
+                  <LinkIcon /> Copy a watch-only invite
+                </MenuItem>
+                <MenuItem onClick={() => copy(hosted.guestLink, "Room link")}>
+                  <CopyIcon /> Copy the room link
+                </MenuItem>
+                <MenuSeparator />
+                <MenuItem onClick={() => send({ type: "link.revoke" })}>Revoke the links given out</MenuItem>
+              </MenuPopup>
+            </Menu>
+          ) : null}
+          <Menu>
+            <MenuTrigger render={<Button size="icon-sm" variant="ghost" />}>
+              <EllipsisIcon />
+            </MenuTrigger>
+            <MenuPopup align="end" className="min-w-64">
+              {isHost ? (
+                <>
+                  <MenuGroupLabel>Who the agent answers</MenuGroupLabel>
+                  <MenuRadioGroup value={state.chat_mode} onValueChange={(value) => send({ type: "session.set_chat_mode", mode: value as "mention" | "all" })}>
+                    <MenuRadioItem value="all">Every message</MenuRadioItem>
+                    <MenuRadioItem value="mention">Only @{AGENT_MENTION.label}, the rest is team chat</MenuRadioItem>
+                  </MenuRadioGroup>
+                  <MenuSeparator />
+                  <MenuGroupLabel>Guests' prompts</MenuGroupLabel>
+                  <MenuRadioGroup value={state.prompt_mode} onValueChange={(value) => send({ type: "session.set_prompt_mode", mode: value as "open" | "review" })}>
+                    <MenuRadioItem value="open">Go straight to the agent</MenuRadioItem>
+                    <MenuRadioItem value="review">Wait for my review</MenuRadioItem>
+                  </MenuRadioGroup>
+                  <MenuSeparator />
+                  <MenuGroupLabel>Room link</MenuGroupLabel>
+                  <MenuRadioGroup value={state.admission} onValueChange={(value) => send({ type: "link.set_admission", mode: value as "open" | "approve" })}>
+                    <MenuRadioItem value="approve">Ask me before letting someone in</MenuRadioItem>
+                    <MenuRadioItem value="open">Let anyone with the link in</MenuRadioItem>
+                  </MenuRadioGroup>
+                  <MenuSeparator />
+                </>
+              ) : null}
+              <MenuItem onClick={() => void desktop().reveal(hosted.folder)}>
+                <FolderIcon /> Show the folder
+              </MenuItem>
+              <MenuItem onClick={() => session.openTrace("session")}>Trace of this session</MenuItem>
+              {isHost ? (
+                <MenuItem variant="destructive" onClick={onStop}>
+                  <PowerIcon /> Stop hosting
+                </MenuItem>
+              ) : null}
+            </MenuPopup>
+          </Menu>
+        </div>
+      </header>
+
+      <div
+        ref={scroller}
+        className="min-h-0 flex-1 overflow-y-auto"
+        onScroll={(event) => {
+          const element = event.currentTarget;
+          stick.current = element.scrollHeight - element.scrollTop - element.clientHeight < 80;
+        }}
+      >
+        {feed.items.filter((item) => item.kind !== "banner").length === 0 && !running ? (
+          <EmptyState folder={folderName(hosted.folder)} agent={state.agent} note={hosted.note} />
+        ) : (
+          <Timeline items={feed.items} meId={projection.meId} working={working} />
+        )}
+      </div>
+
+      {flash !== null ? (
+        <div className="pointer-events-none absolute inset-x-0 bottom-28 z-40 flex justify-center">
+          <div className="dropdown-glass flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs shadow-lg">
+            <CheckIcon className="size-3.5 text-success" />
+            {flash}
+          </div>
+        </div>
+      ) : null}
+
+      <Composer
+        role={me?.role}
+        people={people}
+        commands={commands}
+        placeholder={placeholder}
+        disabled={connection === "online" ? (draftRoute.kind === "command" && draftRoute.blocked ? draftRoute.note : null) : "Connecting to the session…"}
+        running={running}
+        canStop={isHost}
+        onSubmit={submit}
+        onStop={() => send({ type: "run.abort" })}
+        onTyping={() => undefined}
+        banner={<Requests state={state} isHost={isHost} asks={session.asks} send={send} answer={session.answer} />}
+        footer={
+          <>
+            <span className="max-w-48 truncate rounded-md px-1.5 py-0.5 text-foreground/80" title="The model this session runs">
+              {state.agent}
+            </span>
+            {isHost ? (
+              <Menu>
+                <MenuTrigger render={<Button size="xs" variant="ghost-muted" />}>
+                  <ShieldIcon />
+                  {PERMISSION_LABELS[state.permission_mode]}
+                </MenuTrigger>
+                <MenuPopup align="start">
+                  <MenuRadioGroup value={state.permission_mode} onValueChange={(value) => send({ type: "session.set_permission_mode", mode: value as typeof state.permission_mode })}>
+                    {PERMISSION_MODES.map((mode) => (
+                      <MenuRadioItem key={mode} value={mode}>
+                        {PERMISSION_LABELS[mode]}
+                      </MenuRadioItem>
+                    ))}
+                  </MenuRadioGroup>
+                </MenuPopup>
+              </Menu>
+            ) : null}
+            {inMentionMode(state) ? (
+              <span className="inline-flex items-center gap-0.5" title="Plain messages are team chat; tag the agent to ask it">
+                <AtSignIcon className="size-3" />
+                {AGENT_MENTION.label}
+              </span>
+            ) : null}
+            {state.queue.length > 0 ? <span>{state.queue.length} queued</span> : null}
+            {meter !== null ? (
+              <span className={cn("ms-auto tabular-nums", meter.level === "danger" ? "text-destructive-foreground" : meter.level === "warn" ? "text-warning-foreground" : "")} title={`${meter.tokens} of ${meter.window} tokens`}>
+                {meter.percent}%
+              </span>
+            ) : null}
+          </>
+        }
+      />
+    </div>
+  );
+}
+
+function EmptyState({ folder, agent, note }: { folder: string; agent: string; note: string | null }) {
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
+      <LogoMark className="size-10 text-foreground/80" />
+      <h2 className="text-2xl font-semibold tracking-tight text-foreground">What should we build in {folder}?</h2>
+      <p className="max-w-md text-sm text-muted-foreground">
+        {agent ? `${agent} works in this folder. ` : ""}Invite your team from the header: everyone sees the same session, and you approve what the agent does.
+      </p>
+      {note ? <p className="max-w-md text-xs text-warning-foreground">{note}</p> : null}
+    </div>
+  );
+}

@@ -1,0 +1,221 @@
+// The session's feed laid out like T3 Code's timeline (https://github.com/pingdotgg/t3code, MIT
+// License): the host's own turns right-aligned in a bubble, the agent's answers as open prose,
+// tool calls as compact work rows, and the room's people with their names.
+import type { FeedItem } from "@plural/client";
+import {
+  AlertTriangleIcon,
+  CheckIcon,
+  ChevronRightIcon,
+  FileDiffIcon,
+  InfoIcon,
+  MessageSquareIcon,
+  SquareTerminalIcon,
+  WrenchIcon,
+  XIcon,
+} from "lucide-react";
+import { useState } from "react";
+import { cn } from "~/lib/utils";
+import { Spinner } from "../ui/spinner";
+import { Markdown } from "./Markdown";
+
+type Item<K extends FeedItem["kind"]> = Extract<FeedItem, { kind: K }>;
+
+function initials(name: string): string {
+  return name.trim().slice(0, 1).toUpperCase() || "?";
+}
+
+const HUES = ["bg-sky-500", "bg-violet-500", "bg-emerald-500", "bg-amber-500", "bg-rose-500", "bg-fuchsia-500", "bg-teal-500"];
+
+export function Avatar({ name, className }: { name: string; className?: string }) {
+  const hue = HUES[[...name].reduce((sum, char) => sum + char.charCodeAt(0), 0) % HUES.length];
+  return (
+    <span className={cn("inline-flex size-5 shrink-0 items-center justify-center rounded-full text-3xs font-semibold text-white", hue, className)} title={name}>
+      {initials(name)}
+    </span>
+  );
+}
+
+function UserRow({ item, mine }: { item: Item<"user">; mine: boolean }) {
+  return (
+    <div className={cn("group flex flex-col gap-1", mine ? "items-end" : "items-start")}>
+      {!mine ? (
+        <div className="flex items-center gap-1.5 ps-1 text-xs text-muted-foreground">
+          <Avatar name={item.name} />
+          <span className="font-medium text-foreground/80">{item.name}</span>
+          {item.role !== "host" ? <span className="text-guest-foreground">guest</span> : null}
+          {item.viaProposal ? <span>· approved by the host</span> : null}
+        </div>
+      ) : null}
+      <div
+        className={cn(
+          "min-w-0 max-w-[80%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap wrap-break-word",
+          item.role !== "host" && !mine ? "bg-guest-surface text-message-foreground" : "bg-message text-message-foreground",
+        )}
+        data-user-message-bubble=""
+      >
+        {item.via ? <span className="me-1 font-mono text-xs text-muted-foreground">/{item.via}</span> : null}
+        {item.text}
+        {item.files && item.files.length > 0 ? (
+          <div className="mt-2 flex flex-wrap gap-1">
+            {item.files.map((file) => (
+              <span key={file} className="rounded-md bg-background/60 px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
+                {file}
+              </span>
+            ))}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function ChatRow({ item }: { item: Item<"chat"> }) {
+  return (
+    <div className={cn("flex items-start gap-2", item.mine && "flex-row-reverse")}>
+      <Avatar name={item.name} className="mt-0.5" />
+      <div className={cn("flex min-w-0 max-w-[75%] flex-col gap-0.5", item.mine && "items-end")}>
+        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <span className="font-medium text-foreground/80">{item.mine ? "You" : item.name}</span>
+          {item.toName ? <span>→ {item.toName}</span> : null}
+          {item.agentSees ? (
+            <span className="inline-flex items-center gap-0.5" title="The agent reads this before its next run">
+              <MessageSquareIcon className="size-3" /> the agent reads it
+            </span>
+          ) : null}
+        </div>
+        <div
+          className={cn(
+            "rounded-2xl border px-3 py-1.5 text-sm whitespace-pre-wrap wrap-break-word",
+            item.mentioned ? "border-primary/40 bg-primary/8" : "bg-card",
+          )}
+        >
+          {item.text}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function toolIcon(name: string) {
+  if (name === "bash" || name === "shell" || name === "run") return SquareTerminalIcon;
+  if (/edit|write|patch/.test(name)) return FileDiffIcon;
+  return WrenchIcon;
+}
+
+function ToolRow({ item }: { item: Item<"tool"> }) {
+  const [open, setOpen] = useState(false);
+  const Icon = toolIcon(item.call.name);
+  const body = item.status === "running" ? item.live : item.diff ?? item.output;
+  const canOpen = body.trim() !== "";
+  return (
+    <div className="min-w-0">
+      <button
+        type="button"
+        disabled={!canOpen}
+        onClick={() => setOpen((value) => !value)}
+        className="group/work flex w-full min-w-0 items-center gap-2 rounded-lg px-1 py-0.5 text-left text-sm text-muted-foreground enabled:hover:text-foreground"
+      >
+        <span
+          className={cn(
+            "flex size-4 items-center justify-center",
+            item.status === "failed" ? "text-tool-error-icon" : item.status === "running" ? "text-foreground" : "text-muted-foreground",
+          )}
+        >
+          {item.status === "running" ? <Spinner size="sm" /> : item.status === "failed" ? <XIcon className="size-4" /> : <Icon className="size-4" />}
+        </span>
+        <span className={cn("shrink-0 font-medium", item.status === "running" && "live-tool-shine text-foreground")}>{item.call.name}</span>
+        <span className="min-w-0 truncate font-mono text-xs">{item.call.subject}</span>
+        {canOpen ? (
+          <ChevronRightIcon className={cn("ms-auto size-3.5 shrink-0 opacity-0 transition group-hover/work:opacity-100", open && "rotate-90 opacity-100")} />
+        ) : null}
+      </button>
+      {open && canOpen ? (
+        <pre className="ms-6 mt-1 max-h-80 overflow-auto rounded-xl border bg-code px-3 py-2 font-mono text-xs leading-relaxed whitespace-pre-wrap text-foreground/85">
+          {item.diff !== null && item.status !== "running" ? <Diff text={item.diff} /> : body}
+        </pre>
+      ) : null}
+    </div>
+  );
+}
+
+function Diff({ text }: { text: string }) {
+  return (
+    <>
+      {text.split("\n").map((line, index) => (
+        <div
+          key={index}
+          className={cn(
+            line.startsWith("+") && !line.startsWith("+++") && "bg-diff-addition/12 text-diff-addition-foreground",
+            line.startsWith("-") && !line.startsWith("---") && "bg-diff-deletion/12 text-diff-deletion-foreground",
+            line.startsWith("@@") && "text-info-foreground",
+          )}
+        >
+          {line || " "}
+        </div>
+      ))}
+    </>
+  );
+}
+
+function NoticeRow({ item }: { item: Item<"notice"> }) {
+  const tone = item.tone;
+  const Icon = tone === "danger" ? AlertTriangleIcon : tone === "warn" ? AlertTriangleIcon : tone === "ok" ? CheckIcon : InfoIcon;
+  const long = item.text.includes("\n");
+  return (
+    <div
+      className={cn(
+        "flex items-start gap-2 text-xs",
+        tone === "danger" && "text-destructive-foreground",
+        tone === "warn" && "text-warning-foreground",
+        tone === "ok" && "text-success-foreground",
+        (tone === "dim" || tone === "accent") && "text-muted-foreground",
+        long && "rounded-xl border bg-card px-3 py-2",
+      )}
+    >
+      <Icon className="mt-0.5 size-3.5 shrink-0" />
+      <span className={cn("min-w-0 whitespace-pre-wrap wrap-break-word", long && "font-mono text-foreground/85")}>{item.text}</span>
+    </div>
+  );
+}
+
+function CardRow({ title, text }: { title: string; text: string }) {
+  return (
+    <div className="rounded-2xl border bg-card px-4 py-3">
+      <p className="mb-2 text-xs font-medium text-muted-foreground">{title}</p>
+      <Markdown text={text} />
+    </div>
+  );
+}
+
+export function Timeline({ items, meId, working }: { items: FeedItem[]; meId: string | null; working: string }) {
+  return (
+    <div className="mx-auto flex w-full max-w-(--chat-content-max-width) flex-col gap-4 px-(--workspace-gutter) pt-4 pb-6">
+      {items.map((item) => {
+        switch (item.kind) {
+          case "banner":
+            return null;
+          case "user":
+            return <UserRow key={item.id} item={item} mine={item.participantId === meId} />;
+          case "assistant":
+            return item.text.trim() === "" && !item.streaming ? null : <Markdown key={item.id} text={item.text} streaming={item.streaming} className="px-1" />;
+          case "tool":
+            return <ToolRow key={item.id} item={item} />;
+          case "chat":
+            return <ChatRow key={item.id} item={item} />;
+          case "notice":
+            return <NoticeRow key={item.id} item={item} />;
+          case "briefing":
+            return <CardRow key={item.id} title={`Briefing from ${item.from}${item.update ? " (update)" : ""}`} text={item.text} />;
+          case "shown":
+            return <CardRow key={item.id} title={`/${item.command} · ${item.title}`} text={item.text} />;
+        }
+      })}
+      {working !== "" ? (
+        <div className="flex items-center gap-2 px-1 text-sm text-muted-foreground">
+          <Spinner size="sm" />
+          <span className="live-tool-shine">{working.replace(/^…\s*/, "")}</span>
+        </div>
+      ) : null}
+    </div>
+  );
+}

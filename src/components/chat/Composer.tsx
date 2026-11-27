@@ -1,0 +1,147 @@
+// The prompt box: T3 Code's composer surface (https://github.com/pingdotgg/t3code, MIT License)
+// around Plural's input, with / commands and @ mentions from @plural/client.
+import { mentionCompletions, mentionNote, type Mentionable, type Role } from "@plural/client";
+import { ArrowUpIcon, SquareIcon } from "lucide-react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { suggestions, type CommandHint } from "~/lib/commands";
+import { cn } from "~/lib/utils";
+import { Button } from "../ui/button";
+import { ComposerSurface } from "./ComposerSurface";
+
+const MAX_HEIGHT = 240;
+
+interface Hint {
+  key: string;
+  usage: string;
+  description: string;
+  insert: string;
+}
+
+interface ComposerProps {
+  role: Role | undefined;
+  people: Mentionable[];
+  commands: CommandHint[];
+  placeholder: string;
+  disabled: string | null;
+  running: boolean;
+  canStop: boolean;
+  /** Shown attached above the box, like T3 Code's approval and status banners. */
+  banner?: ReactNode;
+  footer?: ReactNode;
+  onSubmit: (text: string) => void;
+  onStop: () => void;
+  onTyping: (text: string) => void;
+}
+
+export function Composer({ role, people, commands, placeholder, disabled, running, canStop, banner, footer, onSubmit, onStop, onTyping }: ComposerProps) {
+  const [value, setValue] = useState("");
+  const [pick, setPick] = useState(0);
+  const area = useRef<HTMLTextAreaElement>(null);
+  const commandHints = suggestions(value, role, commands);
+  const mentions = commandHints.length === 0 ? mentionCompletions(value, people) : [];
+  const hints: Hint[] = [
+    ...commandHints.map((hint) => ({ key: hint.name, usage: hint.usage, description: hint.description, insert: hint.insert ?? `/${hint.name}${hint.usage.includes(" ") ? " " : ""}` })),
+    ...mentions.map(({ person, insert }) => ({ key: person.id, usage: `@${person.label}`, description: mentionNote(person), insert })),
+  ];
+
+  useEffect(() => {
+    const element = area.current;
+    if (element === null) return;
+    element.style.height = "auto";
+    element.style.height = `${Math.min(element.scrollHeight, MAX_HEIGHT)}px`;
+  }, [value]);
+
+  useEffect(() => setPick(0), [hints.length]);
+
+  const choose = (hint: Hint) => {
+    setValue(hint.insert);
+    area.current?.focus();
+  };
+
+  const submit = () => {
+    const text = value.trim();
+    if (text === "" || disabled !== null) return;
+    onSubmit(text);
+    setValue("");
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (hints.length > 0 && value !== hints[pick]?.insert) {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        setPick((current) => (current + (event.key === "ArrowDown" ? 1 : hints.length - 1)) % hints.length);
+        return;
+      }
+      if (event.key === "Tab" || (event.key === "Enter" && !event.shiftKey && hints[pick] && !value.includes(" "))) {
+        event.preventDefault();
+        choose(hints[pick]!);
+        return;
+      }
+    }
+    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      submit();
+      return;
+    }
+    if (event.key === "Escape" && value === "" && running && canStop) {
+      event.preventDefault();
+      onStop();
+    }
+  };
+
+  return (
+    <div className="mx-auto w-full max-w-(--chat-content-max-width) px-(--workspace-gutter) pb-3">
+      <ComposerSurface.Shell>
+        {banner}
+        {hints.length > 0 && value !== hints[pick]?.insert ? (
+          <div className="dropdown-glass absolute inset-x-0 bottom-full z-30 mb-2 max-h-64 overflow-y-auto rounded-xl p-1 shadow-lg">
+            {hints.slice(0, 12).map((hint, index) => (
+              <button
+                key={hint.key}
+                type="button"
+                onMouseDown={(event) => {
+                  event.preventDefault();
+                  choose(hint);
+                }}
+                className={cn("flex w-full items-baseline gap-3 rounded-lg px-2.5 py-1.5 text-left text-sm", index === pick ? "bg-accent text-foreground" : "text-muted-foreground")}
+              >
+                <span className="shrink-0 font-mono text-xs text-foreground">{hint.usage}</span>
+                <span className="min-w-0 truncate text-xs">{hint.description}</span>
+              </button>
+            ))}
+          </div>
+        ) : null}
+        <ComposerSurface.Host>
+          <ComposerSurface.Main>
+            <div className="relative flex flex-col">
+              <textarea
+                ref={area}
+                rows={1}
+                value={value}
+                disabled={disabled !== null}
+                placeholder={disabled ?? placeholder}
+                onChange={(event) => {
+                  setValue(event.target.value);
+                  onTyping(event.target.value);
+                }}
+                onKeyDown={onKeyDown}
+                className="max-h-60 min-h-12 w-full resize-none bg-transparent px-4 pt-3.5 pb-1 text-sm leading-relaxed text-foreground outline-none placeholder:text-placeholder disabled:cursor-not-allowed"
+              />
+              <div className="flex items-center gap-1 px-2 pb-2">
+                <div className="flex min-w-0 flex-1 items-center gap-1 text-xs text-muted-foreground">{footer}</div>
+                {running && canStop ? (
+                  <Button size="icon-sm" variant="outline" className="rounded-full" onClick={onStop} title="Stop the run (Esc)">
+                    <SquareIcon className="size-3 fill-current" />
+                  </Button>
+                ) : null}
+                <Button size="icon-sm" className="rounded-full" disabled={value.trim() === "" || disabled !== null} onClick={submit} title="Send (Enter)">
+                  <ArrowUpIcon />
+                </Button>
+              </div>
+            </div>
+          </ComposerSurface.Main>
+        </ComposerSurface.Host>
+      </ComposerSurface.Shell>
+    </div>
+  );
+}
