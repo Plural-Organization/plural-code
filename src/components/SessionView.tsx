@@ -117,7 +117,7 @@ function Connected({ link, hosted, title, name, onStop, onShare, onClosed }: Ses
   const placeholder = inMentionMode(state) ? `Message the room · @${AGENT_MENTION.label} asks the agent` : "Ask the agent anything · / for commands · @ to mention";
 
   return (
-    <div className="flex h-full min-h-0">
+    <div className="@container relative flex h-full min-h-0">
       <div className="relative flex min-w-0 flex-1 flex-col">
       <header className="drag-region flex h-(--workspace-topbar-height) shrink-0 items-center gap-2 border-b px-(--workspace-gutter)">
         <div className="no-drag flex min-w-0 flex-1 items-center gap-2">
@@ -317,6 +317,7 @@ function Connected({ link, hosted, title, name, onStop, onShare, onClosed }: Ses
           skillHits={session.skillHits}
           trace={session.trace}
           onTrace={() => session.openTrace("session")}
+          onClose={() => showDetails(null)}
         />
       ) : null}
     </div>

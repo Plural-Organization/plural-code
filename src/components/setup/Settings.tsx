@@ -28,29 +28,31 @@ const SECTIONS: { id: Section; label: string; icon: typeof UserIcon }[] = [
 export function Settings({ setup, telegram, initial = "account", onClose, onRunSetup }: { setup: Setup; telegram: TelegramStatus | null; initial?: Section; onClose: () => void; onRunSetup: () => void }) {
   const [section, setSection] = useState<Section>(initial);
   return (
-    <div className="flex h-full min-h-0">
-      <nav className="flex w-52 shrink-0 flex-col gap-0.5 border-e p-2 pt-3">
-        <p className="px-2.5 pb-2 text-xs font-medium text-muted-foreground">Settings</p>
+    <div className="@container flex h-full min-h-0">
+      <nav className="flex w-12 shrink-0 flex-col gap-0.5 border-e p-1.5 @3xl:w-48 @3xl:p-2">
+        <p className="hidden h-[calc(var(--workspace-topbar-height)-0.5rem)] items-center px-2.5 text-xs font-medium text-muted-foreground @3xl:flex">Settings</p>
         {SECTIONS.map((item) => (
           <button
             key={item.id}
             type="button"
             onClick={() => setSection(item.id)}
-            className={cn("flex h-8 items-center gap-2 rounded-[var(--control-radius)] px-2.5 text-sm transition", section === item.id ? "bg-accent font-medium text-foreground" : "text-muted-foreground hover:bg-accent/60 hover:text-foreground")}
+            title={item.label}
+            className={cn("flex h-8 items-center justify-center gap-2 rounded-[var(--control-radius)] text-sm transition @3xl:justify-start @3xl:px-2.5", section === item.id ? "bg-accent font-medium text-foreground" : "text-muted-foreground hover:bg-accent/60 hover:text-foreground")}
           >
-            <item.icon className="size-4" />
-            {item.label}
+            <item.icon className="size-4 shrink-0" />
+            <span className="hidden @3xl:inline">{item.label}</span>
           </button>
         ))}
       </nav>
-      <div className="relative min-h-0 flex-1 overflow-y-auto">
-        <Button size="icon-sm" variant="ghost" className="absolute end-3 top-3 z-10" onClick={onClose} title="Close settings">
-          <XIcon />
-        </Button>
-        <div className={cn("mx-auto flex w-full flex-col gap-6 px-8 py-8", section === "ai" ? "max-w-4xl" : "max-w-2xl")}>
-          <header className="space-y-1">
-            <h1 className="text-2xl font-semibold tracking-tight">{SECTIONS.find((item) => item.id === section)?.label}</h1>
-          </header>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <header className="drag-region flex h-(--workspace-topbar-height) shrink-0 items-center gap-2 border-b px-6">
+          <h1 className="min-w-0 flex-1 truncate text-sm font-medium">{SECTIONS.find((item) => item.id === section)?.label}</h1>
+          <Button size="icon-sm" variant="ghost" onClick={onClose} title="Close settings">
+            <XIcon />
+          </Button>
+        </header>
+        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className={cn("mx-auto flex w-full min-w-0 flex-col gap-6 px-6 py-6", section === "ai" ? "max-w-5xl" : "max-w-2xl")}>
           {section === "account" ? <AccountCard account={setup.account} onChanged={setup.refresh} /> : null}
           {section === "ai" ? (setup.catalog ? <AgentPicker catalog={setup.catalog} onChanged={setup.refreshCatalog} /> : <p className="text-sm text-muted-foreground">{setup.catalogError ?? "Loading…"}</p>) : null}
           {section === "apps" ? <AgentApps setup={setup} /> : null}
@@ -58,6 +60,7 @@ export function Settings({ setup, telegram, initial = "account", onClose, onRunS
           {section === "sharing" ? <Sharing /> : null}
           {section === "appearance" ? <Appearance /> : null}
           {section === "about" ? <About setup={setup} onRunSetup={onRunSetup} /> : null}
+        </div>
         </div>
       </div>
     </div>

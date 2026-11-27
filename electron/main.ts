@@ -34,10 +34,11 @@ function backgroundColor(): string {
 function createWindow(): BrowserWindow {
   const window = new BrowserWindow({
     title: "Plural",
-    width: 1280,
-    height: 820,
-    minWidth: 760,
-    minHeight: 520,
+    // Development aid: PLURAL_GUI_SIZE=930x600 opens the window at that size.
+    width: Number(process.env["PLURAL_GUI_SIZE"]?.split("x")[0]) || 1280,
+    height: Number(process.env["PLURAL_GUI_SIZE"]?.split("x")[1]) || 820,
+    minWidth: 720,
+    minHeight: 480,
     show: false,
     backgroundColor: backgroundColor(),
     ...(process.platform === "darwin"

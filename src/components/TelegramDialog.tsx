@@ -1,6 +1,7 @@
 // Connect a Telegram bot to the sessions on this computer: paste the token from @BotFather, pair
 // with the code, then add the bot to a chat and send /link there.
 import { CheckIcon, CopyIcon, ExternalLinkIcon, LoaderCircleIcon, SendIcon, UnplugIcon } from "lucide-react";
+import { Input, TextField } from "@heroui/react";
 import { useEffect, useState } from "react";
 import { cn } from "~/lib/utils";
 import { desktop, type TelegramStatus } from "~/platform";
@@ -98,15 +99,9 @@ export function TelegramDialog({ open, onOpenChange, status }: { open: boolean; 
                     , send <code className="rounded bg-code px-1">/newbot</code> and copy the token it gives you. The token stays encrypted in your keychain.
                   </p>
                   <div className="flex gap-2">
-                    <input
-                      type="password"
-                      value={token}
-                      onChange={(event) => setToken(event.target.value)}
-                      placeholder={status?.hasToken ? "Saved token · paste a new one to replace it" : "123456789:AA…"}
-                      autoComplete="off"
-                      spellCheck={false}
-                      className="h-8 min-w-0 flex-1 rounded-[var(--control-radius)] border border-input bg-background px-2.5 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    />
+                    <TextField aria-label="Bot token" value={token} onChange={setToken} type="password" className="hero min-w-0 flex-1">
+                      <Input autoFocus placeholder={status?.hasToken ? "Saved token · paste a new one to replace it" : "123456789:AA…"} autoComplete="off" spellCheck={false} className="font-mono text-xs" />
+                    </TextField>
                     <Button size="sm" disabled={busy || status?.state === "starting" || (token.trim() === "" && !status?.hasToken)} onClick={() => void connect(token.trim() === "" ? null : token)}>
                       {busy || status?.state === "starting" ? <LoaderCircleIcon className="animate-spin" /> : null}
                       Connect

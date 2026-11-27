@@ -1,11 +1,11 @@
 // Choose the AI the agent runs on: agent apps signed in with their own account, API keys, or a
 // model on this computer. Every provider Plural knows, with its mark and what it still needs.
-import { CheckIcon, ChevronRightIcon, DownloadIcon, KeyRoundIcon, LogInIcon, PlayIcon, SearchIcon, ServerIcon } from "lucide-react";
+import { Alert, Chip, Description, Input, Label, ListBox, SearchField, Select, Tabs, TextField, type Key } from "@heroui/react";
+import { CheckIcon, ChevronRightIcon, DownloadIcon, LogInIcon, PlayIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { cn } from "~/lib/utils";
 import { desktop, type Catalog, type Preset } from "~/platform";
 import { ProviderLogo } from "../ProviderLogo";
-import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 
@@ -23,21 +23,21 @@ function groupOf(preset: Preset): Group {
   return "keys";
 }
 
-const STATE: Record<string, { label: string; tone: "success" | "warning" | "info" | "error" }> = {
-  ready: { label: "Ready", tone: "success" },
-  needs_key: { label: "Needs a key", tone: "warning" },
-  needs_install: { label: "Not installed", tone: "info" },
-  needs_sdk: { label: "Needs its SDK", tone: "info" },
-  needs_sign_in: { label: "Sign in", tone: "warning" },
-  needs_server: { label: "Not running", tone: "error" },
+const STATE: Record<string, { label: string; color: "success" | "warning" | "accent" | "danger" | "default" }> = {
+  ready: { label: "Ready", color: "success" },
+  needs_key: { label: "Needs a key", color: "warning" },
+  needs_install: { label: "Not installed", color: "default" },
+  needs_sdk: { label: "Needs its SDK", color: "accent" },
+  needs_sign_in: { label: "Sign in", color: "warning" },
+  needs_server: { label: "Not running", color: "danger" },
 };
 
 export function ReadyBadge({ state }: { state: string }) {
-  const look = STATE[state] ?? { label: state.replace(/_/g, " "), tone: "info" as const };
+  const look = STATE[state] ?? { label: state.replace(/_/g, " "), color: "default" as const };
   return (
-    <Badge variant={look.tone} size="sm" className="shrink-0">
-      {look.label}
-    </Badge>
+    <Chip size="sm" variant="soft" color={look.color} className="shrink-0">
+      <Chip.Label>{look.label}</Chip.Label>
+    </Chip>
   );
 }
 
@@ -56,28 +56,32 @@ export function AgentPicker({ catalog, onChanged, compact = false }: { catalog: 
   const preset = catalog.presets.find((item) => item.id === picked) ?? null;
 
   return (
-    <div className={cn("grid min-h-0 gap-4", compact ? "grid-cols-1" : "grid-cols-[minmax(0,1fr)_minmax(0,22rem)]")}>
-      <div className="flex min-h-0 flex-col gap-3">
-        <div className="flex items-center gap-1 rounded-xl border bg-card p-1">
-          {GROUPS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setGroup(item.id)}
-              className={cn("h-7 flex-1 rounded-lg px-3 text-xs font-medium transition", group === item.id ? "bg-foreground text-background shadow-sm" : "text-muted-foreground hover:text-foreground")}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
+    <div className="@container hero min-w-0">
+    <div className={cn("grid min-h-0 gap-4", compact ? "grid-cols-1" : "grid-cols-1 @3xl:grid-cols-[minmax(0,1fr)_20rem]")}>
+      <div className="flex min-w-0 flex-col gap-3">
+        <Tabs selectedKey={group} onSelectionChange={(key: Key) => setGroup(String(key) as Group)}>
+          <Tabs.ListContainer>
+            <Tabs.List aria-label="Kinds of providers" className="w-full">
+              {GROUPS.map((item) => (
+                <Tabs.Tab key={item.id} id={item.id} className="flex-1 whitespace-nowrap">
+                  {item.label}
+                  <Tabs.Indicator />
+                </Tabs.Tab>
+              ))}
+            </Tabs.List>
+          </Tabs.ListContainer>
+        </Tabs>
         <p className="text-xs text-muted-foreground">{GROUPS.find((item) => item.id === group)?.note}</p>
         {group === "keys" ? (
-          <div className="relative">
-            <SearchIcon className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search providers" className="h-8 w-full rounded-lg border border-input bg-background ps-8 pe-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />
-          </div>
+          <SearchField aria-label="Search providers" value={query} onChange={setQuery}>
+            <SearchField.Group>
+              <SearchField.SearchIcon />
+              <SearchField.Input placeholder="Search providers" />
+              <SearchField.ClearButton />
+            </SearchField.Group>
+          </SearchField>
         ) : null}
-        <div className="grid min-h-0 grid-cols-2 gap-2 overflow-y-auto pe-1 sm:grid-cols-3">
+        <div className="grid min-w-0 grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-2">
           {list.map((item) => {
             const current = catalog.current.preset === item.id;
             return (
@@ -85,23 +89,20 @@ export function AgentPicker({ catalog, onChanged, compact = false }: { catalog: 
                 key={item.id}
                 type="button"
                 onClick={() => setPicked(item.id)}
+                title={item.hint}
                 className={cn(
-                  "group relative flex min-w-0 flex-col items-start gap-2.5 rounded-2xl border bg-card p-3 text-left transition hover:border-foreground/20 hover:shadow-sm",
+                  "group relative flex min-w-0 items-center gap-3 rounded-xl border bg-card p-2.5 text-left transition hover:border-foreground/20",
                   picked === item.id && "border-primary ring-2 ring-primary/25",
                 )}
               >
-                <div className="flex w-full items-start justify-between gap-2">
-                  <ProviderLogo id={item.id} label={item.label} size={34} />
-                  {current ? (
-                    <span className="flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground" title="The agent now">
-                      <CheckIcon className="size-3" />
-                    </span>
-                  ) : null}
-                </div>
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">{item.label}</p>
-                  <p className="line-clamp-2 text-2xs text-muted-foreground">{item.hint}</p>
-                </div>
+                <ProviderLogo id={item.id} label={item.label} size={32} />
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-1.5">
+                    <span className="truncate text-sm font-medium">{item.label}</span>
+                    {current ? <CheckIcon className="size-3.5 shrink-0 text-primary" aria-label="The agent now" /> : null}
+                  </span>
+                  <span className="block truncate text-2xs text-muted-foreground">{item.hint}</span>
+                </span>
                 <ReadyBadge state={item.readiness.state} />
               </button>
             );
@@ -110,6 +111,7 @@ export function AgentPicker({ catalog, onChanged, compact = false }: { catalog: 
         </div>
       </div>
       {preset !== null ? <ProviderPanel key={preset.id} preset={preset} catalog={catalog} onChanged={onChanged} /> : null}
+    </div>
     </div>
   );
 }
@@ -149,7 +151,7 @@ function ProviderPanel({ preset, catalog, onChanged }: { preset: Preset; catalog
   };
 
   return (
-    <div className="flex min-h-0 flex-col gap-4 rounded-2xl border bg-card p-4">
+    <div className="order-first flex h-fit min-w-0 flex-col gap-4 rounded-2xl border bg-card p-4 @3xl:sticky @3xl:top-0 @3xl:order-none">
       <div className="flex items-center gap-3">
         <ProviderLogo id={preset.id} label={preset.label} size={44} />
         <div className="min-w-0 flex-1">
@@ -159,8 +161,16 @@ function ProviderPanel({ preset, catalog, onChanged }: { preset: Preset; catalog
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <ReadyBadge state={state} />
-        {current ? <Badge variant="outline" size="sm">The agent now</Badge> : null}
-        {preset.key.set ? <Badge variant="secondary" size="sm">Key ····{preset.key.last4}</Badge> : null}
+        {current ? (
+          <Chip size="sm" variant="soft" color="accent">
+            <Chip.Label>The agent now</Chip.Label>
+          </Chip>
+        ) : null}
+        {preset.key.set ? (
+          <Chip size="sm" variant="soft">
+            <Chip.Label>Key ····{preset.key.last4}</Chip.Label>
+          </Chip>
+        ) : null}
       </div>
       {preset.readiness.detail && state !== "ready" ? <p className="text-xs text-muted-foreground">{preset.readiness.detail}</p> : null}
 
@@ -180,37 +190,40 @@ function ProviderPanel({ preset, catalog, onChanged }: { preset: Preset; catalog
         </Button>
       ) : null}
       {preset.needsKey ? (
-        <label className="flex flex-col gap-1.5 text-xs font-medium">
-          <span className="flex items-center gap-1.5">
-            <KeyRoundIcon className="size-3.5 text-muted-foreground" /> API key
-          </span>
-          <input
-            type="password"
-            value={key}
-            onChange={(event) => setKey(event.target.value)}
-            placeholder={preset.key.set ? "Saved · paste a new one to replace it" : (preset.keyEnv[0] ?? "Paste the key")}
-            autoComplete="off"
-            spellCheck={false}
-            className="h-8 rounded-lg border border-input bg-background px-2.5 font-mono text-xs font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          />
-        </label>
+        <TextField value={key} onChange={setKey} type="password" name={`key-${preset.id}`}>
+          <Label>API key</Label>
+          <Input placeholder={preset.key.set ? "Saved · paste a new one to replace it" : (preset.keyEnv[0] ?? "Paste the key")} autoComplete="off" spellCheck={false} className="font-mono" />
+          <Description>Kept on this computer only.</Description>
+        </TextField>
       ) : null}
       {preset.models.length > 0 ? (
-        <label className="flex flex-col gap-1.5 text-xs font-medium">
-          <span className="flex items-center gap-1.5">
-            <ServerIcon className="size-3.5 text-muted-foreground" /> Model
-          </span>
-          <select value={model} onChange={(event) => setModel(event.target.value)} className="h-8 rounded-lg border border-input bg-background px-2 text-sm font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            {preset.models.map((item) => (
-              <option key={item} value={item}>
-                {item}
-              </option>
-            ))}
-          </select>
-        </label>
+        <Select value={model} onChange={(value) => setModel(String(value as Key))}>
+          <Label>Model</Label>
+          <Select.Trigger>
+            <Select.Value />
+            <Select.Indicator />
+          </Select.Trigger>
+          <Select.Popover>
+            <ListBox>
+              {preset.models.map((item) => (
+                <ListBox.Item key={item} id={item} textValue={item}>
+                  {item}
+                  <ListBox.ItemIndicator />
+                </ListBox.Item>
+              ))}
+            </ListBox>
+          </Select.Popover>
+        </Select>
       ) : null}
-      <div className="mt-auto flex flex-col gap-2">
-        {result !== null ? <p className={cn("rounded-lg px-2.5 py-1.5 text-xs", result.ok ? "bg-success/10 text-success-foreground" : "bg-destructive/10 text-destructive-foreground")}>{result.message || (result.ok ? "Done." : "That did not work.")}</p> : null}
+      <div className="flex flex-col gap-2">
+        {result !== null ? (
+          <Alert status={result.ok ? "success" : "danger"}>
+            <Alert.Indicator />
+            <Alert.Content>
+              <Alert.Description>{result.message || (result.ok ? "Done." : "That did not work.")}</Alert.Description>
+            </Alert.Content>
+          </Alert>
+        ) : null}
         <div className="flex gap-2">
           <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => void act("test", () => desktop().agentTest(preset.id, model || null), false)}>
             {busy === "test" ? <Spinner size="sm" /> : <PlayIcon />} Test

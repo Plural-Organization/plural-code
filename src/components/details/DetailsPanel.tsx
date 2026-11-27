@@ -19,6 +19,7 @@ import {
   SparklesIcon,
   Trash2Icon,
   UsersIcon,
+  XIcon,
 } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { cn } from "~/lib/utils";
@@ -49,12 +50,13 @@ interface DetailsProps {
   skillHits: { query: string; hits: SkillHit[] } | null;
   trace: { run: TraceFound | null; session: TraceFound | null; waiting: boolean } | null;
   onTrace: () => void;
+  onClose: () => void;
 }
 
 export function DetailsPanel(props: DetailsProps) {
   const { tab, onTab } = props;
   return (
-    <aside className="flex w-(--thread-details-panel-width) min-w-[19rem] shrink-0 flex-col border-s bg-sidebar/40">
+    <aside className="absolute inset-y-0 end-0 z-30 flex w-[19rem] shrink-0 flex-col border-s bg-card shadow-2xl @4xl:static @4xl:bg-sidebar/40 @4xl:shadow-none">
       <div className="flex shrink-0 gap-0.5 border-b p-1.5">
         {TABS.map((item) => (
           <button
@@ -69,7 +71,12 @@ export function DetailsPanel(props: DetailsProps) {
         ))}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
-        <h2 className="mb-3 px-1 text-sm font-semibold">{TABS.find((item) => item.id === tab)?.label}</h2>
+        <div className="mb-3 flex items-center justify-between px-1">
+          <h2 className="text-sm font-semibold">{TABS.find((item) => item.id === tab)?.label}</h2>
+          <Button size="icon-xs" variant="ghost" title="Close" onClick={props.onClose}>
+            <XIcon />
+          </Button>
+        </div>
         {tab === "people" ? <People {...props} /> : null}
         {tab === "skills" ? <Skills {...props} /> : null}
         {tab === "plugins" ? <Plugins {...props} /> : null}
