@@ -48,6 +48,8 @@ contextBridge.exposeInMainWorld("plural", {
   agentTest: (provider: string, model: string | null) => ipcRenderer.invoke("plural:agent-test", provider, model),
   agentInstall: (part: string) => ipcRenderer.invoke("plural:agent-install", part),
   agentSignIn: (tool: string) => ipcRenderer.invoke("plural:agent-sign-in", tool),
+  voice: () => ipcRenderer.invoke("plural:voice"),
+  transcribe: (audio: Uint8Array, lang: string) => ipcRenderer.invoke("plural:transcribe", audio, lang),
   telegram: () => ipcRenderer.invoke("plural:telegram"),
   telegramConnect: (token: string | null) => ipcRenderer.invoke("plural:telegram-connect", token),
   telegramDisconnect: () => ipcRenderer.invoke("plural:telegram-disconnect"),

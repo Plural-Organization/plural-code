@@ -26,6 +26,11 @@ import { runTask, setLending, taskPrompt, useLending } from "~/session/lend";
 import { useSetupContext } from "~/state/context";
 import { TaskBanner, type TaskRun } from "./chat/AgentAsks";
 import { useSubmit } from "~/session/useSubmit";
+import { useAttachments } from "~/session/useAttachments";
+import { readBudget } from "~/lib/pricing";
+import { DropZone } from "./chat/DropZone";
+import { SpendBanners } from "./chat/SpendBanners";
+import { UsagePopover } from "./chat/UsagePopover";
 import { Composer } from "./chat/Composer";
 import { ModelPicker } from "./chat/ModelPicker";
 import { ChatModeBadge } from "./chat/ChatModeBadge";
@@ -217,6 +222,13 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
     flash: (text) => setFlash(text),
     onDraw: () => openBoard(),
   });
+  const attachments = useAttachments(projection, session.request);
+  const [budget, setBudget] = useState<number | null>(() => readBudget(room));
+  const usageAnchor = useRef<HTMLDivElement>(null);
+  const sendPrompt = (text: string) => {
+    if (submit(text, attachments.ids)) attachments.take();
+  };
+  const canAttach = connection === "online" && me !== null && me?.role !== "viewer";
   const commands = useMemo(() => [...pluginHints(state.commands), ...skillHints(state.skills)], [state.commands, state.skills]);
   const people = useMemo(() => [AGENT_MENTION, ...mentionable(state, projection.meId)], [state.participants, projection.meId]);
   const activity = activityOf(projection, feed);
@@ -334,10 +346,12 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
           disabled={connection === "online" ? (draftRoute.kind === "command" && draftRoute.blocked ? draftRoute.note : null) : t("Connecting to the session…")}
           running={running}
           canStop={isHost}
-          onSubmit={submit}
+          onSubmit={sendPrompt}
+          attachments={canAttach ? attachments : undefined}
+          onOpenSettings={onOpenSettings}
           onStop={() => send({ type: "run.abort" })}
           onTyping={() => undefined}
-          banner={<Requests state={state} isHost={isHost} meId={projection.meId} asks={session.asks} send={send} answer={session.answer} extra={taskBanners} />}
+          banner={<Requests state={state} isHost={isHost} meId={projection.meId} asks={session.asks} send={send} answer={session.answer} extra={<>{taskBanners}<SpendBanners state={state} isHost={isHost} budget={budget} send={send} onRaise={() => usageAnchor.current?.querySelector<HTMLButtonElement>("button")?.click()} /></>} />}
           footer={
             <>
   <ModelPicker room={room} agent={state.agent} disabled={!isHost || connection !== "online"} onDone={(text) => setFlash(text)} onSetUp={onOpenSettings} />
@@ -360,11 +374,9 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
               ) : null}
               <ChatModeBadge state={state} isHost={isHost} send={send} />
               {state.queue.length > 0 ? <span>{state.queue.length} queued</span> : null}
-              {meter !== null ? (
-                <span className={cn("ms-auto tabular-nums", meter.level === "danger" ? "text-destructive-foreground" : meter.level === "warn" ? "text-warning-foreground" : "")} title={`${meter.tokens} of ${meter.window} tokens`}>
-                  {meter.percent}%
-                </span>
-              ) : null}
+              <div ref={usageAnchor} className="ms-auto flex">
+                <UsagePopover state={state} meter={meter} isHost={isHost} room={room} budget={budget} onBudget={setBudget} send={send} />
+              </div>
             </>
           }
         />
@@ -372,7 +384,7 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
 
   return (
     <div className="@container relative flex h-full min-h-0">
-      <div className="relative flex min-w-0 flex-1 flex-col">
+      <DropZone className="relative flex min-w-0 flex-1 flex-col" enabled={canAttach} onFiles={attachments.add}>
       {empty || appearance.behindChats ? <Backdrop strength={empty ? "full" : "quiet"} /> : null}
       <header className={cn("drag-region relative flex h-(--workspace-topbar-height) shrink-0 items-center gap-2 border-b px-(--workspace-gutter)", empty && "border-transparent")}>
         <div className="no-drag flex min-w-0 flex-1 items-center gap-2">
@@ -614,7 +626,7 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
 
       {empty || waiting || !prefs.crewStrip ? null : <CrewStrip items={feed.items} />}
       {empty || waiting ? null : composerView}
-      </div>
+      </DropZone>
       {canvas !== null ? (
         <CanvasPane
           tab={canvas}

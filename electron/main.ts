@@ -8,6 +8,7 @@ import { Hosts } from "./hosts";
 import { agent, catalog, engine, Login, logout, run, teamCreate, teamInvite, teamJoin, teamLeave, teamMembers, teams, useTeam } from "./services";
 import { TelegramBridge } from "./telegram";
 import { PluralTray, type TrayAction, type TrayPayload } from "./tray";
+import { transcribe, voiceStatus } from "./voice";
 import { execFile } from "node:child_process";
 import * as git from "./git";
 
@@ -206,6 +207,8 @@ ipcMain.handle("plural:agent-use", (_event, provider: string, model: string | nu
 ipcMain.handle("plural:agent-test", (_event, provider: string, model: string | null) => agent.test(provider, model));
 ipcMain.handle("plural:agent-install", (_event, part: string) => agent.install(part));
 ipcMain.handle("plural:agent-sign-in", (_event, tool: string) => agent.signIn(tool));
+ipcMain.handle("plural:voice", () => voiceStatus());
+ipcMain.handle("plural:transcribe", (_event, audio: Uint8Array, lang: string) => transcribe(audio, String(lang)));
 ipcMain.handle("plural:telegram", () => telegram?.current());
 ipcMain.handle("plural:telegram-connect", (_event, token: string | null) => telegram?.connect(token));
 ipcMain.handle("plural:telegram-disconnect", () => telegram?.disconnect());

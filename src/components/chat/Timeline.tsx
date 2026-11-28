@@ -33,6 +33,7 @@ export interface Branching {
   /** The prompt a branch is being made from now, and how. */
   pending: { promptId: string; retry: boolean } | null;
 }
+import { sentPicture } from "~/session/useAttachments";
 
 type Item<K extends FeedItem["kind"]> = Extract<FeedItem, { kind: K }>;
 
@@ -89,15 +90,7 @@ function UserRow({ item, mine, branching }: { item: Item<"user">; mine: boolean;
       >
         {item.via ? <span className="me-1 font-mono text-xs text-muted-foreground">/{item.via}</span> : null}
         {item.text}
-        {item.files && item.files.length > 0 ? (
-          <div className="mt-2 flex flex-wrap gap-1">
-            {item.files.map((file) => (
-              <span key={file} className="rounded-md bg-background/50 px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
-                {file}
-              </span>
-            ))}
-          </div>
-        ) : null}
+        {item.files && item.files.length > 0 ? <SentFiles files={item.files} mine={mine} /> : null}
       </div>
       {branching !== null ? (
         <PromptActions
@@ -108,6 +101,32 @@ function UserRow({ item, mine, branching }: { item: Item<"user">; mine: boolean;
           locked={branching.pending !== null}
           onBranch={branching.onBranch}
         />
+      ) : null}
+    </div>
+  );
+}
+
+/** The files a prompt carried; this person's own pictures show as thumbnails. */
+function SentFiles({ files, mine }: { files: string[]; mine: boolean }) {
+  const pictures = mine ? files.map((file) => ({ file, url: sentPicture(file) })).filter((entry): entry is { file: string; url: string } => entry.url !== null) : [];
+  const named = files.filter((file) => !pictures.some((picture) => picture.file === file));
+  return (
+    <div className="mt-2 flex flex-col gap-1.5">
+      {pictures.length > 0 ? (
+        <div className="flex flex-wrap gap-1.5">
+          {pictures.map((picture, index) => (
+            <img key={`${picture.file}-${index}`} src={picture.url} alt={picture.file} title={picture.file} className="max-h-40 max-w-56 rounded-lg object-cover ring-1 ring-foreground/10" />
+          ))}
+        </div>
+      ) : null}
+      {named.length > 0 ? (
+        <div className="flex flex-wrap gap-1">
+          {named.map((file, index) => (
+            <span key={`${file}-${index}`} className="rounded-md bg-background/50 px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
+              {file}
+            </span>
+          ))}
+        </div>
       ) : null}
     </div>
   );

@@ -66,6 +66,8 @@ export type TraceTab = "run" | "session";
 
 export interface Session extends SessionView {
   send: (command: Command) => void;
+  /** Like send, but the caller hears whether the host took it; nothing goes to the feed. */
+  request: (command: Command) => Promise<void>;
   fetchPicture: (attachmentId: string) => void;
   // This participant's own address of the server the host shares, which the host hands out.
   openPreview: (previewId: string) => Promise<string>;
@@ -207,6 +209,13 @@ export class SessionStore {
     this.client.send(command).catch((error: unknown) => this.notify("danger", messageOf(error)));
   };
 
+  readonly request = (command: Command): Promise<void> => {
+    if (this.client === null) return Promise.reject(new Error("not connected yet"));
+    return this.client.send(command).catch((error: unknown) => {
+      throw new Error(messageOf(error));
+    });
+  };
+
   private presence = true;
 
   readonly sendPresence = (command: Command): boolean => {
@@ -300,7 +309,7 @@ export function useSession(link: JoinLink, name: string, onFatal: (reason: strin
       stop();
     };
   }, [store]);
-  return { ...view, send: store.send, fetchPicture: store.fetchPicture, openPreview: store.openPreview, sendPresence: store.sendPresence, notify: store.notify, clearInvite: store.clearInvite, openTrace: store.openTrace, closeTrace: store.closeTrace, answer: store.answer, close: store.close };
+  return { ...view, send: store.send, request: store.request, fetchPicture: store.fetchPicture, openPreview: store.openPreview, sendPresence: store.sendPresence, notify: store.notify, clearInvite: store.clearInvite, openTrace: store.openTrace, closeTrace: store.closeTrace, answer: store.answer, close: store.close };
 }
 
 function messageOf(error: unknown): string {
