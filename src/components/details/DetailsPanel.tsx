@@ -9,6 +9,7 @@ import {
   ChevronRightIcon,
   CircleDotIcon,
   CoinsIcon,
+  GitCompareArrowsIcon,
   PlugIcon,
   PlusIcon,
   PowerIcon,
@@ -32,11 +33,14 @@ import { CONNECTORS } from "~/lib/connectors";
 import { McpStore } from "./McpStore";
 import { CrewStage } from "./Crew";
 import { CrewTab } from "./CrewTab";
+import { ChangesTab } from "./ChangesTab";
+import { t } from "~/i18n";
 
-export type DetailsTab = "people" | "skills" | "plugins" | "mcp" | "agents" | "rules" | "usage" | "trace";
+export type DetailsTab = "people" | "skills" | "plugins" | "mcp" | "agents" | "rules" | "usage" | "trace" | "changes";
 
 export const TABS: { id: DetailsTab; label: string; icon: typeof UsersIcon }[] = [
   { id: "people", label: "People", icon: UsersIcon },
+  { id: "changes", label: "Changes", icon: GitCompareArrowsIcon },
   { id: "skills", label: "Skills", icon: SparklesIcon },
   { id: "plugins", label: "Plugins", icon: BlocksIcon },
   { id: "mcp", label: "MCP", icon: PlugIcon },
@@ -59,20 +63,28 @@ interface DetailsProps {
   items: FeedItem[];
   width: number;
   onWidth: (width: number) => void;
+  /** The room of a session this app hosts; the Changes tab reads git in its folder. */
+  hostedRoom?: string | null;
 }
 
 export function DetailsPanel(props: DetailsProps) {
-  const { tab, onTab } = props;
+  const { onTab } = props;
+  const hosted = props.hostedRoom ?? null;
+  // A joined session has no folder here, so it has no Changes tab.
+  const tabs = hosted === null ? TABS.filter((item) => item.id !== "changes") : TABS;
+  const tab = tabs.some((item) => item.id === props.tab) ? props.tab : "people";
   return (
     <aside className="absolute inset-y-0 end-0 z-30 flex shrink-0 flex-col border-s bg-card shadow-2xl @4xl:relative @4xl:bg-sidebar/40 @4xl:shadow-none" style={{ width: props.width }}>
       <ResizeHandle side="right" width={props.width} onWidth={props.onWidth} />
       <div className="flex shrink-0 gap-0.5 border-b p-1.5">
-        {TABS.map((item) => (
+        {tabs.map((item) => (
           <button
             key={item.id}
             type="button"
             onClick={() => onTab(item.id)}
-            title={item.label}
+            title={t(item.label)}
+            aria-label={t(item.label)}
+            aria-pressed={tab === item.id}
             className={cn("flex h-7 flex-1 items-center justify-center rounded-md", tab === item.id ? "bg-foreground text-background" : "text-muted-foreground hover:bg-accent hover:text-foreground")}
           >
             <item.icon className="size-3.5" />
@@ -81,12 +93,13 @@ export function DetailsPanel(props: DetailsProps) {
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
         <div className="mb-3 flex items-center justify-between px-1">
-          <h2 className="text-sm font-semibold">{TABS.find((item) => item.id === tab)?.label}</h2>
+          <h2 className="text-sm font-semibold">{t(TABS.find((item) => item.id === tab)?.label ?? "")}</h2>
           <Button size="icon-xs" variant="ghost" title="Close" onClick={props.onClose}>
             <XIcon />
           </Button>
         </div>
         {tab === "people" ? <People {...props} /> : null}
+        {tab === "changes" && hosted !== null ? <ChangesTab key={hosted} room={hosted} items={props.items} /> : null}
         {tab === "skills" ? <Skills {...props} /> : null}
         {tab === "plugins" ? <Plugins {...props} /> : null}
         {tab === "mcp" ? <Mcp {...props} /> : null}

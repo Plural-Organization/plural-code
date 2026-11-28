@@ -114,6 +114,24 @@ export interface TeamMember {
   role: "owner" | "member";
 }
 
+export type ChangeGroup = "modified" | "added" | "deleted" | "untracked";
+
+export interface ChangedFile {
+  path: string;
+  /** The old path of a rename. */
+  from: string | null;
+  group: ChangeGroup;
+  staged: boolean;
+  unstaged: boolean;
+  added: number;
+  removed: number;
+  binary: boolean;
+}
+
+export type GitStatus =
+  | { repo: false }
+  | { repo: true; branch: string | null; upstream: string | null; ahead: number; behind: number; hasHead: boolean; files: ChangedFile[] };
+
 export interface PluralDesktop {
   whoami(): Promise<{ name: string; platform: string }>;
   pickFolder(): Promise<{ folder: string; name: string } | null>;
@@ -125,6 +143,14 @@ export interface PluralDesktop {
   mcpRegistry(query: string, cursor: string | null): Promise<{ servers: unknown[]; metadata?: { nextCursor?: string } }>;
   configure(room: string, preset: string, model: string | null): Promise<{ ok: boolean; error?: string }>;
   deleteSession(room: string): Promise<void>;
+  gitStatus(room: string): Promise<GitStatus>;
+  gitDiff(room: string, path: string): Promise<string>;
+  gitDiscardFile(room: string, path: string): Promise<void>;
+  gitDiscardHunk(room: string, path: string, hunk: string): Promise<void>;
+  gitStage(room: string, paths: string[]): Promise<void>;
+  gitUnstage(room: string, paths: string[]): Promise<void>;
+  /** Answers the new commit's short hash. */
+  gitCommit(room: string, message: string, all: boolean): Promise<string>;
   copy(text: string): Promise<void>;
   paste(): Promise<string>;
   reveal(folder: string): Promise<string>;
