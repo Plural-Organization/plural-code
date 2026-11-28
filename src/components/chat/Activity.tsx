@@ -6,9 +6,9 @@ import { cn } from "~/lib/utils";
 
 const TONE: Record<Current["kind"], string> = {
   approval: "text-warning-foreground",
-  tool: "text-success-foreground",
+  tool: "text-foreground/70",
   writing: "text-muted-foreground",
-  thinking: "text-primary",
+  thinking: "text-foreground/70",
   compacting: "text-muted-foreground",
   waiting: "text-muted-foreground",
 };
@@ -16,13 +16,13 @@ const TONE: Record<Current["kind"], string> = {
 export function Activity({ activity }: { activity: Current | null }) {
   if (activity === null) return <div role="status" aria-live="polite" />;
   return (
-    <div role="status" aria-live="polite" className={cn("flex min-w-0 items-center gap-2.5 px-1 py-0.5 text-sm", TONE[activity.kind])}>
+    <div role="status" aria-live="polite" className={cn("flex h-7 min-w-0 items-center gap-2 px-1 text-[13px]", TONE[activity.kind])}>
       <Spinner size="sm" color="current" />
       <span className="min-w-0 truncate text-muted-foreground">
         <span className={cn(activity.kind === "thinking" || activity.kind === "waiting" ? "live-tool-shine" : "")}>{activity.text}</span>
         <span className="activity-dots" aria-hidden="true" />
       </span>
-      {activity.detail ? <span className="min-w-0 truncate rounded-md border bg-card px-2 py-px font-mono text-xs text-muted-foreground">{activity.detail}</span> : null}
+      {activity.detail ? <span className="min-w-0 truncate rounded-md bg-foreground/[0.06] px-1.5 py-px font-mono text-xs text-muted-foreground">{activity.detail}</span> : null}
     </div>
   );
 }

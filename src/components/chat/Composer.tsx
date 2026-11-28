@@ -50,6 +50,8 @@ export function Composer({ role, people, commands, placeholder, disabled, runnin
     if (element === null) return;
     element.style.height = "auto";
     element.style.height = `${Math.min(element.scrollHeight, MAX_HEIGHT)}px`;
+    // A scrollbar only once the text outgrows the box, not for a line or two.
+    element.style.overflowY = element.scrollHeight > MAX_HEIGHT ? "auto" : "hidden";
   }, [value]);
 
   useEffect(() => setPick(0), [hints.length]);
@@ -59,6 +61,7 @@ export function Composer({ role, people, commands, placeholder, disabled, runnin
     area.current?.focus();
   };
 
+  const canSend = value.trim() !== "" && disabled === null;
   const submit = () => {
     const text = value.trim();
     if (text === "" || disabled !== null) return;
@@ -98,7 +101,7 @@ export function Composer({ role, people, commands, placeholder, disabled, runnin
       <ComposerSurface.Shell>
         {banner}
         {hints.length > 0 && value !== hints[pick]?.insert ? (
-          <div className="dropdown-glass absolute inset-x-0 bottom-full z-30 mb-2 max-h-64 overflow-y-auto rounded-xl p-1 shadow-lg">
+          <div role="listbox" aria-label={commandHints.length > 0 ? "Commands" : "People"} className="dropdown-glass absolute inset-x-0 bottom-full z-30 mb-2 max-h-64 overflow-y-auto rounded-xl p-1 shadow-lg">
             {hints.slice(0, 12).map((hint, index) => (
               <button
                 key={hint.key}
@@ -107,15 +110,18 @@ export function Composer({ role, people, commands, placeholder, disabled, runnin
                   event.preventDefault();
                   choose(hint);
                 }}
+                role="option"
+                aria-selected={index === pick}
+                onMouseEnter={() => setPick(index)}
                 className={cn("flex w-full items-baseline gap-3 rounded-lg px-2.5 py-1.5 text-left text-sm", index === pick ? "bg-accent text-foreground" : "text-muted-foreground")}
               >
-                <span className="shrink-0 font-mono text-xs text-foreground">{hint.usage}</span>
+                <span className="min-w-28 shrink-0 font-mono text-xs text-foreground">{hint.usage}</span>
                 <span className="min-w-0 truncate text-xs">{hint.description}</span>
               </button>
             ))}
           </div>
         ) : null}
-        <ComposerSurface.Host>
+        <ComposerSurface.Host className="transition-[box-shadow] duration-200 focus-within:after:border-foreground/16 dark:focus-within:after:border-foreground/14">
           <ComposerSurface.Main>
             <div className="relative flex flex-col">
               <textarea
@@ -129,16 +135,24 @@ export function Composer({ role, people, commands, placeholder, disabled, runnin
                   onTyping(event.target.value);
                 }}
                 onKeyDown={onKeyDown}
-                className="max-h-60 min-h-12 w-full resize-none bg-transparent px-4 pt-3.5 pb-1 text-sm leading-relaxed text-foreground outline-none placeholder:text-placeholder disabled:cursor-not-allowed"
+                className="max-h-60 min-h-12 w-full resize-none overflow-y-hidden bg-transparent px-4 pt-3.5 pb-1.5 text-sm leading-relaxed text-foreground outline-none placeholder:text-placeholder disabled:cursor-not-allowed"
               />
               <div className="flex items-center gap-1 px-2 pb-2">
                 <div className="flex min-w-0 flex-1 items-center gap-1 text-xs text-muted-foreground">{footer}</div>
                 {running && canStop ? (
-                  <Button size="icon-sm" variant="outline" className="rounded-full" onClick={onStop} title="Stop the run (Esc)">
+                  <Button size="icon-sm" variant="outline" className="rounded-full before:rounded-full" onClick={onStop} aria-label="Stop the run" title="Stop the run (Esc)">
                     <SquareIcon className="size-3 fill-current" />
                   </Button>
                 ) : null}
-                <Button size="icon-sm" className="rounded-full" disabled={value.trim() === "" || disabled !== null} onClick={submit} title={preferences().send === "enter" ? "Send (Enter)" : "Send (⌘Enter)"}>
+                <Button
+                  size="icon-sm"
+                  variant={canSend ? "default" : "secondary"}
+                  className="rounded-full before:rounded-full disabled:opacity-100 disabled:text-muted-foreground"
+                  disabled={!canSend}
+                  onClick={submit}
+                  aria-label="Send"
+                  title={preferences().send === "enter" ? "Send (Enter)" : "Send (⌘Enter)"}
+                >
                   <ArrowUpIcon />
                 </Button>
               </div>

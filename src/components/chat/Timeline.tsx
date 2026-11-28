@@ -7,14 +7,17 @@ import {
   CheckIcon,
   ChevronRightIcon,
   FileDiffIcon,
+  FileTextIcon,
+  GlobeIcon,
   InfoIcon,
+  SearchIcon,
   MessageSquareIcon,
   SquareTerminalIcon,
   CircleHelpIcon,
   WrenchIcon,
   XIcon,
 } from "lucide-react";
-import { useState, type CSSProperties } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "~/lib/utils";
 import { Spinner } from "../ui/spinner";
 import { Markdown } from "./Markdown";
@@ -57,9 +60,9 @@ export function Avatar({ name, className }: { name: string; className?: string }
 
 function UserRow({ item, mine }: { item: Item<"user">; mine: boolean }) {
   return (
-    <div className={cn("group flex flex-col gap-1", mine ? "items-end" : "items-start")}>
+    <div className={cn("group flex flex-col gap-1.5", mine ? "items-end" : "items-start")}>
       {!mine ? (
-        <div className="flex items-center gap-1.5 ps-1 text-xs text-muted-foreground">
+        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <Avatar name={item.name} />
           <span className="font-medium text-foreground/80">{item.name}</span>
           {item.role !== "host" ? <span className="text-guest-foreground">guest</span> : null}
@@ -68,8 +71,10 @@ function UserRow({ item, mine }: { item: Item<"user">; mine: boolean }) {
       ) : null}
       <div
         className={cn(
-          "min-w-0 max-w-[80%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap wrap-break-word",
-          item.role !== "host" && !mine ? "bg-guest-surface text-message-foreground" : "bg-message text-message-foreground",
+          "min-w-0 max-w-[80%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed whitespace-pre-wrap wrap-break-word text-message-foreground",
+          // Someone else's turn hangs off their name, like a reply in a thread.
+          !mine && "ms-6.5 rounded-ss-md",
+          item.role !== "host" && !mine ? "bg-guest-surface" : "bg-message",
         )}
         data-user-message-bubble=""
       >
@@ -78,7 +83,7 @@ function UserRow({ item, mine }: { item: Item<"user">; mine: boolean }) {
         {item.files && item.files.length > 0 ? (
           <div className="mt-2 flex flex-wrap gap-1">
             {item.files.map((file) => (
-              <span key={file} className="rounded-md bg-background/60 px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
+              <span key={file} className="rounded-md bg-background/50 px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
                 {file}
               </span>
             ))}
@@ -91,22 +96,23 @@ function UserRow({ item, mine }: { item: Item<"user">; mine: boolean }) {
 
 function ChatRow({ item }: { item: Item<"chat"> }) {
   return (
-    <div className={cn("flex items-start gap-2", item.mine && "flex-row-reverse")}>
-      <Avatar name={item.name} className="mt-0.5" />
-      <div className={cn("flex min-w-0 max-w-[75%] flex-col gap-0.5", item.mine && "items-end")}>
-        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+    <div className={cn("flex items-start gap-1.5", item.mine && "flex-row-reverse")}>
+      <Avatar name={item.name} />
+      <div className={cn("flex min-w-0 max-w-[75%] flex-col items-start gap-1.5", item.mine && "items-end")}>
+        <div className="flex min-h-5 items-center gap-1.5 text-xs text-muted-foreground">
           <span className="font-medium text-foreground/80">{item.mine ? "You" : item.name}</span>
-          {item.toName ? <span>→ {item.toName}</span> : null}
+          {item.toName ? <span>to {item.toName}</span> : null}
           {item.agentSees ? (
-            <span className="inline-flex items-center gap-0.5" title="The agent reads this before its next run">
+            <span className="inline-flex items-center gap-1 text-muted-foreground/75" title="The agent reads this before its next run">
               <MessageSquareIcon className="size-3" /> the agent reads it
             </span>
           ) : null}
         </div>
         <div
           className={cn(
-            "rounded-2xl border px-3 py-1.5 text-sm whitespace-pre-wrap wrap-break-word",
-            item.mentioned ? "border-primary/40 bg-primary/8" : "bg-card",
+            "w-fit max-w-full rounded-2xl px-3.5 py-2 text-sm leading-relaxed whitespace-pre-wrap wrap-break-word ring-1 ring-inset",
+            item.mine ? "rounded-se-md" : "rounded-ss-md",
+            item.mentioned ? "bg-primary/8 ring-primary/35" : item.mine ? "bg-message text-message-foreground ring-transparent" : "bg-card/80 ring-foreground/8",
           )}
         >
           {item.text}
@@ -120,6 +126,9 @@ function toolIcon(name: string) {
   if (name === "bash" || name === "shell" || name === "run") return SquareTerminalIcon;
   if (name === "ask_user") return CircleHelpIcon;
   if (/edit|write|patch/.test(name)) return FileDiffIcon;
+  if (/grep|glob|search|find|ls|list/.test(name)) return SearchIcon;
+  if (/read|view|cat/.test(name)) return FileTextIcon;
+  if (/web|fetch|http|url/.test(name)) return GlobeIcon;
   return WrenchIcon;
 }
 
@@ -128,32 +137,80 @@ function ToolRow({ item }: { item: Item<"tool"> }) {
   const Icon = toolIcon(item.call.name);
   const body = item.status === "running" ? item.live : item.diff ?? item.output;
   const canOpen = body.trim() !== "";
+  const failed = item.status === "failed";
+  const running = item.status === "running";
   return (
     <div className="min-w-0">
       <button
         type="button"
         disabled={!canOpen}
+        aria-expanded={canOpen ? open : undefined}
         onClick={() => setOpen((value) => !value)}
-        className="group/work flex w-full min-w-0 items-center gap-2 rounded-lg px-1 py-0.5 text-left text-sm text-muted-foreground enabled:hover:text-foreground"
+        className={cn(
+          "group/work flex h-7 w-full min-w-0 items-center gap-2 rounded-md px-1 text-left text-[13px] text-muted-foreground outline-none transition-colors duration-150",
+          "enabled:hover:bg-foreground/4 enabled:hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+          open && "text-foreground",
+        )}
+        title={failed ? "This call failed" : undefined}
       >
-        <span
-          className={cn(
-            "flex size-4 items-center justify-center",
-            item.status === "failed" ? "text-tool-error-icon" : item.status === "running" ? "text-foreground" : "text-muted-foreground",
-          )}
-        >
-          {item.status === "running" ? <Spinner size="sm" /> : item.status === "failed" ? <XIcon className="size-4" /> : <Icon className="size-4" />}
+        <span className={cn("flex size-4 shrink-0 items-center justify-center", failed ? "text-tool-error-icon" : running ? "text-foreground" : "text-muted-foreground/70")}>
+          {running ? <Spinner size="sm" /> : failed ? <XIcon className="size-3.5" /> : <Icon className="size-3.5" />}
         </span>
-        <span className={cn("shrink-0 font-medium", item.status === "running" && "live-tool-shine text-foreground")}>{item.call.name === "ask_user" ? (item.status === "running" ? "Asking" : "Asked") : item.call.name}</span>
-        <span className="min-w-0 truncate font-mono text-xs">{item.call.subject}</span>
+        <span className={cn("shrink-0 font-medium", running && "live-tool-shine text-foreground", failed && "text-tool-error-icon")}>
+          {item.call.name === "ask_user" ? (running ? "Asking" : "Asked") : item.call.name}
+        </span>
+        <span className="min-w-0 truncate font-mono text-xs text-muted-foreground/80">{item.call.subject}</span>
         {canOpen ? (
-          <ChevronRightIcon className={cn("ms-auto size-3.5 shrink-0 opacity-0 transition group-hover/work:opacity-100", open && "rotate-90 opacity-100")} />
+          <ChevronRightIcon
+            className={cn("ms-auto size-3.5 shrink-0 opacity-0 transition-[opacity,rotate] duration-150 group-hover/work:opacity-100 group-focus-visible/work:opacity-100 motion-reduce:transition-none", open && "rotate-90 opacity-100")}
+          />
         ) : null}
       </button>
       {open && canOpen ? (
-        <pre className="ms-6 mt-1 max-h-80 overflow-auto rounded-xl border bg-code px-3 py-2 font-mono text-xs leading-relaxed whitespace-pre-wrap text-foreground/85">
-          {item.diff !== null && item.status !== "running" ? <Diff text={item.diff} /> : body}
+        <pre className="ms-7 mt-1 mb-2 max-h-80 overflow-auto rounded-lg bg-code px-3 py-2 font-mono text-xs leading-relaxed whitespace-pre text-foreground/85 ring-1 ring-foreground/8 ring-inset">
+          {item.diff !== null && !running ? <Diff text={item.diff} /> : body}
         </pre>
+      ) : null}
+    </div>
+  );
+}
+
+/** A long run of tool calls folds its older steps behind one line, so the answer stays in view.
+ * Steps that are still running always show; a failure among the folded ones is named. */
+const FOLD_AFTER = 6;
+const KEEP_OPEN = 3;
+
+function WorkGroup({ items }: { items: Item<"tool">[] }) {
+  const [expanded, setExpanded] = useState(false);
+  const foldable = items.length > FOLD_AFTER && !expanded;
+  const firstRunning = items.findIndex((item) => item.status === "running");
+  const cut = foldable ? Math.min(items.length - KEEP_OPEN, firstRunning === -1 ? Infinity : firstRunning) : 0;
+  const hidden = items.slice(0, cut);
+  const failed = hidden.filter((item) => item.status === "failed").length;
+  return (
+    <div className="-my-1 flex min-w-0 flex-col">
+      {hidden.length > 0 ? (
+        <button
+          type="button"
+          onClick={() => setExpanded(true)}
+          className="flex h-7 w-full items-center gap-2 rounded-md px-1 text-left text-xs text-muted-foreground outline-none transition-colors duration-150 hover:bg-foreground/4 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <span className="flex size-4 shrink-0 items-center justify-center">
+            <ChevronRightIcon className="size-3.5" />
+          </span>
+          <span>
+            {hidden.length} earlier {hidden.length === 1 ? "step" : "steps"}
+          </span>
+          {failed > 0 ? <span className="text-tool-error-icon">· {failed} failed</span> : null}
+        </button>
+      ) : null}
+      {items.slice(cut).map((item) => (
+        <ToolRow key={item.id} item={item} />
+      ))}
+      {expanded && items.length > FOLD_AFTER ? (
+        <button type="button" onClick={() => setExpanded(false)} className="h-6 self-start rounded-md px-1 text-xs text-muted-foreground/80 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+          Fold steps
+        </button>
       ) : null}
     </div>
   );
@@ -259,29 +316,53 @@ function CardRow({ title, text }: { title: string; text: string }) {
   );
 }
 
+function isTeammate(item: FeedItem): boolean {
+  return item.kind === "tool" && (item.call.name === "teammate" || item.call.name === "ask_session");
+}
+
+function row(item: FeedItem, meId: string | null): ReactNode {
+  switch (item.kind) {
+    case "banner":
+      return null;
+    case "user":
+      return <UserRow key={item.id} item={item} mine={item.participantId === meId} />;
+    case "assistant":
+      return item.text.trim() === "" ? null : <Markdown key={item.id} text={item.text} streaming={item.streaming} className="px-1" />;
+    case "tool":
+      return <TeammateRow key={item.id} item={item} />;
+    case "chat":
+      return <ChatRow key={item.id} item={item} />;
+    case "notice":
+      return <NoticeRow key={item.id} item={item} />;
+    case "briefing":
+      return <CardRow key={item.id} title={`Briefing from ${item.from}${item.update ? " (update)" : ""}`} text={item.text} />;
+    case "shown":
+      return <CardRow key={item.id} title={`/${item.command} · ${item.title}`} text={item.text} />;
+  }
+}
+
 export function Timeline({ items, meId, activity }: { items: FeedItem[]; meId: string | null; activity: Current | null }) {
+  // Consecutive tool calls read as one block of work, tight together, not one row per turn.
+  const rows: ReactNode[] = [];
+  let run: Item<"tool">[] = [];
+  const flush = () => {
+    if (run.length > 0) rows.push(<WorkGroup key={`work:${run[0]!.id}`} items={run} />);
+    run = [];
+  };
+  for (const item of items) {
+    if (item.kind === "tool" && !isTeammate(item)) {
+      run.push(item);
+      continue;
+    }
+    // Empty answers between tool calls do not break the block.
+    if (item.kind === "assistant" && item.text.trim() === "") continue;
+    flush();
+    rows.push(row(item, meId));
+  }
+  flush();
   return (
-    <div className="mx-auto flex w-full max-w-(--chat-content-max-width) flex-col gap-4 px-(--workspace-gutter) pt-4 pb-6">
-      {items.map((item) => {
-        switch (item.kind) {
-          case "banner":
-            return null;
-          case "user":
-            return <UserRow key={item.id} item={item} mine={item.participantId === meId} />;
-          case "assistant":
-            return item.text.trim() === "" ? null : <Markdown key={item.id} text={item.text} streaming={item.streaming} className="px-1" />;
-          case "tool":
-            return item.call.name === "teammate" || item.call.name === "ask_session" ? <TeammateRow key={item.id} item={item} /> : <ToolRow key={item.id} item={item} />;
-          case "chat":
-            return <ChatRow key={item.id} item={item} />;
-          case "notice":
-            return <NoticeRow key={item.id} item={item} />;
-          case "briefing":
-            return <CardRow key={item.id} title={`Briefing from ${item.from}${item.update ? " (update)" : ""}`} text={item.text} />;
-          case "shown":
-            return <CardRow key={item.id} title={`/${item.command} · ${item.title}`} text={item.text} />;
-        }
-      })}
+    <div className="mx-auto flex w-full max-w-(--chat-content-max-width) flex-col gap-4 px-(--workspace-gutter) pt-5 pb-6">
+      {rows}
       <Activity activity={activity} />
     </div>
   );

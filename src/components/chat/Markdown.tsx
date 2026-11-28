@@ -83,28 +83,30 @@ function blocks(source: string): Block[] {
 
 const INLINE = /(`[^`\n]+`)|(\*\*[^*\n]+\*\*)|(\*[^*\s][^*\n]*\*|(?<![\w])_[^_\s][^_\n]*_(?![\w]))|(\[[^\]\n]+\]\(https?:\/\/[^)\s]+\))|(@[\w.-]+)/g;
 
-function inline(text: string): ReactNode[] {
+function inline(text: string, depth = 0): ReactNode[] {
   const nodes: ReactNode[] = [];
   let last = 0;
   let key = 0;
+  // Bold and italic text can hold code, links and mentions of their own: read them once more.
+  const inner = (body: string) => (depth < 2 ? inline(body, depth + 1) : body);
   for (const match of text.matchAll(INLINE)) {
     const at = match.index ?? 0;
     if (at > last) nodes.push(text.slice(last, at));
     const token = match[0];
     if (match[1]) {
       nodes.push(
-        <code key={key++} className="rounded-md bg-code px-1 py-0.5 font-mono text-[0.9em]">
+        <code key={key++} className="rounded-[0.3em] bg-foreground/[0.07] px-[0.35em] py-[0.1em] font-mono text-[0.86em] text-foreground/90 [box-decoration-break:clone]">
           {token.slice(1, -1)}
         </code>,
       );
     } else if (match[2]) {
-      nodes.push(<strong key={key++} className="font-semibold">{token.slice(2, -2)}</strong>);
+      nodes.push(<strong key={key++} className="font-semibold text-foreground">{inner(token.slice(2, -2))}</strong>);
     } else if (match[3]) {
-      nodes.push(<em key={key++}>{token.slice(1, -1)}</em>);
+      nodes.push(<em key={key++}>{inner(token.slice(1, -1))}</em>);
     } else if (match[4]) {
       const split = token.indexOf("](");
       nodes.push(
-        <a key={key++} href={token.slice(split + 2, -1)} target="_blank" rel="noopener noreferrer" className="text-primary underline-offset-2 hover:underline">
+        <a key={key++} href={token.slice(split + 2, -1)} target="_blank" rel="noopener noreferrer" className="text-primary underline decoration-primary/35 underline-offset-2 transition-colors hover:decoration-primary">
           {token.slice(1, split)}
         </a>,
       );
@@ -119,19 +121,22 @@ function inline(text: string): ReactNode[] {
 
 export function Markdown({ text, streaming = false, className }: { text: string; streaming?: boolean; className?: string }) {
   return (
-    <div className={cn("chat-markdown min-w-0 space-y-3 text-sm leading-relaxed wrap-break-word", className)}>
+    <div className={cn("chat-markdown min-w-0 space-y-3 text-sm leading-relaxed text-foreground/92 wrap-break-word", className)}>
       {blocks(text).map((block, index) => {
         switch (block.kind) {
           case "code":
             return (
-              <pre key={index} className="overflow-x-auto rounded-xl border bg-code px-3 py-2.5 font-mono text-xs leading-relaxed" data-lang={block.lang || undefined}>
-                <code>{block.text}</code>
-              </pre>
+              <div key={index} className="relative min-w-0 overflow-hidden rounded-lg bg-code ring-1 ring-foreground/8 ring-inset" data-lang={block.lang || undefined}>
+                {block.lang ? <span className="pointer-events-none absolute end-2.5 top-1.5 font-mono text-2xs text-muted-foreground/70 select-none">{block.lang}</span> : null}
+                <pre className="overflow-x-auto px-3.5 py-3 font-mono text-xs leading-relaxed text-foreground/90">
+                  <code>{block.text}</code>
+                </pre>
+              </div>
             );
           case "heading": {
-            const size = ["text-lg", "text-base", "text-sm", "text-sm"][block.level - 1] ?? "text-sm";
+            const size = ["text-base tracking-tight", "text-[15px] tracking-tight", "text-sm", "text-sm text-foreground/80"][block.level - 1] ?? "text-sm";
             return (
-              <p key={index} className={cn("font-semibold text-foreground", size)}>
+              <p key={index} role="heading" aria-level={block.level} className={cn("pt-1.5 leading-snug font-semibold text-foreground text-pretty first:pt-0", size)}>
                 {inline(block.text)}
               </p>
             );
@@ -139,7 +144,7 @@ export function Markdown({ text, streaming = false, className }: { text: string;
           case "list": {
             const Tag = block.ordered ? "ol" : "ul";
             return (
-              <Tag key={index} className={cn("space-y-1 ps-5", block.ordered ? "list-decimal" : "list-disc")}>
+              <Tag key={index} className={cn("space-y-1.5 ps-5 marker:text-muted-foreground/70", block.ordered ? "list-decimal marker:tabular-nums" : "list-disc")}>
                 {block.items.map((item, position) => (
                   <li key={position}>{inline(item)}</li>
                 ))}
@@ -148,7 +153,7 @@ export function Markdown({ text, streaming = false, className }: { text: string;
           }
           case "quote":
             return (
-              <blockquote key={index} className="border-s-2 ps-3 text-muted-foreground">
+              <blockquote key={index} className="border-s-2 border-foreground/15 ps-3 text-muted-foreground">
                 {inline(block.text)}
               </blockquote>
             );
@@ -160,7 +165,7 @@ export function Markdown({ text, streaming = false, className }: { text: string;
             );
         }
       })}
-      {streaming ? <span className="inline-block h-4 w-1.5 translate-y-0.5 animate-pulse rounded-sm bg-foreground/60" /> : null}
+      {streaming ? <span aria-hidden className="inline-block h-4 w-1.5 translate-y-0.5 rounded-sm bg-foreground/60 motion-safe:animate-pulse" /> : null}
     </div>
   );
 }
