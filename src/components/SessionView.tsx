@@ -8,18 +8,22 @@ import {
   label,
   mentionable,
   parseLink,
+  tasksFor,
   PERMISSION_LABELS,
   PERMISSION_MODES,
   routeOf,
   type JoinLink,
 } from "@plural/client";
-import { AtSignIcon, DoorOpenIcon, GitForkIcon, GlobeIcon, PanelRightIcon, RotateCcwIcon, Trash2Icon, WifiOffIcon, CheckIcon, ChevronDownIcon, CopyIcon, EllipsisIcon, FolderIcon, LinkIcon, PowerIcon, ShieldIcon, UsersIcon } from "lucide-react";
+import { AtSignIcon, DoorOpenIcon, HandHelpingIcon, GitForkIcon, GlobeIcon, PanelRightIcon, RotateCcwIcon, Trash2Icon, WifiOffIcon, CheckIcon, ChevronDownIcon, CopyIcon, EllipsisIcon, FolderIcon, LinkIcon, PowerIcon, ShieldIcon, UsersIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { activity as activityOf } from "~/lib/activity";
 import { pluginHints, skillHints } from "~/lib/commands";
 import { cn } from "~/lib/utils";
 import { desktop, folderName, type Hosted } from "~/platform";
 import { useSession } from "~/session/useSession";
+import { runTask, setLending, taskPrompt, useLending } from "~/session/lend";
+import { useSetupContext } from "~/state/context";
+import { TaskBanner, type TaskRun } from "./chat/AgentAsks";
 import { useSubmit } from "~/session/useSubmit";
 import { Composer } from "./chat/Composer";
 import { ModelPicker } from "./chat/ModelPicker";
@@ -90,6 +94,78 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
     if (hostName !== null) onHost?.(hostName);
   }, [hostName]);
   const waiting = hosted === null && projection.waiting && connection === "online";
+
+  // Lending this person's agent to the room: only a guest can, in a folder they pick.
+  const setup = useSetupContext();
+  const lending = useLending(room);
+  const agentLabel = setup?.catalog?.presets.find((preset) => preset.id === setup.catalog?.current.preset)?.label ?? "agent";
+  const lent = projection.meId !== null && state.helpers?.[projection.meId] !== undefined;
+  useEffect(() => {
+    // The room forgets a lender who disconnects, so say it again after every reconnect.
+    if (hosted === null && lending !== null && !lent && connection === "online" && me?.role === "participant") send({ type: "helper.set", agent: agentLabel });
+  }, [lending, lent, connection, me?.role, agentLabel]);
+  const lend = async () => {
+    const picked = await desktop().pickFolder();
+    if (picked === null) return;
+    setLending(room, { folder: picked.folder });
+    setFlash(`Lending your ${agentLabel} in ${picked.name}`);
+  };
+  const stopLending = () => {
+    setLending(room, null);
+    if (lent) send({ type: "helper.set", agent: null });
+  };
+  const tasks = tasksFor(state, projection.meId);
+  const [runs, setRuns] = useState<Record<string, TaskRun>>({});
+  const stoppers = useRef(new Map<string, AbortController>());
+  // A task the room closed (the run ended, the host stopped it) stops here too.
+  useEffect(() => {
+    for (const [id, controller] of stoppers.current) {
+      if (!tasks.some((task) => task.id === id)) controller.abort();
+    }
+  }, [tasks.map((task) => task.id).join()]);
+  const take = async (taskId: string, text: string) => {
+    if (lending === null) {
+      await lend();
+      return;
+    }
+    const controller = new AbortController();
+    stoppers.current.set(taskId, controller);
+    setRuns((current) => ({ ...current, [taskId]: { lines: [], error: null } }));
+    send({ type: "delegation.accept", delegation_id: taskId });
+    try {
+      const local = await desktop().start(lending.folder, null, "local");
+      const report = await runTask(parseLink(local.hostLink), name, taskPrompt(text, hostName ?? "The host"), (line) => {
+        setRuns((current) => ({ ...current, [taskId]: { lines: [...(current[taskId]?.lines ?? []), line].slice(-20), error: null } }));
+        send({ type: "delegation.progress", delegation_id: taskId, line: line.slice(0, 300) });
+      }, controller.signal);
+      send({ type: "delegation.finish", delegation_id: taskId, report: report.slice(0, 60_000) });
+      notify(title || "Plural", "Your agent finished the task and reported back.");
+    } catch (error) {
+      const text = error instanceof Error ? error.message : String(error);
+      setRuns((current) => ({ ...current, [taskId]: { lines: current[taskId]?.lines ?? [], error: text } }));
+      send({ type: "delegation.finish", delegation_id: taskId, error: text.slice(0, 500) });
+    } finally {
+      stoppers.current.delete(taskId);
+    }
+  };
+  const taskBanners =
+    tasks.length > 0 ? (
+      <>
+        {tasks.map((task) => (
+          <TaskBanner
+            key={task.id}
+            task={task}
+            state={state}
+            folder={lending?.folder ?? null}
+            agent={agentLabel}
+            run={runs[task.id] ?? null}
+            onTake={() => void take(task.id, task.task)}
+            onDecline={() => send({ type: "delegation.finish", delegation_id: task.id, declined: true })}
+            onStop={() => stoppers.current.get(task.id)?.abort()}
+          />
+        ))}
+      </>
+    ) : null;
   const [flash, setFlash] = useState<string | null>(null);
   const submit = useSubmit({
     session,
@@ -182,7 +258,7 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
           onSubmit={submit}
           onStop={() => send({ type: "run.abort" })}
           onTyping={() => undefined}
-          banner={<Requests state={state} isHost={isHost} asks={session.asks} send={send} answer={session.answer} />}
+          banner={<Requests state={state} isHost={isHost} meId={projection.meId} asks={session.asks} send={send} answer={session.answer} extra={taskBanners} />}
           footer={
             <>
   <ModelPicker room={room} agent={state.agent} disabled={!isHost || connection !== "online"} onDone={(text) => setFlash(text)} onSetUp={onOpenSettings} />
@@ -336,6 +412,20 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
                 <MenuItem onClick={() => send({ type: "session.fork" })}>
                   <GitForkIcon /> Fork into a new session
                 </MenuItem>
+              ) : null}
+              {hosted === null && me?.role === "participant" ? (
+                <>
+                  <MenuSeparator />
+                  {lending === null ? (
+                    <MenuItem onClick={() => void lend()}>
+                      <HandHelpingIcon /> Lend my agent…
+                    </MenuItem>
+                  ) : (
+                    <MenuItem onClick={stopLending}>
+                      <HandHelpingIcon /> Stop lending my agent
+                    </MenuItem>
+                  )}
+                </>
               ) : null}
               {hosted === null && onLeave ? (
                 <>

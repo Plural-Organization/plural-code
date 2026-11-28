@@ -146,7 +146,7 @@ function People({ projection, isHost, send }: DetailsProps) {
               {person.id === projection.meId ? <span className="text-muted-foreground"> (you)</span> : null}
             </>
           }
-          detail={`${person.role}${person.connected ? "" : " · offline"}`}
+          detail={`${person.role}${person.connected ? "" : " · offline"}${state.helpers?.[person.id] ? ` · lends their ${state.helpers[person.id]!.agent}` : ""}`}
           actions={
             isHost && person.role !== "host" ? (
               <>

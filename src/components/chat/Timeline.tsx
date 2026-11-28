@@ -10,6 +10,7 @@ import {
   InfoIcon,
   MessageSquareIcon,
   SquareTerminalIcon,
+  CircleHelpIcon,
   WrenchIcon,
   XIcon,
 } from "lucide-react";
@@ -17,6 +18,7 @@ import { useState, type CSSProperties } from "react";
 import { cn } from "~/lib/utils";
 import { Spinner } from "../ui/spinner";
 import { Markdown } from "./Markdown";
+import { Critter } from "../details/Crew";
 import { Activity } from "./Activity";
 import type { Activity as Current } from "~/lib/activity";
 
@@ -116,6 +118,7 @@ function ChatRow({ item }: { item: Item<"chat"> }) {
 
 function toolIcon(name: string) {
   if (name === "bash" || name === "shell" || name === "run") return SquareTerminalIcon;
+  if (name === "ask_user") return CircleHelpIcon;
   if (/edit|write|patch/.test(name)) return FileDiffIcon;
   return WrenchIcon;
 }
@@ -141,7 +144,7 @@ function ToolRow({ item }: { item: Item<"tool"> }) {
         >
           {item.status === "running" ? <Spinner size="sm" /> : item.status === "failed" ? <XIcon className="size-4" /> : <Icon className="size-4" />}
         </span>
-        <span className={cn("shrink-0 font-medium", item.status === "running" && "live-tool-shine text-foreground")}>{item.call.name}</span>
+        <span className={cn("shrink-0 font-medium", item.status === "running" && "live-tool-shine text-foreground")}>{item.call.name === "ask_user" ? (item.status === "running" ? "Asking" : "Asked") : item.call.name}</span>
         <span className="min-w-0 truncate font-mono text-xs">{item.call.subject}</span>
         {canOpen ? (
           <ChevronRightIcon className={cn("ms-auto size-3.5 shrink-0 opacity-0 transition group-hover/work:opacity-100", open && "rotate-90 opacity-100")} />
@@ -152,6 +155,55 @@ function ToolRow({ item }: { item: Item<"tool"> }) {
           {item.diff !== null && item.status !== "running" ? <Diff text={item.diff} /> : body}
         </pre>
       ) : null}
+    </div>
+  );
+}
+
+/** A task the agent handed to a teammate's agent, shown as that agent: who it is, what it was
+ * asked, its steps while it works on their computer, and its report as its own message. */
+function TeammateRow({ item }: { item: Item<"tool"> }) {
+  const person = String(item.call.args["person"] ?? "A teammate");
+  const task = String(item.call.args["task"] ?? "");
+  const footer = item.output.match(/\n\n\[(.+?) · (.+?)\]\s*$/);
+  const firstLive = item.live.split("\n")[0] ?? "";
+  const agent = footer?.[2] ?? (firstLive.startsWith(`${person}'s `) ? firstLive.slice(person.length + 3) : "agent");
+  const steps = item.live.split("\n").filter((line) => line.startsWith("· ")).map((line) => line.slice(2));
+  const took = item.live.includes(" took it");
+  const report = footer ? item.output.slice(0, footer.index).trim() : item.output.trim();
+  const status =
+    item.status === "running" ? (took ? "working on their computer" : `waiting for ${person} to take it`) : item.status === "failed" ? "did not report back" : "reported back";
+  return (
+    <div className="teammate-row flex min-w-0 items-start gap-2.5">
+      <span className="relative mt-0.5 shrink-0">
+        <Avatar name={person} className="size-7" />
+        <span className="absolute -end-1.5 -bottom-1.5 rounded-md bg-background p-px">
+          <Critter name={person} mood={item.status === "running" ? (took ? "working" : "idle") : item.status === "failed" ? "failed" : "done"} size={16} />
+        </span>
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <div className="flex min-w-0 items-baseline gap-1.5 text-xs">
+          <span className="font-medium text-foreground">{person}'s {agent}</span>
+          <span className={cn("truncate text-muted-foreground", item.status === "running" && "activity-dots")}>{status}</span>
+        </div>
+        <p className="line-clamp-2 border-s-2 border-foreground/10 ps-2.5 text-xs leading-relaxed text-muted-foreground" title={task}>
+          {task}
+        </p>
+        {item.status === "running" && steps.length > 0 ? (
+          <ol className="flex flex-col gap-0.5 ps-2.5 font-mono text-2xs">
+            {steps.slice(-3).map((line, index, list) => (
+              <li key={`${steps.length}-${index}`} className={cn("truncate", index === list.length - 1 ? "text-foreground/75" : "text-muted-foreground/55")}>
+                {line}
+              </li>
+            ))}
+          </ol>
+        ) : null}
+        {item.status === "ok" && report ? (
+          <div className="min-w-0 rounded-2xl rounded-tl-md bg-card px-3.5 py-2.5 ring-1 ring-foreground/8">
+            <Markdown text={report} />
+          </div>
+        ) : null}
+        {item.status === "failed" ? <p className="text-xs text-muted-foreground">{report.replace(/^Error:\s*/, "")}</p> : null}
+      </div>
     </div>
   );
 }
@@ -217,7 +269,7 @@ export function Timeline({ items, meId, activity }: { items: FeedItem[]; meId: s
           case "assistant":
             return item.text.trim() === "" ? null : <Markdown key={item.id} text={item.text} streaming={item.streaming} className="px-1" />;
           case "tool":
-            return <ToolRow key={item.id} item={item} />;
+            return item.call.name === "teammate" ? <TeammateRow key={item.id} item={item} /> : <ToolRow key={item.id} item={item} />;
           case "chat":
             return <ChatRow key={item.id} item={item} />;
           case "notice":

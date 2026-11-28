@@ -27,6 +27,9 @@ export function activity(projection: Projection, feed: Feed): Activity | null {
     };
   }
   const last = feed.items.at(-1);
+  if (last?.kind === "tool" && last.status === "running" && last.call.name === "teammate") {
+    return { kind: "tool", text: `Waiting for ${String(last.call.args["person"] ?? "a teammate")}'s agent`, detail: "" };
+  }
   if (last?.kind === "tool" && last.status === "running") {
     return { kind: "tool", text: verb(last.call.name), detail: "" };
   }

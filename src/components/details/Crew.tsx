@@ -75,10 +75,11 @@ interface Member {
 
 /** Who is on the crew: the defined sub-agents, plus any the agent called that are not defined. */
 export function crewOf(agents: { name: string; description: string }[], items: FeedItem[]): Member[] {
-  const calls = items.filter((item): item is Extract<FeedItem, { kind: "tool" }> => item.kind === "tool" && item.call.name === "agent");
+  // Sub-agents run here; a teammate's agent runs on their computer, and joins the crew under their name.
+  const calls = items.filter((item): item is Extract<FeedItem, { kind: "tool" }> => item.kind === "tool" && (item.call.name === "agent" || item.call.name === "teammate"));
   const latest = new Map<string, Extract<FeedItem, { kind: "tool" }>>();
   for (const call of calls) {
-    const name = String(call.call.args["agent"] ?? call.call.subject.split(":")[0] ?? "helper");
+    const name = String(call.call.args["agent"] ?? call.call.args["person"] ?? call.call.subject.split(":")[0] ?? "helper");
     latest.set(name, call);
   }
   const names = [...new Set([...agents.map((agent) => agent.name), ...latest.keys()])];
@@ -125,7 +126,8 @@ export function CrewStage({ agents, items }: { agents: { name: string; descripti
 
 /** A row of tiny crew members above the composer while sub-agents work. */
 export function CrewStrip({ items }: { items: FeedItem[] }) {
-  const working = useMemo(() => crewOf([], items).filter((member) => member.mood === "working"), [items]);
+  // A teammate's agent has its own row in the timeline, so the strip keeps to this computer's.
+  const working = useMemo(() => crewOf([], items.filter((item) => item.kind !== "tool" || item.call.name !== "teammate")).filter((member) => member.mood === "working"), [items]);
   if (working.length === 0) return null;
   return (
     <div className="mx-auto flex w-full max-w-(--chat-content-max-width) items-end gap-2 px-(--workspace-gutter) pb-1">

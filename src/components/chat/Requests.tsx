@@ -1,11 +1,12 @@
 // What waits for an answer, attached above the composer the way T3 Code shows a pending approval
 // (https://github.com/pingdotgg/t3code, MIT License): the agent's tool calls and folder requests,
 // people knocking, guests asking for the right to write, prompts to review, a plugin's question.
-import { approvalChoices, inboxRequests, participantName, type ApprovalDecision, type ApprovalView, type Command, type InboxRequest, type PluginAsked, type SessionState } from "@plural/client";
+import { approvalChoices, inboxRequests, questionsFor, participantName, type ApprovalDecision, type ApprovalView, type Command, type InboxRequest, type PluginAsked, type SessionState } from "@plural/client";
 import { DoorOpenIcon, FileQuestionIcon, FolderOpenIcon, HandIcon, MessageSquareQuoteIcon, ShieldAlertIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "../ui/button";
 import { ComposerBanner } from "./ComposerBanner";
+import { QuestionBanner } from "./AgentAsks";
 
 const CALL_LABEL: Partial<Record<ApprovalDecision, string>> = { once: "Allow once", always: "For the session", reject: "Reject", block: "Block" };
 const FOLDER_LABEL: Partial<Record<ApprovalDecision, string>> = { read: "Read", write: "Read and write", reject: "Refuse" };
@@ -207,17 +208,22 @@ function Ask({ ask, answer }: { ask: PluginAsked; answer: (askId: string, value:
   );
 }
 
-export function Requests({ state, isHost, asks, send, answer }: { state: SessionState; isHost: boolean; asks: PluginAsked[]; send: (command: Command) => void; answer: (askId: string, value: string | null) => void }) {
+export function Requests({ state, isHost, meId = null, asks, send, answer, extra = null }: { state: SessionState; isHost: boolean; meId?: string | null; asks: PluginAsked[]; send: (command: Command) => void; answer: (askId: string, value: string | null) => void; extra?: ReactNode }) {
   const requests = isHost ? inboxRequests(state) : [];
+  const questions = questionsFor(state, meId);
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     if (requests.length === 0) return;
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, [requests.length]);
-  if (requests.length === 0 && asks.length === 0) return null;
+  if (requests.length === 0 && asks.length === 0 && questions.length === 0 && extra === null) return null;
   return (
     <>
+      {questions.map((question) => (
+        <QuestionBanner key={question.id} question={question} state={state} meId={meId} send={send} />
+      ))}
+      {extra}
       {asks.map((ask) => (
         <Ask key={ask.ask_id} ask={ask} answer={answer} />
       ))}
