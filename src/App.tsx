@@ -1,7 +1,11 @@
 import { preferences } from "~/state/preferences";
 import { t, useLang } from "~/i18n";
 import { AlertTriangleIcon, ArrowRightIcon, BotIcon, ChevronRightIcon, FolderPlusIcon, LinkIcon, PanelLeftOpenIcon, Trash2Icon, UsersIcon } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { MissionControl } from "./components/MissionControl";
+import { QuickPrompt } from "./components/QuickPrompt";
+import { respond, waitingCount, type Card } from "./state/mission";
+import { useMissionTargets } from "./state/missionBridge";
 import { AppSidebar, type Project } from "./components/AppSidebar";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Backdrop } from "./components/Backdrop";
@@ -25,7 +29,7 @@ import { SetupContext } from "./state/context";
 import { Button } from "./components/ui/button";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogPopup, DialogTitle } from "./components/ui/dialog";
 import { Spinner } from "./components/ui/spinner";
-import { ago, desktop, folderName, reason, type Hosted, type SavedSession, type TelegramStatus } from "./platform";
+import { ago, desktop, folderName, reason, type Hosted, type SavedSession, type TelegramStatus, type TrayAction } from "./platform";
 
 const FOLDERS_KEY = "plural.desktop.folders";
 
@@ -93,8 +97,11 @@ export function App() {
   const joinedList = useJoined();
   const [joining, setJoining] = useState(false);
   const isJoined = (room: string | null) => room !== null && joinedList.some((item) => item.room === room);
+  const [mission, setMission] = useState(false);
+  const [quick, setQuick] = useState(false);
   const openJoined = (room: string) => {
     setSettings(null);
+    setMission(false);
     setActive(room);
   };
   const leave = (room: string) => {
@@ -154,6 +161,7 @@ export function App() {
   // The app is for working together, so its sessions go through the relay unless told otherwise.
   const start = async (folder: string, resume: string | null, share: "relay" | "local" = shareDefault()) => {
     setSettings(null);
+    setMission(false);
     setProblem(null);
     setStarting({ folder, room: resume });
     try {
@@ -181,6 +189,7 @@ export function App() {
 
   const open = (folder: string, room: string) => {
     setSettings(null);
+    setMission(false);
     if (hosted.some((entry) => entry.room === room)) {
       setActive(room);
       return;
@@ -246,6 +255,32 @@ export function App() {
     [projects],
   );
 
+  // Mission control, the tray and the quick prompt watch every session this app hosts or joined.
+  const cards = useMissionTargets({ hosted, joined: joinedList, sessions, me: me?.name ?? "" });
+  const waiting = waitingCount(cards);
+  const openCard = (card: Card) => {
+    if (card.kind === "joined") openJoined(card.room);
+    else open(hosted.find((entry) => entry.room === card.room)?.folder ?? "", card.room);
+  };
+  const missionAction = useRef<(action: string, detail?: unknown) => void>(() => undefined);
+  missionAction.current = (action, detail) => {
+    if (action === "mission") {
+      setSettings(null);
+      setMission((shown) => !shown);
+    } else if (action === "quick-prompt") {
+      setQuick(true);
+    } else if (action === "tray") {
+      const picked = detail as TrayAction;
+      if (picked.action === "mission") setMission(true);
+      else if (picked.action === "quick") setQuick(true);
+      else if (picked.action === "open") {
+        const card = cards.find((item) => item.room === picked.room);
+        if (card) openCard(card);
+      } else if (picked.action === "allow" || picked.action === "allow-read" || picked.action === "reject") void respond(picked.room, picked.id, picked.action === "allow" ? "once" : picked.action === "allow-read" ? "read" : "reject").catch((error: unknown) => setProblem(reason(error)));
+    }
+  };
+  useEffect(() => desktop().onMenu((action, detail) => missionAction.current(action, detail)), []);
+
   const current = hosted.find((entry) => entry.room === active) ?? null;
   const showingJoined = isJoined(active) && active !== null && mounted.includes(active);
 
@@ -292,6 +327,7 @@ export function App() {
         account={setup.account}
         telegram={telegram}
         onSettings={(section) => setSettings(section ?? "general")}
+        mission={{ open: mission, waiting, onToggle: () => setMission((shown) => !shown) }}
         joined={joinedList.map((item) => ({ room: item.room, host: item.host, seenAt: item.seenAt }))}
         onJoin={() => setJoining(true)}
         onOpenJoined={openJoined}
@@ -312,6 +348,16 @@ export function App() {
               Dismiss
             </button>
           </div>
+        ) : null}
+        {mission ? (
+          <MissionControl
+            mac={me?.platform === "darwin"}
+            onClose={() => setMission(false)}
+            onOpen={openCard}
+            onOpenFolder={() => void openFolder()}
+            onJoin={() => setJoining(true)}
+            onQuickPrompt={() => setQuick(true)}
+          />
         ) : null}
         {settings !== null ? (
           <Settings
@@ -399,6 +445,7 @@ export function App() {
           />
         )}
       </main>
+      <QuickPrompt open={quick} preferred={active} onClose={() => setQuick(false)} onOpen={openCard} />
       <JoinDialog
         open={joining}
         onOpenChange={setJoining}

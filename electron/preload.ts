@@ -57,8 +57,9 @@ contextBridge.exposeInMainWorld("plural", {
     ipcRenderer.on("plural:telegram-status", handler);
     return () => ipcRenderer.removeListener("plural:telegram-status", handler);
   },
-  onMenu: (listener: (action: string) => void) => {
-    const handler = (_event: unknown, action: string) => listener(action);
+  setTray: (payload: unknown) => ipcRenderer.send("plural:tray", payload),
+  onMenu: (listener: (action: string, detail?: unknown) => void) => {
+    const handler = (_event: unknown, action: string, detail?: unknown) => listener(action, detail);
     ipcRenderer.on("plural:menu", handler);
     return () => ipcRenderer.removeListener("plural:menu", handler);
   },

@@ -1,12 +1,13 @@
 // The Plural desktop app: one window over the sessions this computer hosts. The window layout
 // and titlebar follow T3 Code (https://github.com/pingdotgg/t3code, MIT License).
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme, shell } from "electron";
+import { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, nativeTheme, shell } from "electron";
 import { existsSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { Hosts } from "./hosts";
 import { agent, catalog, engine, Login, logout, run, teamCreate, teamInvite, teamJoin, teamLeave, teamMembers, teams, useTeam } from "./services";
 import { TelegramBridge } from "./telegram";
+import { PluralTray, type TrayAction, type TrayPayload } from "./tray";
 import { execFile } from "node:child_process";
 import * as git from "./git";
 
@@ -22,6 +23,27 @@ if (!process.env["PLURAL_HOST_CMD"] && existsSync(repoHost)) process.env["PLURAL
 const hosts = new Hosts();
 let main: BrowserWindow | null = null;
 let telegram: TelegramBridge | null = null;
+let tray: PluralTray | null = null;
+// The quick prompt's global shortcut; PLURAL_QUICK_SHORTCUT picks another, "off" turns it off.
+const QUICK = process.env["PLURAL_QUICK_SHORTCUT"] === "off" ? null : process.env["PLURAL_QUICK_SHORTCUT"] || "Alt+Space";
+
+/** Brings the window to the front, making it again when it was closed. */
+function showMain(): BrowserWindow {
+  if (main === null || main.isDestroyed()) main = createWindow();
+  if (main.isMinimized()) main.restore();
+  main.show();
+  if (process.platform === "darwin") app.focus({ steal: true });
+  main.focus();
+  return main;
+}
+
+/** Tells the page about a menu action once it is there to hear it. */
+function toPage(action: string, detail?: unknown): void {
+  const window = showMain();
+  const send = () => window.webContents.send("plural:menu", action, detail);
+  if (window.webContents.isLoading()) window.webContents.once("did-finish-load", send);
+  else send();
+}
 
 app.setName("Plural");
 // The relay serves Plural clients only and knows them by their User-Agent; a browser page cannot
@@ -88,6 +110,9 @@ function menu(): void {
         { label: "New Session…", accelerator: "CmdOrCtrl+N", click: () => main?.webContents.send("plural:menu", "new-session") },
         { label: "Join a Session…", accelerator: "CmdOrCtrl+J", click: () => main?.webContents.send("plural:menu", "join-session") },
         { type: "separator" },
+        { label: "Mission Control", accelerator: "CmdOrCtrl+Shift+M", click: () => main?.webContents.send("plural:menu", "mission") },
+        { label: "Quick Prompt…", ...(QUICK ? { accelerator: QUICK, registerAccelerator: false } : {}), click: () => toPage("quick-prompt") },
+        { type: "separator" },
         process.platform === "darwin" ? { role: "close" } : { role: "quit" },
       ],
     },
@@ -98,6 +123,8 @@ function menu(): void {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
+// What waits for the person, for the menu bar icon.
+ipcMain.on("plural:tray", (_event, payload: TrayPayload) => tray?.update(payload));
 ipcMain.handle("plural:whoami", () => ({ name: hosts.name, platform: process.platform }));
 ipcMain.handle("plural:pick-folder", async () => {
   const options: Electron.OpenDialogOptions = { title: "Open a project folder", properties: ["openDirectory", "createDirectory"] };
@@ -193,11 +220,29 @@ app.whenReady().then(() => {
   menu();
   main = createWindow();
   telegram = new TelegramBridge(join(app.getPath("userData"), "telegram-token.bin"), (status) => main?.webContents.send("plural:telegram-status", status));
+  tray = new PluralTray(
+    (action: TrayAction) => {
+      if (action.action === "mission") toPage("mission");
+      else if (action.action === "quick") toPage("quick-prompt");
+      else if (action.action === "open") toPage("tray", action);
+      // Answering from the menu does not need the window in front.
+      else main?.webContents.send("plural:menu", "tray", action);
+    },
+    () => void showMain(),
+    () => app.quit(),
+    QUICK,
+  );
+  if (QUICK && !globalShortcut.register(QUICK, () => toPage("quick-prompt"))) console.warn(`could not register ${QUICK} for the quick prompt`);
   // A bot connected before comes back with the app.
   if (telegram.current().hasToken) void telegram.connect(null);
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) main = createWindow();
   });
+});
+
+app.on("will-quit", () => {
+  globalShortcut.unregisterAll();
+  tray?.destroy();
 });
 
 app.on("window-all-closed", () => {
