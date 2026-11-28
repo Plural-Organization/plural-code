@@ -317,7 +317,65 @@ function CardRow({ title, text }: { title: string; text: string }) {
 }
 
 function isTeammate(item: FeedItem): boolean {
-  return item.kind === "tool" && (item.call.name === "teammate" || item.call.name === "ask_session");
+  return item.kind === "tool" && (item.call.name === "teammate" || item.call.name === "ask_session" || item.call.name === "agent");
+}
+
+/** A sub-agent on this computer: its critter, what it was asked, its steps while it works, and
+ * its report folded under a line (the agent reads the report; people open it when they want). */
+function SubAgentRow({ item }: { item: Item<"tool"> }) {
+  const [open, setOpen] = useState(false);
+  const name = String(item.call.args["agent"] ?? "sub-agent");
+  const task = String(item.call.args["task"] ?? "");
+  const footer = item.output.match(/\n\n\[[^\]]*? · (\w+) model · (\d+) tool calls · (\d+) tokens\]\s*$/);
+  const firstLive = item.live.split("\n")[0] ?? "";
+  const model = footer?.[1] ?? firstLive.match(/on the (\w+) model/)?.[1] ?? null;
+  const steps = item.live.split("\n").filter((line) => line.startsWith("· ")).map((line) => line.slice(2));
+  const report = footer ? item.output.slice(0, footer.index).trim() : item.output.trim();
+  const calls = footer ? Number(footer[2]) : steps.length;
+  const tokens = footer ? Number(footer[3]) : 0;
+  const mood = item.status === "running" ? "working" : item.status === "failed" ? "failed" : "done";
+  return (
+    <div className="teammate-row flex min-w-0 items-start gap-2.5">
+      <span className="mt-0.5 shrink-0">
+        <Critter name={name} mood={mood} size={26} />
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <div className="flex min-w-0 items-baseline gap-1.5 text-xs">
+          <span className="font-mono font-medium text-foreground">{name}</span>
+          <span className="rounded-full bg-foreground/[0.06] px-1.5 text-3xs text-muted-foreground">sub-agent{model ? ` · ${model} model` : ""}</span>
+          <span className={cn("truncate text-muted-foreground", item.status === "running" && "activity-dots")}>
+            {item.status === "running" ? "working" : item.status === "failed" ? "did not finish" : `done · ${calls} steps${tokens ? ` · ${tokens >= 1000 ? `${(tokens / 1000).toFixed(1)}k` : tokens} tokens` : ""}`}
+          </span>
+        </div>
+        <p className="line-clamp-2 border-s-2 border-foreground/10 ps-2.5 text-xs leading-relaxed text-muted-foreground" title={task}>
+          {task}
+        </p>
+        {item.status === "running" && steps.length > 0 ? (
+          <ol className="flex flex-col gap-0.5 ps-2.5 font-mono text-2xs">
+            {steps.slice(-3).map((line, index, list) => (
+              <li key={`${steps.length}-${index}`} className={cn("truncate", index === list.length - 1 ? "text-foreground/75" : "text-muted-foreground/55")}>
+                {line}
+              </li>
+            ))}
+          </ol>
+        ) : null}
+        {item.status === "ok" && report ? (
+          <>
+            <button type="button" onClick={() => setOpen((value) => !value)} aria-expanded={open} className="flex w-fit items-center gap-1 ps-2.5 text-2xs text-muted-foreground transition hover:text-foreground">
+              <ChevronRightIcon className={cn("size-3 transition-transform", open && "rotate-90")} />
+              {open ? "Hide its report" : "Its report"}
+            </button>
+            {open ? (
+              <div className="min-w-0 rounded-2xl rounded-tl-md bg-card px-3.5 py-2.5 ring-1 ring-foreground/8">
+                <Markdown text={report} />
+              </div>
+            ) : null}
+          </>
+        ) : null}
+        {item.status === "failed" ? <p className="ps-2.5 text-xs text-muted-foreground">{report.replace(/^Error:\s*/, "")}</p> : null}
+      </div>
+    </div>
+  );
 }
 
 function row(item: FeedItem, meId: string | null): ReactNode {
@@ -329,7 +387,7 @@ function row(item: FeedItem, meId: string | null): ReactNode {
     case "assistant":
       return item.text.trim() === "" ? null : <Markdown key={item.id} text={item.text} streaming={item.streaming} className="px-1" />;
     case "tool":
-      return <TeammateRow key={item.id} item={item} />;
+      return item.call.name === "agent" ? <SubAgentRow key={item.id} item={item} /> : <TeammateRow key={item.id} item={item} />;
     case "chat":
       return <ChatRow key={item.id} item={item} />;
     case "notice":
