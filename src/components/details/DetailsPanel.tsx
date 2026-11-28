@@ -31,6 +31,7 @@ import { ResizeHandle } from "../ResizeHandle";
 import { CONNECTORS } from "~/lib/connectors";
 import { McpStore } from "./McpStore";
 import { CrewStage } from "./Crew";
+import { CrewTab } from "./CrewTab";
 
 export type DetailsTab = "people" | "skills" | "plugins" | "mcp" | "agents" | "rules" | "usage" | "trace";
 
@@ -39,7 +40,7 @@ export const TABS: { id: DetailsTab; label: string; icon: typeof UsersIcon }[] =
   { id: "skills", label: "Skills", icon: SparklesIcon },
   { id: "plugins", label: "Plugins", icon: BlocksIcon },
   { id: "mcp", label: "MCP", icon: PlugIcon },
-  { id: "agents", label: "Agents", icon: BotIcon },
+  { id: "agents", label: "Crew", icon: BotIcon },
   { id: "rules", label: "Rules", icon: ShieldCheckIcon },
   { id: "usage", label: "Usage", icon: CoinsIcon },
   { id: "trace", label: "Trace", icon: ActivityIcon },
@@ -89,7 +90,7 @@ export function DetailsPanel(props: DetailsProps) {
         {tab === "skills" ? <Skills {...props} /> : null}
         {tab === "plugins" ? <Plugins {...props} /> : null}
         {tab === "mcp" ? <Mcp {...props} /> : null}
-        {tab === "agents" ? <Agents {...props} /> : null}
+        {tab === "agents" ? <CrewTab projection={props.projection} isHost={props.isHost} send={props.send} items={props.items} /> : null}
         {tab === "rules" ? <Rules {...props} /> : null}
         {tab === "usage" ? <UsagePane {...props} /> : null}
         {tab === "trace" ? <Trace {...props} /> : null}
