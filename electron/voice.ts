@@ -36,28 +36,40 @@ function savedKey(provider: "openai" | "groq"): string | null {
 function helper(): string | null {
   if (process.platform !== "darwin") return null;
   const path = app.isPackaged ? join(process.resourcesPath, "plural-speech") : join(__dirname, "plural-speech");
-  // While developing, Electron's own bundle has no speech permission text and macOS would stop
-  // the helper, so it is opt-in there.
-  if (!app.isPackaged && process.env["PLURAL_SPEECH_DEV"] !== "1") return null;
+  // The helper runs as its own responsible process, so macOS asks for speech permission in its
+  // name, in development too. PLURAL_SPEECH=off turns it off.
+  if (process.env["PLURAL_SPEECH"] === "off") return null;
   return existsSync(path) ? path : null;
 }
 
 export function voiceStatus(): VoiceStatus {
+  // macOS speech first: free and on this Mac. A Whisper key covers what it cannot.
+  if (helper()) return { ready: true, via: "macos" };
   if (savedKey("openai")) return { ready: true, via: "openai" };
   if (savedKey("groq")) return { ready: true, via: "groq" };
-  if (helper()) return { ready: true, via: "macos" };
   return { ready: false, via: null };
 }
 
 export async function transcribe(audio: Uint8Array, lang: string): Promise<VoiceResult> {
   if (!(audio instanceof Uint8Array) || audio.byteLength === 0 || audio.byteLength > MAX_AUDIO) return { ok: false, problem: "failed", message: "The recording is empty or too long." };
   const language = LOCALES[lang] ? lang : "en";
+  const path = helper();
+  if (path) {
+    const result = await onDevice(path, audio, LOCALES[language] ?? "en-US");
+    // A language macOS cannot hear (Kazakh on most Macs) goes to Whisper when there is a key.
+    if (result.ok || result.problem !== "language") return result;
+    for (const provider of ["openai", "groq"] as const) {
+      const key = savedKey(provider);
+      if (key) return whisper(provider, key, audio, language);
+    }
+    // macOS has no Kazakh recogniser; most people writing in Kazakh here also speak Russian.
+    if (language === "kk") return onDevice(path, audio, "ru-RU");
+    return result;
+  }
   for (const provider of ["openai", "groq"] as const) {
     const key = savedKey(provider);
     if (key) return whisper(provider, key, audio, language);
   }
-  const path = helper();
-  if (path) return onDevice(path, audio, LOCALES[language] ?? "en-US");
   return { ok: false, problem: "setup", message: "No speech service is set up." };
 }
 

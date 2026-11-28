@@ -11,6 +11,33 @@ func emit(_ object: [String: String]) {
     }
 }
 
+// macOS asks for speech permission on behalf of the "responsible" process. Started by the app,
+// that would be Plural (or, while developing, Electron, whose bundle has no speech usage text, so
+// macOS would stop us). Run once more as our own responsible process, so the prompt names this
+// helper and reads its embedded Info.plist.
+if ProcessInfo.processInfo.environment["PLURAL_SPEECH_CHILD"] == nil {
+    typealias Disclaim = @convention(c) (UnsafeMutablePointer<posix_spawnattr_t?>, Int32) -> Int32
+    if let handle = dlopen(nil, RTLD_NOW), let symbol = dlsym(handle, "responsibility_spawnattrs_setdisclaim") {
+        let disclaim = unsafeBitCast(symbol, to: Disclaim.self)
+        var attrs: posix_spawnattr_t?
+        posix_spawnattr_init(&attrs)
+        _ = disclaim(&attrs, 1)
+        var environment = ProcessInfo.processInfo.environment
+        environment["PLURAL_SPEECH_CHILD"] = "1"
+        let envp = environment.map { strdup("\($0.key)=\($0.value)") } + [nil]
+        let argv = CommandLine.arguments.map { strdup($0) } + [nil]
+        var pid: pid_t = 0
+        let spawned = posix_spawn(&pid, CommandLine.arguments[0], nil, &attrs, argv, envp)
+        posix_spawnattr_destroy(&attrs)
+        if spawned == 0 {
+            var status: Int32 = 0
+            waitpid(pid, &status, 0)
+            exit((status >> 8) & 0xff)
+        }
+    }
+    // Without the disclaim call, carry on in this process; packaged builds have the usage text.
+}
+
 let args = CommandLine.arguments
 guard args.count >= 3 else {
     emit(["error": "failed", "message": "usage: plural-speech <file.wav> <locale>"])
