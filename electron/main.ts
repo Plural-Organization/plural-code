@@ -5,7 +5,7 @@ import { existsSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { Hosts } from "./hosts";
-import { agent, catalog, engine, Login, logout, run, teams, useTeam } from "./services";
+import { agent, catalog, engine, Login, logout, run, teamCreate, teamInvite, teamJoin, teamLeave, teamMembers, teams, useTeam } from "./services";
 import { TelegramBridge } from "./telegram";
 import { execFile } from "node:child_process";
 
@@ -137,6 +137,11 @@ const INSTALL = "curl -fsSL https://raw.githubusercontent.com/Plural-Organizatio
 ipcMain.handle("plural:engine", () => engine());
 ipcMain.handle("plural:teams", () => teams());
 ipcMain.handle("plural:team-use", (_event, id: string) => useTeam(id));
+ipcMain.handle("plural:team-create", (_event, name: string, member: string) => teamCreate(String(name), String(member)));
+ipcMain.handle("plural:team-join", (_event, code: string, member: string, relay: string | null) => teamJoin(String(code), String(member), relay ? String(relay) : null));
+ipcMain.handle("plural:team-invite", () => teamInvite());
+ipcMain.handle("plural:team-members", () => teamMembers());
+ipcMain.handle("plural:team-leave", () => teamLeave());
 ipcMain.handle("plural:install-engine", () => {
   // The installer runs where the person sees it, in their own terminal, never hidden in the app.
   if (process.platform === "darwin") {

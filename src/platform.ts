@@ -99,7 +99,19 @@ export interface TeamInfo {
   name: string;
   as: string;
   role: string;
+  /** The relay the team lives on, "" when unknown. */
+  relay: string;
   current: boolean;
+}
+
+/** Why a team command failed: "signin" needs a Plural account, "bad-code" a fresh invite code. */
+export type TeamProblem = "signin" | "bad-code" | "name-taken" | "owner" | "full" | "unreachable" | "no-team" | "bad-name" | "other";
+
+export type TeamFailure = { ok: false; problem: TeamProblem; message: string };
+
+export interface TeamMember {
+  name: string;
+  role: "owner" | "member";
 }
 
 export interface PluralDesktop {
@@ -121,6 +133,12 @@ export interface PluralDesktop {
   engine(): Promise<{ engine: Engine; account: Account }>;
   teams(): Promise<TeamInfo[]>;
   useTeam(id: string): Promise<{ ok: boolean; message: string }>;
+  teamCreate(name: string, member: string): Promise<{ ok: true; team: string; code: string; relay: string } | TeamFailure>;
+  teamJoin(code: string, member: string, relay: string | null): Promise<{ ok: true; message: string } | TeamFailure>;
+  /** Invite codes are reusable; `permanent` says it does not expire. */
+  teamInvite(): Promise<{ ok: true; code: string; command: string; permanent: boolean } | TeamFailure>;
+  teamMembers(): Promise<{ ok: true; team: string; members: TeamMember[] } | TeamFailure>;
+  teamLeave(): Promise<{ ok: true; message: string } | TeamFailure>;
   installEngine(): Promise<{ opened: boolean; command: string }>;
   login(): Promise<void>;
   loginCancel(): Promise<void>;
