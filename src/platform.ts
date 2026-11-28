@@ -114,6 +114,21 @@ export interface TeamMember {
   role: "owner" | "member";
 }
 
+export interface TrayItem {
+  room: string;
+  id: string;
+  kind: "approval" | "question";
+  label: string;
+  folder: boolean;
+}
+
+export interface TrayPayload {
+  items: TrayItem[];
+  strings: Record<"allow" | "allowRead" | "reject" | "open" | "openPlural" | "mission" | "quick" | "nothing" | "waiting" | "quit", string>;
+}
+
+export type TrayAction = { action: "allow" | "allow-read" | "reject" | "open"; room: string; id: string } | { action: "mission" | "quick" };
+
 export interface PluralDesktop {
   whoami(): Promise<{ name: string; platform: string }>;
   pickFolder(): Promise<{ folder: string; name: string } | null>;
@@ -128,7 +143,10 @@ export interface PluralDesktop {
   copy(text: string): Promise<void>;
   paste(): Promise<string>;
   reveal(folder: string): Promise<string>;
-  onMenu(listener: (action: string) => void): () => void;
+  /** Menu actions; "tray" comes with what was picked in the menu bar icon's menu. */
+  onMenu(listener: (action: string, detail?: unknown) => void): () => void;
+  /** Tells the menu bar icon what waits for the person. */
+  setTray(payload: TrayPayload): void;
   openUrl(url: string): Promise<void>;
   engine(): Promise<{ engine: Engine; account: Account }>;
   teams(): Promise<TeamInfo[]>;

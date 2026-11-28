@@ -19,6 +19,7 @@ import {
 } from "@plural/client";
 import { alertMention, alertNotice } from "../lib/alert";
 import { forgetRoom, rememberRoom } from "../lib/saved";
+import { attachLive } from "../state/mission";
 
 const CLIENT = { kind: "desktop", version: "0.2.30" };
 
@@ -278,7 +279,15 @@ export function previewUrl(roomUrl: string, path: string): string {
 export function useSession(link: JoinLink, name: string, onFatal: (reason: string) => void): Session {
   const [store] = useState(() => new SessionStore(link, name, onFatal));
   const view = useSyncExternalStore(store.subscribe, store.snapshot);
-  useEffect(() => store.start(), [store]);
+  useEffect(() => {
+    const stop = store.start();
+    // Mission control and the tray read this session through the same connection.
+    const detach = attachLive(link.room, store);
+    return () => {
+      detach();
+      stop();
+    };
+  }, [store]);
   return { ...view, send: store.send, fetchPicture: store.fetchPicture, openPreview: store.openPreview, sendPresence: store.sendPresence, notify: store.notify, clearInvite: store.clearInvite, openTrace: store.openTrace, closeTrace: store.closeTrace, answer: store.answer, close: store.close };
 }
 
