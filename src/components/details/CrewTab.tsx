@@ -2,6 +2,7 @@
 // off, add one from a template), teammates' agents lent to this session, and the team's other
 // sessions. For the last two the host picks how much the agent may do on its own: ask first,
 // go ahead, or never.
+import { t } from "~/i18n";
 import type { AgentView, Command, FeedItem, PolicyRuleView, Projection } from "@plural/client";
 
 type PolicyAction = PolicyRuleView["action"];
@@ -72,7 +73,7 @@ function Segmented({ value, onChange, disabled }: { value: PolicyAction; onChang
             value === option.value ? "bg-background text-foreground shadow-sm" : "text-muted-foreground enabled:hover:text-foreground",
           )}
         >
-          {option.label}
+          {t(option.label)}
         </button>
       ))}
     </div>
@@ -161,13 +162,13 @@ export function CrewTab({ projection, isHost, send, items }: { projection: Proje
 
       <Section
         icon={<UsersRoundIcon className="size-3.5" />}
-        title="Sub-agents on this computer"
-        note="The agent hands them a task and gets a short report. Turned off, it never uses them."
+        title={t("Sub-agents on this computer")}
+        note={t("The agent hands them a task and gets a short report. Turned off, it never uses them.")}
         action={
           isHost ? (
             <Menu>
               <MenuTrigger render={<Button size="xs" variant="ghost-muted" />}>
-                <PlusIcon /> Add
+                <PlusIcon /> {t("Add")}
               </MenuTrigger>
               <MenuPopup align="end" className="min-w-64">
                 <MenuGroup>
@@ -204,12 +205,12 @@ export function CrewTab({ projection, isHost, send, items }: { projection: Proje
 
       <Section
         icon={<UsersRoundIcon className="size-3.5" />}
-        title="Teammates' agents"
-        note="Agents people in this session lend. They run on their computers, in their folders."
+        title={t("Teammates' agents")}
+        note={t("Agents people in this session lend. They run on their computers, in their folders.")}
         action={<Segmented value={actionFor(projection, "teammate")} disabled={!isHost} onChange={(action) => setAction(projection, "teammate", action, send)} />}
       >
         {lent.length === 0 ? (
-          <p className="rounded-xl border border-dashed px-3 py-3 text-center text-2xs text-muted-foreground">Nobody lends an agent yet. A guest lends theirs from the session menu.</p>
+          <p className="rounded-xl border border-dashed px-3 py-3 text-center text-2xs text-muted-foreground">{t("Nobody lends an agent yet. A guest lends theirs from the session menu.")}</p>
         ) : (
           lent.map((helper) => {
             const person = state.participants[helper.participant_id];
@@ -234,8 +235,8 @@ export function CrewTab({ projection, isHost, send, items }: { projection: Proje
 
       <Section
         icon={<GlobeIcon className="size-3.5" />}
-        title="The team's other sessions"
-        note="The agent may ask another session of your team, which answers from its own repository."
+        title={t("The team's other sessions")}
+        note={t("The agent may ask another session of your team, which answers from its own repository.")}
         action={<Segmented value={actionFor(projection, "ask_session")} disabled={!isHost} onChange={(action) => setAction(projection, "ask_session", action, send)} />}
       >
         {null}

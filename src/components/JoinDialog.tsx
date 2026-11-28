@@ -1,5 +1,6 @@
 // Joining a session someone else hosts: paste their link, see what it is before going in, and
 // pick the name the room will call you. A link already on the clipboard is offered at once.
+import { t } from "~/i18n";
 import { ArrowRightIcon, ClipboardIcon, GlobeIcon, KeyRoundIcon, LinkIcon, TicketIcon, WifiIcon, XIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { readLink, type Access, type ReadLink } from "~/lib/joinLink";
@@ -75,8 +76,8 @@ export function JoinDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogPopup className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Join a session</DialogTitle>
-          <DialogDescription>Paste the link the host sent you. You prompt the same agent and see the same work.</DialogDescription>
+          <DialogTitle>{t("Join a session")}</DialogTitle>
+          <DialogDescription>{t("Paste the link the host sent you. You prompt the same agent and see the same work.")}</DialogDescription>
         </DialogHeader>
         <DialogPanel className="flex flex-col gap-4">
           <form
@@ -88,11 +89,11 @@ export function JoinDialog({
           >
             <div className="flex items-baseline justify-between">
               <label htmlFor="join-link" className="text-xs font-medium text-foreground">
-                Invite link
+                {t("Invite link")}
               </label>
               {fromClipboard ? (
                 <span className="join-chip inline-flex items-center gap-1 text-2xs text-muted-foreground">
-                  <ClipboardIcon className="size-3" /> From your clipboard
+                  <ClipboardIcon className="size-3" /> {t("From your clipboard")}
                 </span>
               ) : null}
             </div>
@@ -146,7 +147,7 @@ export function JoinDialog({
 
           <div className="flex flex-col gap-1.5">
             <label htmlFor="join-name" className="text-xs font-medium text-foreground">
-              Your name in the room
+              {t("Your name in the room")}
             </label>
             <div className="flex items-center gap-2.5 rounded-xl bg-background px-3 ring-1 ring-input transition-[box-shadow] duration-200 focus-within:ring-2 focus-within:ring-ring">
               <Avatar name={who || "?"} className="size-5" />
@@ -157,17 +158,17 @@ export function JoinDialog({
                 onChange={(event) => setWho(event.target.value)}
                 onKeyDown={(event) => event.key === "Enter" && join()}
                 className="h-9 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-placeholder"
-                placeholder="How people see you"
+                placeholder={t("How people see you")}
               />
             </div>
           </div>
         </DialogPanel>
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button disabled={!ready} onClick={join} className="group">
-            {already ? "Open it" : "Join"}
+            {already ? t("Open it") : t("Join")}
             <ArrowRightIcon className="transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:translate-x-0.5" />
           </Button>
         </DialogFooter>

@@ -1,4 +1,5 @@
 import { preferences } from "~/state/preferences";
+import { t, useLang } from "~/i18n";
 import { AlertTriangleIcon, ArrowRightIcon, BotIcon, ChevronRightIcon, FolderPlusIcon, LinkIcon, PanelLeftOpenIcon, Trash2Icon, UsersIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AppSidebar, type Project } from "./components/AppSidebar";
@@ -46,6 +47,8 @@ function rememberFolder(folder: string): void {
 }
 
 export function App() {
+  // The whole tree re-renders in the new language when it changes.
+  useLang();
   const [me, setMe] = useState<{ name: string; platform: string } | null>(null);
   const [sessions, setSessions] = useState<SavedSession[]>([]);
   const [hosted, setHosted] = useState<Hosted[]>([]);
@@ -378,7 +381,7 @@ export function App() {
         })}
         {showingJoined || (current !== null && mounted.includes(current.room)) ? null : starting !== null && current === null ? (
           <div className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground">
-            <Spinner size="sm" /> Starting the session…
+            <Spinner size="sm" /> {t("Starting the session…")}
           </div>
         ) : (
           <Welcome
@@ -469,23 +472,23 @@ function Welcome({
           <LogoMark className="size-10 text-foreground" />
           <div className="space-y-3">
             <h1 className="text-3xl font-bold leading-[1.05] text-foreground @4xl:text-4xl">
-              What are we
+              {t("What are we")}
               <br />
-              <span className="text-muted-foreground">building today?</span>
+              <span className="text-muted-foreground">{t("building today?")}</span>
             </h1>
-            <p className="max-w-[44ch] text-sm leading-relaxed text-muted-foreground">Open a project to host a session, or join one with the link a teammate sent. Everyone prompts the same agent.</p>
+            <p className="max-w-[44ch] text-sm leading-relaxed text-muted-foreground">{t("Open a project to host a session, or join one with the link a teammate sent. Everyone prompts the same agent.")}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button size="lg" className="no-drag h-10 rounded-xl px-5" onClick={onOpenFolder}>
-              <FolderPlusIcon /> Open a project folder
+              <FolderPlusIcon /> {t("Open a project folder")}
             </Button>
             <Button size="lg" variant="outline" className="no-drag h-10 rounded-xl px-4" onClick={onJoin}>
-              <LinkIcon /> Join with a link
+              <LinkIcon /> {t("Join with a link")}
             </Button>
           </div>
           {recent.length > 0 ? (
             <div className="flex min-w-0 flex-col gap-1">
-              <p className="text-xs font-medium text-muted-foreground">Continue where you left off</p>
+              <p className="text-xs font-medium text-muted-foreground">{t("Continue where you left off")}</p>
               {recent.map((item) => (
                 <button
                   key={item.room}
@@ -497,7 +500,7 @@ function Welcome({
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm">{item.title}</span>
                     <span className="block truncate text-2xs text-muted-foreground">
-                      {folderName(item.folder)} · {ago(item.updatedAt)} ago
+                      {folderName(item.folder)} · {ago(item.updatedAt) === "now" ? t("just now") : t("{time} ago", { time: ago(item.updatedAt) })}
                     </span>
                   </span>
                   <ArrowRightIcon className="size-4 shrink-0 text-muted-foreground opacity-0 transition group-hover:translate-x-0.5 group-hover:opacity-100" />
@@ -507,7 +510,7 @@ function Welcome({
           ) : null}
         </section>
         <aside className="flex min-w-0 flex-col gap-2 self-center">
-          <p className="px-1 text-xs font-medium text-muted-foreground">This computer</p>
+          <p className="px-1 text-xs font-medium text-muted-foreground">{t("This computer")}</p>
           <div className="flex flex-col divide-y divide-foreground/8 overflow-hidden rounded-2xl bg-card/70 ring-1 ring-foreground/10 shadow-[inset_0_1px_1px_rgb(255_255_255/8%),0_20px_50px_-20px_rgb(0_0_0/60%)] backdrop-blur-xl">
             <StatusRow
               icon={agent ? <ProviderLogo id={agent.id} label={agent.label} size={28} /> : <BotIcon className="size-5" />}
@@ -550,8 +553,8 @@ function StatusRow({ icon, title, note, tone, onClick }: { icon: React.ReactNode
     <button type="button" onClick={onClick} className="no-drag group flex min-w-0 items-center gap-3 px-3 py-2.5 text-left transition hover:bg-accent/60">
       {icon}
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium">{title}</span>
-        <span className="block truncate text-2xs text-muted-foreground">{note}</span>
+        <span className="block truncate text-sm font-medium">{t(title)}</span>
+        <span className="block truncate text-2xs text-muted-foreground">{t(note)}</span>
       </span>
       <span className={cn("size-1.5 shrink-0 rounded-full", tone === "ok" ? "bg-success" : tone === "warn" ? "bg-warning" : "bg-muted-foreground/40")} />
       <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground transition group-hover:translate-x-0.5" />

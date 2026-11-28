@@ -1,5 +1,6 @@
 // The agent and the people in the room, above the composer: a question the agent stopped to ask,
 // and a task the room's agent handed to the agent this person lends.
+import { t } from "~/i18n";
 import { answerQuestion, participantName, questionAnswer, type Command, type DelegationView, type QuestionView, type SessionState } from "@plural/client";
 import { CheckIcon, CircleHelpIcon, FolderIcon, SquareIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -60,7 +61,7 @@ export function QuestionBanner({ question, state, meId, send }: { question: Ques
         <div className="flex items-center gap-2 text-sm">
           <CircleHelpIcon className="size-4 shrink-0 text-primary" />
           <span className="min-w-0 flex-1 truncate">
-            The agent asks <b className="font-medium">{forMe ? "you" : participantName(state, question.asked_of)}</b>
+            {t("The agent asks {who}", { who: forMe ? t("you") : participantName(state, question.asked_of) })}
           </span>
           {items.length > 1 ? (
             <div className="flex items-center gap-1" role="tablist" aria-label="Questions">
@@ -120,24 +121,24 @@ export function QuestionBanner({ question, state, meId, send }: { question: Ques
                 else setStep(step + 1);
               }
             }}
-            placeholder="Or write your own answer"
+            placeholder={t("Or write your own answer")}
             aria-label={`Your own answer to: ${item.question}`}
             className="h-8 rounded-lg bg-background/70 px-3 text-sm ring-1 ring-foreground/10 outline-none placeholder:text-placeholder focus-visible:ring-2 focus-visible:ring-ring"
           />
         </div>
 
         <div className="flex items-center gap-1.5">
-          <span className="text-2xs text-muted-foreground">{item.multi_select ? "Pick any that fit" : "Pick one"} · the agent waits</span>
+          <span className="text-2xs text-muted-foreground">{item.multi_select ? t("Pick any that fit · the agent waits") : t("Pick one · the agent waits")}</span>
           <Button size="xs" variant="ghost-muted" className="ms-auto" onClick={() => send(answerQuestion(question.id, null))}>
-            Skip
+            {t("Skip")}
           </Button>
           {!last ? (
             <Button size="xs" variant="outline" onClick={() => setStep(step + 1)}>
-              Next
+              {t("Next")}
             </Button>
           ) : null}
           <Button size="xs" disabled={!done} onClick={submit}>
-            Send {items.length > 1 ? `${items.length} answers` : "answer"}
+            {items.length > 1 ? t("Send {count} answers", { count: items.length }) : t("Send answer")}
           </Button>
         </div>
       </div>
@@ -213,17 +214,17 @@ export function TaskBanner({
                 ))}
               </ol>
               <Button size="xs" variant="ghost-muted" onClick={onStop}>
-                <SquareIcon /> Stop
+                <SquareIcon /> {t("Stop")}
               </Button>
             </div>
           ) : (
             <div className="flex items-center gap-1.5">
               <span className="text-2xs text-muted-foreground">{folder ? "Runs here, on your computer" : "Lend a folder to take it"}</span>
               <Button size="xs" variant="ghost-muted" className="ms-auto" onClick={onDecline}>
-                Turn down
+                {t("Turn down")}
               </Button>
               <Button size="xs" onClick={onTake}>
-                Take it
+                {t("Take it")}
               </Button>
             </div>
           )}

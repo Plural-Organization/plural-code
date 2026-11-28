@@ -88,7 +88,8 @@ export function crewOf(agents: { name: string; description: string }[], items: F
     const description = agents.find((agent) => agent.name === name)?.description ?? "";
     if (call === undefined) return { name, role: description, mood: "idle" as const, saying: "" };
     const task = String(call.call.args["task"] ?? call.call.subject.split(": ").slice(1).join(": "));
-    const step = call.live.trim().split("\n").filter(Boolean).at(-1)?.replace(/^·\s*/, "") ?? "";
+    // Its steps, not the line that names it and its model ("explore on the main model").
+    const step = call.live.trim().split("\n").filter((line) => line.startsWith("· ")).at(-1)?.replace(/^·\s*/, "") ?? "";
     const mood: Mood = call.status === "running" ? "working" : call.status === "failed" ? "failed" : "done";
     return { name, role: description, mood, saying: mood === "working" ? step || task : mood === "failed" ? "Something went wrong" : task };
   });
@@ -130,13 +131,14 @@ export function CrewStrip({ items }: { items: FeedItem[] }) {
   const working = useMemo(() => crewOf([], items.filter((item) => item.kind !== "tool" || (item.call.name !== "teammate" && item.call.name !== "ask_session"))).filter((member) => member.mood === "working"), [items]);
   if (working.length === 0) return null;
   return (
-    <div className="mx-auto flex w-full max-w-(--chat-content-max-width) items-end gap-2 px-(--workspace-gutter) pb-1">
+    <div className="mx-auto flex w-full max-w-(--chat-content-max-width) flex-wrap items-center gap-1.5 px-(--workspace-gutter) pb-1.5">
       {working.map((member) => (
-        <div key={member.name} className="flex items-end gap-1.5 rounded-full bg-card/80 py-0.5 ps-1 pe-2.5 ring-1 ring-foreground/10 backdrop-blur-sm">
-          <Critter name={member.name} mood="working" size={24} />
-          <span className="max-w-48 truncate pb-0.5 text-3xs text-muted-foreground">
-            <span className="font-mono text-foreground/85">{member.name}</span> {member.saying}
+        <div key={member.name} className="flex h-7 max-w-72 min-w-0 items-center gap-2 rounded-full bg-card/85 ps-1 pe-3 ring-1 ring-foreground/10 backdrop-blur-sm" title={member.saying || member.name}>
+          <span className="flex size-5.5 shrink-0 items-center justify-center overflow-hidden rounded-full bg-foreground/[0.06]">
+            <Critter name={member.name} mood="working" size={16} />
           </span>
+          <span className="shrink-0 font-mono text-2xs text-foreground/90">{member.name}</span>
+          <span className="activity-dots min-w-0 truncate text-2xs text-muted-foreground">{member.saying && member.saying !== member.name ? member.saying : "starting"}</span>
         </div>
       ))}
     </div>

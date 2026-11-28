@@ -1,5 +1,6 @@
 // Settings as T3 Code lays them out: a sheet over the app with search, grouped sections on the
 // left, and cards of rows on the right, each row a title, a sentence, and its control.
+import { LANGUAGES, setLang, t, useLang, type Lang } from "~/i18n";
 import { ListBox, Select, Switch, type Key } from "@heroui/react";
 import { AtSignIcon, BotIcon, CableIcon, DownloadIcon, GlobeIcon, InfoIcon, LogInIcon, MessageSquareIcon, MonitorIcon, PaletteIcon, RotateCcwIcon, SearchIcon, ShieldCheckIcon, SlidersHorizontalIcon, SunIcon, UserIcon, WrenchIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -36,7 +37,7 @@ const GROUPS: { title: string | null; items: Entry[] }[] = [
   {
     title: null,
     items: [
-      { id: "general", label: "General", icon: SlidersHorizontalIcon, words: "notifications alerts sidebar projects fold confirmations delete" },
+      { id: "general", label: "General", icon: SlidersHorizontalIcon, words: "language язык тіл 语言 русский қазақша 中文 notifications alerts sidebar projects fold confirmations delete" },
       { id: "appearance", label: "Appearance", icon: PaletteIcon, words: "theme dark light accent colour color wallpaper halftone background" },
       { id: "chat", label: "Chat", icon: MessageSquareIcon, words: "agent answers every message mention @plrl plrl team chat send enter composer crew tools steps timeline" },
     ],
@@ -72,7 +73,7 @@ export function Settings({ setup, telegram, initial = "general", onClose, onRunS
   const search = useRef<HTMLInputElement>(null);
   const current = ALL.find((item) => item.id === section)!;
   const needle = query.trim().toLowerCase();
-  const matches = (item: Entry) => needle === "" || `${item.label} ${item.words}`.toLowerCase().includes(needle);
+  const matches = (item: Entry) => needle === "" || `${item.label} ${t(item.label)} ${item.words}`.toLowerCase().includes(needle);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -110,7 +111,7 @@ export function Settings({ setup, telegram, initial = "general", onClose, onRunS
                     if (first) setSection(first.id);
                   }
                 }}
-                placeholder="Search"
+                placeholder={t("Search")}
                 className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
               />
               <Kbd className="h-5 min-w-5 justify-center">/</Kbd>
@@ -122,13 +123,13 @@ export function Settings({ setup, telegram, initial = "general", onClose, onRunS
               if (items.length === 0) return null;
               return (
                 <div key={index} className={cn("flex flex-col gap-0.5", index > 0 && "mt-3", index === GROUPS.length - 1 && "@3xl:mt-auto @3xl:pt-3")}>
-                  {group.title ? <p className="hidden px-2.5 pb-1 text-xs text-muted-foreground @3xl:block">{group.title}</p> : null}
+                  {group.title ? <p className="hidden px-2.5 pb-1 text-xs text-muted-foreground @3xl:block">{t(group.title)}</p> : null}
                   {items.map((item) => (
                     <button
                       key={item.id}
                       type="button"
                       onClick={() => setSection(item.id)}
-                      title={item.label}
+                      title={t(item.label)}
                       aria-current={section === item.id ? "page" : undefined}
                       className={cn(
                         "flex h-9 items-center justify-center gap-2.5 rounded-lg text-sm transition-colors duration-150 @3xl:justify-start @3xl:px-2.5",
@@ -136,7 +137,7 @@ export function Settings({ setup, telegram, initial = "general", onClose, onRunS
                       )}
                     >
                       <item.icon className="size-4 shrink-0" strokeWidth={1.75} />
-                      <span className="hidden truncate @3xl:inline">{item.label}</span>
+                      <span className="hidden truncate @3xl:inline">{t(item.label)}</span>
                     </button>
                   ))}
                 </div>
@@ -148,7 +149,7 @@ export function Settings({ setup, telegram, initial = "general", onClose, onRunS
             <MyAvatar seed={setup.account?.email ?? "you"} className="size-7" />
             <span className="hidden min-w-0 flex-1 @3xl:block">
               <span className="block truncate text-xs font-medium">{setup.account?.email ?? "Not signed in"}</span>
-              <span className="block truncate text-3xs text-muted-foreground">{setup.account ? "Plural account" : "Sign in to share sessions"}</span>
+              <span className="block truncate text-3xs text-muted-foreground">{setup.account ? t("Plural account") : t("Sign in to share sessions")}</span>
             </span>
           </button>
         </nav>
@@ -156,9 +157,9 @@ export function Settings({ setup, telegram, initial = "general", onClose, onRunS
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <header className="flex h-14 shrink-0 items-center gap-2 border-b px-5">
             <p className="flex min-w-0 flex-1 items-center gap-2 truncate text-sm">
-              <span className="text-muted-foreground">Settings</span>
+              <span className="text-muted-foreground">{t("Settings")}</span>
               <span className="text-muted-foreground/60">/</span>
-              <span className="truncate font-medium">{current.label}</span>
+              <span className="truncate font-medium">{t(current.label)}</span>
             </p>
             {restore ? (
               <Button
@@ -171,7 +172,7 @@ export function Settings({ setup, telegram, initial = "general", onClose, onRunS
                   else setPreferences({ chatMode: DEFAULTS.chatMode, send: DEFAULTS.send, crewStrip: DEFAULTS.crewStrip, showTools: DEFAULTS.showTools });
                 }}
               >
-                <RotateCcwIcon /> <span className="hidden sm:inline">Restore defaults</span>
+                <RotateCcwIcon /> <span className="hidden sm:inline">{t("Restore defaults")}</span>
               </Button>
             ) : null}
             <Button size="icon-sm" variant="ghost" onClick={onClose} title="Close (Esc)">
@@ -208,8 +209,8 @@ function Group({ title, note, children }: { title: string; note?: string; childr
   return (
     <section className="flex flex-col gap-3">
       <div className="px-1">
-        <h2 className="text-[15px] font-semibold tracking-tight">{title}</h2>
-        {note ? <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{note}</p> : null}
+        <h2 className="text-[15px] font-semibold tracking-tight">{t(title)}</h2>
+        {note ? <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{t(note)}</p> : null}
       </div>
       <div className="hero flex flex-col divide-y divide-foreground/[0.07] overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/[0.08] shadow-[inset_0_1px_0_rgb(255_255_255/4%)]">{children}</div>
     </section>
@@ -221,8 +222,8 @@ function Row({ title, note, children }: { title: string; note: ReactNode; childr
   return (
     <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:gap-6">
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium">{title}</p>
-        <div className="mt-0.5 max-w-[38rem] text-xs leading-relaxed text-muted-foreground">{note}</div>
+        <p className="text-sm font-medium">{t(title)}</p>
+        <div className="mt-0.5 max-w-[38rem] text-xs leading-relaxed text-muted-foreground">{typeof note === "string" ? t(note) : note}</div>
       </div>
       {children ? <div className="shrink-0">{children}</div> : null}
     </div>
@@ -246,8 +247,8 @@ function Options<T extends string>({ label, value, options, onChange }: { label:
           >
             {option.icon ? <option.icon className={cn("size-4 shrink-0", on ? "text-primary" : "text-muted-foreground")} strokeWidth={1.75} /> : null}
             <span className="min-w-0 flex-1">
-              <span className="block text-sm font-medium">{option.label}</span>
-              <span className="mt-0.5 block max-w-[38rem] text-xs leading-relaxed text-muted-foreground">{option.note}</span>
+              <span className="block text-sm font-medium">{t(option.label)}</span>
+              <span className="mt-0.5 block max-w-[38rem] text-xs leading-relaxed text-muted-foreground">{t(option.note)}</span>
             </span>
             <span className={cn("flex size-[18px] shrink-0 items-center justify-center rounded-full ring-1", on ? "bg-primary ring-primary" : "ring-foreground/25")}>
               {on ? <span className="size-1.5 rounded-full bg-primary-foreground" /> : null}
@@ -281,8 +282,8 @@ function Pick<T extends string | number>({ value, options, onChange, label }: { 
       <Select.Popover>
         <ListBox>
           {options.map((option) => (
-            <ListBox.Item key={String(option.value)} id={String(option.value)} textValue={option.label}>
-              {option.label}
+            <ListBox.Item key={String(option.value)} id={String(option.value)} textValue={t(option.label)}>
+              {t(option.label)}
               <ListBox.ItemIndicator />
             </ListBox.Item>
           ))}
@@ -294,8 +295,14 @@ function Pick<T extends string | number>({ value, options, onChange, label }: { 
 
 function General() {
   const prefs = usePreferences();
+  const current = useLang();
   return (
     <>
+      <Group title="Language">
+        <Row title="Interface language" note="The language of the app. Agents answer in the language you write to them.">
+          <Pick value={current} label={t("Language")} options={LANGUAGES.map((item) => ({ value: item.value, label: item.native }))} onChange={(value) => setLang(value as Lang)} />
+        </Row>
+      </Group>
       <Group title="Notifications">
         <Row title="Alerts" note="A system alert when the agent finishes, fails, or waits for your approval.">
           <Pick

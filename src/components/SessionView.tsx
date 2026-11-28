@@ -1,5 +1,6 @@
 // One session on screen: T3 Code's chat layout (https://github.com/pingdotgg/t3code, MIT License)
 // over a Plural room: one this app hosts, or one someone else hosts that this person joined.
+import { t } from "~/i18n";
 import { notify, usePreferences } from "~/state/preferences";
 import {
   AGENT_MENTION,
@@ -246,7 +247,7 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
 
   const route = (text: string) => routeOf(text, state, projection.meId);
   const draftRoute = route("x");
-  const placeholder = inMentionMode(state) ? `Message the room · @${AGENT_MENTION.label} asks the agent` : "Ask the agent anything · / for commands · @ to mention";
+  const placeholder = inMentionMode(state) ? t("Message the room · @plrl asks the agent") : t("Ask the agent anything · / for commands · @ to mention");
 
   const empty = feed.items.filter((item) => item.kind !== "banner").length === 0 && !running;
   const composerView = (
@@ -255,7 +256,7 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
           people={people}
           commands={commands}
           placeholder={placeholder}
-          disabled={connection === "online" ? (draftRoute.kind === "command" && draftRoute.blocked ? draftRoute.note : null) : "Connecting to the session…"}
+          disabled={connection === "online" ? (draftRoute.kind === "command" && draftRoute.blocked ? draftRoute.note : null) : t("Connecting to the session…")}
           running={running}
           canStop={isHost}
           onSubmit={submit}
@@ -424,11 +425,11 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
                   <MenuSeparator />
                   {lending === null ? (
                     <MenuItem onClick={() => void lend()}>
-                      <HandHelpingIcon /> Lend my agent…
+                      <HandHelpingIcon /> {t("Lend my agent…")}
                     </MenuItem>
                   ) : (
                     <MenuItem onClick={stopLending}>
-                      <HandHelpingIcon /> Stop lending my agent
+                      <HandHelpingIcon /> {t("Stop lending my agent")}
                     </MenuItem>
                   )}
                 </>
@@ -437,7 +438,7 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
                 <>
                   <MenuSeparator />
                   <MenuItem variant="destructive" onClick={onLeave}>
-                    <DoorOpenIcon /> Leave this session
+                    <DoorOpenIcon /> {t("Leave this session")}
                   </MenuItem>
                 </>
               ) : null}
@@ -548,7 +549,7 @@ function EmptyState({ folder, agent, note, guest = false }: { folder: string; ag
   return (
     <div className="mx-auto flex w-full max-w-(--chat-content-max-width) flex-col items-center gap-2 px-(--workspace-gutter) pb-5 text-center">
       <span className="rounded-full bg-foreground/10 px-2.5 py-0.5 text-[10px] font-medium tracking-[0.18em] text-foreground/80 uppercase backdrop-blur-sm">{folder}</span>
-      <h2 className="text-3xl font-bold text-foreground drop-shadow-[0_2px_12px_rgb(0_0_0/40%)]">What should we build?</h2>
+      <h2 className="text-3xl font-bold text-foreground drop-shadow-[0_2px_12px_rgb(0_0_0/40%)]">{t("What should we build?")}</h2>
       <p className="max-w-md text-sm text-foreground/70">{guest ? `You are in. ${agent ? `${agent} works on the host's computer; ` : ""}the host approves what it does.` : `${agent ? `${agent} works in this folder. ` : ""}Invite your team from the header; you approve what the agent does.`}</p>
       {note ? <p className="max-w-md text-xs text-warning-foreground">{note}</p> : null}
     </div>
@@ -567,7 +568,7 @@ function Knocking({ host, room, onLeave }: { host: string | null; room: string; 
         </span>
       </div>
       <div className="space-y-1.5">
-        <h2 className="text-2xl font-bold text-foreground">Knocking</h2>
+        <h2 className="text-2xl font-bold text-foreground">{t("Knocking")}</h2>
         <p className="mx-auto max-w-sm text-sm text-muted-foreground">
           {host ? `${host} lets people in from this room link.` : "The host lets people in from this room link."} This opens as soon as they say yes.
         </p>

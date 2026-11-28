@@ -1,6 +1,7 @@
 // Projects and their sessions, laid out like T3 Code's sidebar (https://github.com/pingdotgg/t3code,
 // MIT License): a folder per project, its sessions under it, the running ones marked.
 import { usePreferences } from "~/state/preferences";
+import { t } from "~/i18n";
 import { ChevronRightIcon, DoorOpenIcon, EllipsisIcon, LinkIcon, FolderIcon, PowerIcon, Trash2Icon, FolderPlusIcon, PanelLeftCloseIcon, PlusIcon, SendIcon, Settings2Icon, SquarePenIcon } from "lucide-react";
 import { useState } from "react";
 import { cn } from "~/lib/utils";
@@ -88,7 +89,7 @@ export function AppSidebar({ projects, active, name, mac, account, telegram, onS
           className="flex h-8 w-full items-center gap-2 rounded-[var(--control-radius)] px-(--sidebar-row-content-inset) text-sm hover:bg-sidebar-row-hover"
         >
           <SquarePenIcon className="size-4 text-(--sidebar-icon-color)" />
-          New session
+          {t("New session")}
           <kbd className="ms-auto font-sans text-2xs text-sidebar-muted-foreground">⌘N</kbd>
         </button>
         <button
@@ -97,7 +98,7 @@ export function AppSidebar({ projects, active, name, mac, account, telegram, onS
           className="flex h-8 w-full items-center gap-2 rounded-[var(--control-radius)] px-(--sidebar-row-content-inset) text-sm hover:bg-sidebar-row-hover"
         >
           <LinkIcon className="size-4 text-(--sidebar-icon-color)" />
-          Join a session
+          {t("Join a session")}
           <kbd className="ms-auto font-sans text-2xs text-sidebar-muted-foreground">⌘J</kbd>
         </button>
       </div>
@@ -105,7 +106,7 @@ export function AppSidebar({ projects, active, name, mac, account, telegram, onS
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
         {joined.length > 0 ? (
           <>
-            <p className="px-(--sidebar-row-content-inset) pt-2 pb-1 text-xs font-medium text-sidebar-muted-foreground">Joined</p>
+            <p className="px-(--sidebar-row-content-inset) pt-2 pb-1 text-xs font-medium text-sidebar-muted-foreground">{t("Joined")}</p>
             <div className="mb-2 flex flex-col gap-px">
               {joined.map((item) => (
                 <div key={item.room} className="group/row relative">
@@ -126,7 +127,7 @@ export function AppSidebar({ projects, active, name, mac, account, telegram, onS
                     </MenuTrigger>
                     <MenuPopup align="end" className="min-w-48">
                       <MenuItem variant="destructive" onClick={() => onLeave(item.room)}>
-                        <DoorOpenIcon /> Leave and forget
+                        <DoorOpenIcon /> {t("Leave and forget")}
                       </MenuItem>
                     </MenuPopup>
                   </Menu>
@@ -135,11 +136,11 @@ export function AppSidebar({ projects, active, name, mac, account, telegram, onS
             </div>
           </>
         ) : null}
-        <p className="px-(--sidebar-row-content-inset) pt-2 pb-1 text-xs font-medium text-sidebar-muted-foreground">Projects</p>
+        <p className="px-(--sidebar-row-content-inset) pt-2 pb-1 text-xs font-medium text-sidebar-muted-foreground">{t("Projects")}</p>
         {projects.length === 0 ? (
           <button type="button" onClick={onOpenFolder} className="mx-1 mt-1 flex w-[calc(100%-0.5rem)] flex-col items-start gap-1 rounded-xl border border-dashed p-3 text-left text-xs text-sidebar-muted-foreground hover:bg-sidebar-row-hover">
             <FolderPlusIcon className="size-4" />
-            Open a project folder to start a session there.
+            {t("Open a project folder to start a session there.")}
           </button>
         ) : null}
         {projects.map((project) => {
@@ -188,11 +189,11 @@ export function AppSidebar({ projects, active, name, mac, account, telegram, onS
                         <MenuPopup align="end" className="min-w-52">
                           {thread.running ? (
                             <MenuItem onClick={() => onStop(thread.room)}>
-                              <PowerIcon /> Stop hosting
+                              <PowerIcon /> {t("Stop hosting")}
                             </MenuItem>
                           ) : null}
                           <MenuItem variant="destructive" onClick={() => onDelete(thread.room)}>
-                            <Trash2Icon /> Delete for everyone…
+                            <Trash2Icon /> {t("Delete for everyone…")}
                           </MenuItem>
                         </MenuPopup>
                       </Menu>
@@ -200,10 +201,10 @@ export function AppSidebar({ projects, active, name, mac, account, telegram, onS
                   ))}
                   {project.threads.length > SHOWN ? (
                     <button type="button" onClick={() => setExpanded((set) => toggle(set, project.folder))} className="h-7 ps-9 text-left text-xs text-sidebar-muted-foreground hover:text-sidebar-foreground">
-                      {showAll ? "Show less" : `Show ${project.threads.length - SHOWN} more`}
+                      {showAll ? t("Show less") : t("Show {count} more", { count: project.threads.length - SHOWN })}
                     </button>
                   ) : null}
-                  {project.threads.length === 0 ? <p className="h-7 ps-9 text-xs leading-7 text-sidebar-muted-foreground">No sessions yet</p> : null}
+                  {project.threads.length === 0 ? <p className="h-7 ps-9 text-xs leading-7 text-sidebar-muted-foreground">{t("No sessions yet")}</p> : null}
                 </div>
               ) : null}
             </div>
@@ -222,7 +223,7 @@ export function AppSidebar({ projects, active, name, mac, account, telegram, onS
           <MyAvatar seed={account?.email ?? name ?? "?"} className="size-6" />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm leading-tight">{account?.linked ? (account.email ?? name) : name}</span>
-            <span className="block truncate text-2xs leading-tight text-sidebar-muted-foreground">{account?.linked ? "Plural account" : "Sign in"}</span>
+            <span className="block truncate text-2xs leading-tight text-sidebar-muted-foreground">{account?.linked ? t("Plural account") : t("Sign in")}</span>
           </span>
         </button>
         <Button size="icon-sm" variant="ghost" title={`Telegram: ${telegram?.state === "on" ? `@${telegram.bot}` : "not connected"}`} onClick={() => onSettings("connectors")} className="relative">
