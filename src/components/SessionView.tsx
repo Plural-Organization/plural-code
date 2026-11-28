@@ -388,6 +388,14 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
                   </MenuGroup>
                   <MenuSeparator />
                   <MenuGroup>
+                  <MenuGroupLabel>Whose agent answers guests</MenuGroupLabel>
+                  <MenuRadioGroup value={state.guest_agent ?? "host"} onValueChange={(value) => send({ type: "session.set_guest_agent", mode: value as "host" | "own" })}>
+                    <MenuRadioItem value="host">Mine, on this computer</MenuRadioItem>
+                    <MenuRadioItem value="own">Their own, if they lend one</MenuRadioItem>
+                  </MenuRadioGroup>
+                  </MenuGroup>
+                  <MenuSeparator />
+                  <MenuGroup>
                   <MenuGroupLabel>Room link</MenuGroupLabel>
                   <MenuRadioGroup value={state.admission} onValueChange={(value) => send({ type: "link.set_admission", mode: value as "open" | "approve" })}>
                     <MenuRadioItem value="approve">Ask me before letting someone in</MenuRadioItem>
