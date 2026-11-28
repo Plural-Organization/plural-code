@@ -25,6 +25,14 @@ import { DiffStats, DiffView, looksLikeDiff, parseDiff } from "./DiffView";
 import { Critter } from "../details/Crew";
 import { Activity } from "./Activity";
 import type { Activity as Current } from "~/lib/activity";
+import { PromptActions, type BranchAction } from "./PromptActions";
+
+/** The host's branching of the session from a prompt; null for people who cannot branch it. */
+export interface Branching {
+  onBranch: BranchAction;
+  /** The prompt a branch is being made from now, and how. */
+  pending: { promptId: string; retry: boolean } | null;
+}
 
 type Item<K extends FeedItem["kind"]> = Extract<FeedItem, { kind: K }>;
 
@@ -59,7 +67,7 @@ export function Avatar({ name, className }: { name: string; className?: string }
   return <span className={cn("inline-block size-5 shrink-0 rounded-full shadow-[inset_0_1px_1px_rgb(255_255_255/45%),0_1px_2px_rgb(0_0_0/30%)]", className)} style={orbFor(name)} title={name} aria-hidden />;
 }
 
-function UserRow({ item, mine }: { item: Item<"user">; mine: boolean }) {
+function UserRow({ item, mine, branching }: { item: Item<"user">; mine: boolean; branching: Branching | null }) {
   return (
     <div className={cn("group flex flex-col gap-1.5", mine ? "items-end" : "items-start")}>
       {!mine ? (
@@ -91,6 +99,16 @@ function UserRow({ item, mine }: { item: Item<"user">; mine: boolean }) {
           </div>
         ) : null}
       </div>
+      {branching !== null ? (
+        <PromptActions
+          promptId={item.id}
+          text={item.full ?? item.text}
+          mine={mine}
+          busy={branching.pending?.promptId === item.id ? (branching.pending.retry ? "retry" : "branch") : null}
+          locked={branching.pending !== null}
+          onBranch={branching.onBranch}
+        />
+      ) : null}
     </div>
   );
 }
@@ -431,12 +449,12 @@ function SubAgentRow({ item }: { item: Item<"tool"> }) {
   );
 }
 
-function row(item: FeedItem, meId: string | null, rows: Disclosure): ReactNode {
+function row(item: FeedItem, meId: string | null, rows: Disclosure, branching: Branching | null): ReactNode {
   switch (item.kind) {
     case "banner":
       return null;
     case "user":
-      return <UserRow key={item.id} item={item} mine={item.participantId === meId} />;
+      return <UserRow key={item.id} item={item} mine={item.participantId === meId} branching={branching} />;
     case "assistant":
       return item.text.trim() === "" ? null : <Markdown key={item.id} text={item.text} streaming={item.streaming} className="px-1" />;
     case "tool":
@@ -454,7 +472,7 @@ function row(item: FeedItem, meId: string | null, rows: Disclosure): ReactNode {
   }
 }
 
-export function Timeline({ items, meId, activity }: { items: FeedItem[]; meId: string | null; activity: Current | null }) {
+export function Timeline({ items, meId, activity, branching = null }: { items: FeedItem[]; meId: string | null; activity: Current | null; branching?: Branching | null }) {
   const tools = useDisclosure();
   const groups = useDisclosure();
   // Consecutive tool calls read as one block of work, tight together, not one row per turn.
@@ -473,7 +491,7 @@ export function Timeline({ items, meId, activity }: { items: FeedItem[]; meId: s
     // Empty answers between tool calls do not break the block.
     if (item.kind === "assistant" && item.text.trim() === "") continue;
     flush();
-    rows.push(row(item, meId, tools));
+    rows.push(row(item, meId, tools, branching));
   }
   flush();
   return (

@@ -29,6 +29,7 @@ import { SetupContext } from "./state/context";
 import { Button } from "./components/ui/button";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogPopup, DialogTitle } from "./components/ui/dialog";
 import { Spinner } from "./components/ui/spinner";
+import { familyOf, forgetBranch, parentOf, useBranchNotes, type Lineage } from "./lib/branches";
 import { ago, desktop, folderName, reason, type Hosted, type SavedSession, type TelegramStatus, type TrayAction } from "./platform";
 
 const FOLDERS_KEY = "plural.desktop.folders";
@@ -124,6 +125,20 @@ export function App() {
     return () => clearInterval(timer);
   }, [refresh]);
 
+  const branchNotes = useBranchNotes();
+  const lineage = useMemo<Lineage[]>(
+    () =>
+      sessions.map((session) => ({
+        room: session.room,
+        title: !session.title || session.title.startsWith("(no prompt") ? t("New session") : session.title,
+        updatedAt: session.updated_at,
+        createdAt: session.created_at,
+        parent: parentOf(session.room, session.forked_from, branchNotes),
+      })),
+    [sessions, branchNotes],
+  );
+  const parents = useMemo(() => new Map(lineage.map((entry) => [entry.room, entry.parent])), [lineage]);
+
   const projects = useMemo<Project[]>(() => {
     const byFolder = new Map<string, Project>();
     const project = (folder: string) => {
@@ -146,17 +161,18 @@ export function App() {
         running: running.has(session.room),
         starting: starting?.room === session.room,
         people: session.people,
+        parent: parents.get(session.room) ?? null,
       });
     }
     for (const entry of hosted) {
       const list = project(entry.folder).threads;
       if (!list.some((thread) => thread.room === entry.room)) {
-        list.unshift({ room: entry.room, title: "New session", updatedAt: new Date().toISOString(), running: true, starting: false, people: 1 });
+        list.unshift({ room: entry.room, title: "New session", updatedAt: new Date().toISOString(), running: true, starting: false, people: 1, parent: branchNotes[entry.room]?.parent ?? null });
       }
     }
     const latest = (item: Project) => item.threads.reduce((max, thread) => (thread.updatedAt > max ? thread.updatedAt : max), "");
     return [...byFolder.values()].sort((a, b) => latest(b).localeCompare(latest(a)));
-  }, [folders, sessions, hosted, starting, joinedList]);
+  }, [folders, sessions, hosted, starting, joinedList, parents, branchNotes]);
 
   // The app is for working together, so its sessions go through the relay unless told otherwise.
   const start = async (folder: string, resume: string | null, share: "relay" | "local" = shareDefault()) => {
@@ -213,6 +229,7 @@ export function App() {
       setHosted((current) => current.filter((item) => item.room !== room));
       setMounted((current) => current.filter((item) => item !== room));
       if (active === room) setActive(null);
+      forgetBranch(room);
       setDeleting(null);
       void refresh();
     } catch (error) {
@@ -228,14 +245,16 @@ export function App() {
   // Sessions opened in this window stay connected, so moving between them is instant.
   const [mounted, setMounted] = useState<string[]>([]);
   useEffect(() => {
-    if (active !== null) {
-      if (hosted.some((entry) => entry.room === active)) void desktop().touch(active);
-      setMounted((current) => (current.includes(active) ? current : [...current, active]));
-    }
+    if (active !== null && hosted.some((entry) => entry.room === active)) void desktop().touch(active);
   }, [active]);
+  // One pass, so a session list that lands late (a branch just started) cannot drop the open one.
   useEffect(() => {
-    setMounted((current) => current.filter((room) => hosted.some((entry) => entry.room === room) || joinedList.some((item) => item.room === room)));
-  }, [hosted, joinedList]);
+    const live = (room: string) => hosted.some((entry) => entry.room === room) || joinedList.some((item) => item.room === room);
+    setMounted((current) => {
+      const kept = current.filter(live);
+      return active !== null && live(active) && !kept.includes(active) ? [...kept, active] : kept.length === current.length ? current : kept;
+    });
+  }, [active, hosted, joinedList]);
   const titleOf = (room: string) => {
     const raw = sessions.find((entry) => entry.room === room)?.title ?? "";
     return !raw || raw.startsWith("(no prompt") ? "New session" : raw;
@@ -420,6 +439,9 @@ export function App() {
                     setProblem(text);
                     if (active === room) setActive(null);
                   }}
+                  family={familyOf(room, lineage, branchNotes)}
+                  onOpenSession={(other) => open(sessions.find((item) => item.room === other)?.workspace ?? entry.folder, other)}
+                  onBranched={(made) => void start(entry.folder, made, entry.shared ? "relay" : "local")}
                 />
               </ErrorBoundary>
             </div>
