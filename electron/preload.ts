@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld("plural", {
   touch: (room: string) => ipcRenderer.invoke("plural:touch", room),
   deleteSession: (room: string) => ipcRenderer.invoke("plural:delete", room),
   copy: (text: string) => ipcRenderer.invoke("plural:copy", text),
+  paste: () => ipcRenderer.invoke("plural:paste"),
   reveal: (folder: string) => ipcRenderer.invoke("plural:reveal", folder),
   openUrl: (url: string) => ipcRenderer.invoke("plural:open-url", url),
   engine: () => ipcRenderer.invoke("plural:engine"),

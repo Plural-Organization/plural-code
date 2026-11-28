@@ -1,7 +1,7 @@
 // Projects and their sessions, laid out like T3 Code's sidebar (https://github.com/pingdotgg/t3code,
 // MIT License): a folder per project, its sessions under it, the running ones marked.
 import { usePreferences } from "~/state/preferences";
-import { ChevronRightIcon, EllipsisIcon, FolderIcon, PowerIcon, Trash2Icon, FolderPlusIcon, PanelLeftCloseIcon, PlusIcon, SendIcon, Settings2Icon, SquarePenIcon } from "lucide-react";
+import { ChevronRightIcon, DoorOpenIcon, EllipsisIcon, LinkIcon, FolderIcon, PowerIcon, Trash2Icon, FolderPlusIcon, PanelLeftCloseIcon, PlusIcon, SendIcon, Settings2Icon, SquarePenIcon } from "lucide-react";
 import { useState } from "react";
 import { cn } from "~/lib/utils";
 import { ago, folderName } from "~/platform";
@@ -11,6 +11,7 @@ import { Button } from "./ui/button";
 import { ResizeHandle } from "./ResizeHandle";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "./ui/menu";
 import { TelegramMark } from "./TelegramDialog";
+import { Avatar } from "./chat/Timeline";
 import type { Account, TelegramStatus } from "~/platform";
 
 export interface Thread {
@@ -43,10 +44,15 @@ interface AppSidebarProps {
   onOpen: (folder: string, room: string) => void;
   onStop: (room: string) => void;
   onDelete: (room: string) => void;
+  /** Sessions this person joined on someone else's computer. */
+  joined: { room: string; host: string | null; seenAt: number }[];
+  onJoin: () => void;
+  onOpenJoined: (room: string) => void;
+  onLeave: (room: string) => void;
 }
 
 
-export function AppSidebar({ projects, active, name, mac, account, telegram, onSettings, width, onWidth, onCollapse, onOpenFolder, onNewSession, onOpen, onStop, onDelete }: AppSidebarProps) {
+export function AppSidebar({ projects, active, name, mac, account, telegram, onSettings, width, onWidth, onCollapse, onOpenFolder, onNewSession, onOpen, onStop, onDelete, joined, onJoin, onOpenJoined, onLeave }: AppSidebarProps) {
   const prefs = usePreferences();
   const SHOWN = prefs.perProject;
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
@@ -84,9 +90,50 @@ export function AppSidebar({ projects, active, name, mac, account, telegram, onS
           New session
           <kbd className="ms-auto font-sans text-2xs text-sidebar-muted-foreground">⌘N</kbd>
         </button>
+        <button
+          type="button"
+          onClick={onJoin}
+          className="flex h-8 w-full items-center gap-2 rounded-[var(--control-radius)] px-(--sidebar-row-content-inset) text-sm hover:bg-sidebar-row-hover"
+        >
+          <LinkIcon className="size-4 text-(--sidebar-icon-color)" />
+          Join a session
+          <kbd className="ms-auto font-sans text-2xs text-sidebar-muted-foreground">⌘J</kbd>
+        </button>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+        {joined.length > 0 ? (
+          <>
+            <p className="px-(--sidebar-row-content-inset) pt-2 pb-1 text-xs font-medium text-sidebar-muted-foreground">Joined</p>
+            <div className="mb-2 flex flex-col gap-px">
+              {joined.map((item) => (
+                <div key={item.room} className="group/row relative">
+                  <button
+                    type="button"
+                    data-active={active === item.room || undefined}
+                    onClick={() => onOpenJoined(item.room)}
+                    title={item.host ? `Hosted by ${item.host}` : item.room}
+                    className="flex h-8 w-full min-w-0 items-center gap-2 rounded-[var(--control-radius)] px-(--sidebar-row-content-inset) text-left text-sm text-sidebar-foreground/85 hover:bg-sidebar-row-hover data-active:bg-sidebar-row-selected data-active:font-medium data-active:text-sidebar-foreground"
+                  >
+                    <Avatar name={item.host ?? item.room} className="size-4" />
+                    <span className="min-w-0 flex-1 truncate">{item.host ? `${item.host}'s session` : "Joined session"}</span>
+                    <span className="shrink-0 text-2xs text-sidebar-muted-foreground tabular-nums group-hover/row:opacity-0">{ago(new Date(item.seenAt).toISOString())}</span>
+                  </button>
+                  <Menu>
+                    <MenuTrigger render={<Button size="icon-xs" variant="ghost" className="absolute end-1 top-1/2 -translate-y-1/2 opacity-0 group-hover/row:opacity-100 data-popup-open:opacity-100" />} aria-label="Joined session actions">
+                      <EllipsisIcon />
+                    </MenuTrigger>
+                    <MenuPopup align="end" className="min-w-48">
+                      <MenuItem variant="destructive" onClick={() => onLeave(item.room)}>
+                        <DoorOpenIcon /> Leave and forget
+                      </MenuItem>
+                    </MenuPopup>
+                  </Menu>
+                </div>
+              ))}
+            </div>
+          </>
+        ) : null}
         <p className="px-(--sidebar-row-content-inset) pt-2 pb-1 text-xs font-medium text-sidebar-muted-foreground">Projects</p>
         {projects.length === 0 ? (
           <button type="button" onClick={onOpenFolder} className="mx-1 mt-1 flex w-[calc(100%-0.5rem)] flex-col items-start gap-1 rounded-xl border border-dashed p-3 text-left text-xs text-sidebar-muted-foreground hover:bg-sidebar-row-hover">

@@ -1,5 +1,5 @@
 import { preferences } from "~/state/preferences";
-import { AlertTriangleIcon, ArrowRightIcon, BotIcon, ChevronRightIcon, FolderPlusIcon, PanelLeftOpenIcon, Trash2Icon, UsersIcon } from "lucide-react";
+import { AlertTriangleIcon, ArrowRightIcon, BotIcon, ChevronRightIcon, FolderPlusIcon, LinkIcon, PanelLeftOpenIcon, Trash2Icon, UsersIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AppSidebar, type Project } from "./components/AppSidebar";
 import { ErrorBoundary } from "./components/ErrorBoundary";
@@ -8,6 +8,8 @@ import { useStoredWidth } from "./components/ResizeHandle";
 import { useAppearance } from "./state/appearance";
 import { LogoMark } from "./components/LogoMark";
 import { SessionView } from "./components/SessionView";
+import { JoinDialog } from "./components/JoinDialog";
+import { addJoined, connectLink, leaveJoined, updateJoined, useJoined } from "./state/joined";
 import { ProviderLogo } from "./components/ProviderLogo";
 import { Intro, introSeen } from "./components/Intro";
 import { Onboarding } from "./components/setup/Onboarding";
@@ -85,6 +87,18 @@ export function App() {
   const [intro, setIntro] = useState(() => !introSeen());
   const endIntro = useCallback(() => setIntro(false), []);
   const [settings, setSettings] = useState<null | SettingsSection>(null);
+  const joinedList = useJoined();
+  const [joining, setJoining] = useState(false);
+  const isJoined = (room: string | null) => room !== null && joinedList.some((item) => item.room === room);
+  const openJoined = (room: string) => {
+    setSettings(null);
+    setActive(room);
+  };
+  const leave = (room: string) => {
+    leaveJoined(room);
+    setMounted((current) => current.filter((item) => item !== room));
+    if (active === room) setActive(null);
+  };
 
   const refresh = useCallback(async () => {
     const api = desktop();
@@ -112,8 +126,9 @@ export function App() {
     };
     folders.forEach(project);
     const running = new Set(hosted.map((entry) => entry.room));
+    const joinedRooms = new Set(joinedList.map((item) => item.room));
     for (const session of sessions) {
-      if (session.workspace === null) continue;
+      if (session.workspace === null || joinedRooms.has(session.room)) continue;
       project(session.workspace).threads.push({
         room: session.room,
         title: !session.title || session.title.startsWith("(no prompt") ? "New session" : session.title,
@@ -131,7 +146,7 @@ export function App() {
     }
     const latest = (item: Project) => item.threads.reduce((max, thread) => (thread.updatedAt > max ? thread.updatedAt : max), "");
     return [...byFolder.values()].sort((a, b) => latest(b).localeCompare(latest(a)));
-  }, [folders, sessions, hosted, starting]);
+  }, [folders, sessions, hosted, starting, joinedList]);
 
   // The app is for working together, so its sessions go through the relay unless told otherwise.
   const start = async (folder: string, resume: string | null, share: "relay" | "local" = shareDefault()) => {
@@ -202,13 +217,13 @@ export function App() {
   const [mounted, setMounted] = useState<string[]>([]);
   useEffect(() => {
     if (active !== null) {
-      void desktop().touch(active);
+      if (hosted.some((entry) => entry.room === active)) void desktop().touch(active);
       setMounted((current) => (current.includes(active) ? current : [...current, active]));
     }
   }, [active]);
   useEffect(() => {
-    setMounted((current) => current.filter((room) => hosted.some((entry) => entry.room === room)));
-  }, [hosted]);
+    setMounted((current) => current.filter((room) => hosted.some((entry) => entry.room === room) || joinedList.some((item) => item.room === room)));
+  }, [hosted, joinedList]);
   const titleOf = (room: string) => {
     const raw = sessions.find((entry) => entry.room === room)?.title ?? "";
     return !raw || raw.startsWith("(no prompt") ? "New session" : raw;
@@ -221,12 +236,15 @@ export function App() {
           const folder = projects[0]?.folder;
           if (folder) void start(folder, null);
           else void openFolder();
+        } else if (action === "join-session") {
+          setJoining(true);
         }
       }),
     [projects],
   );
 
   const current = hosted.find((entry) => entry.room === active) ?? null;
+  const showingJoined = isJoined(active) && active !== null && mounted.includes(active);
 
   // Without the engine nothing runs, so its step shows until it is there, tour or not.
   const needsEngine = !setup.loading && setup.engine !== null && !setup.engine.installed;
@@ -271,6 +289,10 @@ export function App() {
         account={setup.account}
         telegram={telegram}
         onSettings={(section) => setSettings(section ?? "general")}
+        joined={joinedList.map((item) => ({ room: item.room, host: item.host, seenAt: item.seenAt }))}
+        onJoin={() => setJoining(true)}
+        onOpenJoined={openJoined}
+        onLeave={leave}
         onOpenFolder={() => void openFolder()}
         onNewSession={(folder) => void start(folder, null)}
         onOpen={open}
@@ -303,13 +325,38 @@ export function App() {
         ) : null}
         {mounted.map((room) => {
           const entry = hosted.find((item) => item.room === room);
+          const guest = entry === undefined ? joinedList.find((item) => item.room === room) : undefined;
+          if (guest !== undefined) {
+            return (
+              <div key={room} className={active === room ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+                <ErrorBoundary>
+                  <SessionView
+                    source={{ kind: "joined", room, link: connectLink(guest) }}
+                    title={guest.host ? `${guest.host}'s session` : "Joined session"}
+                    name={guest.name || me?.name || "guest"}
+                    onStop={() => leave(room)}
+                    onShare={() => undefined}
+                    onRestart={async () => undefined}
+                    onDelete={() => leave(room)}
+                    onLeave={() => leave(room)}
+                    onHost={(host) => updateJoined(room, { host, seenAt: Date.now() })}
+                    onOpenSettings={() => setSettings("ai")}
+                    onClosed={(text) => {
+                      leave(room);
+                      setProblem(text);
+                    }}
+                  />
+                </ErrorBoundary>
+              </div>
+            );
+          }
           if (entry === undefined) return null;
           const shown = active === room;
           return (
             <div key={room} className={shown ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
               <ErrorBoundary>
                 <SessionView
-                  hosted={entry}
+                  source={{ kind: "hosted", hosted: entry }}
                   title={titleOf(room)}
                   name={me?.name ?? "host"}
                   onStop={() => void stop(room)}
@@ -329,7 +376,7 @@ export function App() {
             </div>
           );
         })}
-        {current !== null && mounted.includes(current.room) ? null : starting !== null && current === null ? (
+        {showingJoined || (current !== null && mounted.includes(current.room)) ? null : starting !== null && current === null ? (
           <div className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground">
             <Spinner size="sm" /> Starting the session…
           </div>
@@ -343,11 +390,24 @@ export function App() {
               .slice(0, 3)
               .map((entry) => ({ room: entry.room, folder: entry.workspace!, title: entry.title, updatedAt: entry.updated_at }))}
             onOpenFolder={() => void openFolder()}
+            onJoin={() => setJoining(true)}
             onOpen={open}
             onSettings={(section) => setSettings(section)}
           />
         )}
       </main>
+      <JoinDialog
+        open={joining}
+        onOpenChange={setJoining}
+        name={me?.name ?? ""}
+        joinedRooms={joinedList.map((item) => item.room)}
+        onJoin={(read, name) => {
+          addJoined(read.link, name);
+          setJoining(false);
+          setProblem(null);
+          openJoined(read.link.room);
+        }}
+      />
       <Dialog open={deleting !== null} onOpenChange={(open) => !open && !deleteBusy && setDeleting(null)}>
         <DialogPopup className="max-w-sm">
           <DialogHeader>
@@ -384,6 +444,7 @@ function Welcome({
   telegram,
   recent,
   onOpenFolder,
+  onJoin,
   onOpen,
   onSettings,
 }: {
@@ -392,6 +453,7 @@ function Welcome({
   telegram: TelegramStatus | null;
   recent: Recent[];
   onOpenFolder: () => void;
+  onJoin: () => void;
   onOpen: (folder: string, room: string) => void;
   onSettings: (section: "ai" | "connectors" | "account" | "sharing") => void;
 }) {
@@ -411,13 +473,15 @@ function Welcome({
               <br />
               <span className="text-muted-foreground">building today?</span>
             </h1>
-            <p className="max-w-[44ch] text-sm leading-relaxed text-muted-foreground">Open a project and start a session. Your team joins with one link, prompts the same agent, and you approve what it does.</p>
+            <p className="max-w-[44ch] text-sm leading-relaxed text-muted-foreground">Open a project to host a session, or join one with the link a teammate sent. Everyone prompts the same agent.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button size="lg" className="no-drag h-10 rounded-xl px-5" onClick={onOpenFolder}>
               <FolderPlusIcon /> Open a project folder
             </Button>
-            <span className="text-xs text-muted-foreground">or press ⌘N</span>
+            <Button size="lg" variant="outline" className="no-drag h-10 rounded-xl px-4" onClick={onJoin}>
+              <LinkIcon /> Join with a link
+            </Button>
           </div>
           {recent.length > 0 ? (
             <div className="flex min-w-0 flex-col gap-1">

@@ -106,6 +106,7 @@ export interface PluralDesktop {
   configure(room: string, preset: string, model: string | null): Promise<{ ok: boolean; error?: string }>;
   deleteSession(room: string): Promise<void>;
   copy(text: string): Promise<void>;
+  paste(): Promise<string>;
   reveal(folder: string): Promise<string>;
   onMenu(listener: (action: string) => void): () => void;
   openUrl(url: string): Promise<void>;

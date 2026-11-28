@@ -1,5 +1,5 @@
 // One session on screen: T3 Code's chat layout (https://github.com/pingdotgg/t3code, MIT License)
-// over a Plural room the app hosts, with the room's people, invites and modes in the header.
+// over a Plural room: one this app hosts, or one someone else hosts that this person joined.
 import { notify, usePreferences } from "~/state/preferences";
 import {
   AGENT_MENTION,
@@ -13,7 +13,7 @@ import {
   routeOf,
   type JoinLink,
 } from "@plural/client";
-import { AtSignIcon, GitForkIcon, GlobeIcon, PanelRightIcon, RotateCcwIcon, Trash2Icon, WifiOffIcon, CheckIcon, ChevronDownIcon, CopyIcon, EllipsisIcon, FolderIcon, LinkIcon, PowerIcon, ShieldIcon, UsersIcon } from "lucide-react";
+import { AtSignIcon, DoorOpenIcon, GitForkIcon, GlobeIcon, PanelRightIcon, RotateCcwIcon, Trash2Icon, WifiOffIcon, CheckIcon, ChevronDownIcon, CopyIcon, EllipsisIcon, FolderIcon, LinkIcon, PowerIcon, ShieldIcon, UsersIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { activity as activityOf } from "~/lib/activity";
 import { pluginHints, skillHints } from "~/lib/commands";
@@ -23,7 +23,7 @@ import { useSession } from "~/session/useSession";
 import { useSubmit } from "~/session/useSubmit";
 import { Composer } from "./chat/Composer";
 import { ModelPicker } from "./chat/ModelPicker";
-import { CrewStrip } from "./details/Crew";
+import { Critter, CrewStrip } from "./details/Crew";
 import { DetailsPanel, type DetailsTab } from "./details/DetailsPanel";
 import { Requests } from "./chat/Requests";
 import { Avatar, Timeline } from "./chat/Timeline";
@@ -35,8 +35,10 @@ import { Button } from "./ui/button";
 import { Spinner } from "./ui/spinner";
 import { Menu, MenuGroup, MenuGroupLabel, MenuItem, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from "./ui/menu";
 
+export type SessionSource = { kind: "hosted"; hosted: Hosted } | { kind: "joined"; room: string; link: JoinLink };
+
 interface SessionViewProps {
-  hosted: Hosted;
+  source: SessionSource;
   title: string;
   name: string;
   onStop: () => void;
@@ -45,15 +47,22 @@ interface SessionViewProps {
   onDelete: () => void;
   onOpenSettings: () => void;
   onClosed: (reason: string) => void;
+  /** A joined session: leave it and forget it on this computer. */
+  onLeave?: () => void;
+  /** A joined session: the host's name, once the room says it. */
+  onHost?: (name: string) => void;
 }
 
 export function SessionView(props: SessionViewProps) {
-  const link = useMemo<JoinLink>(() => parseLink(props.hosted.hostLink), [props.hosted.hostLink]);
+  const { source } = props;
+  const link = useMemo<JoinLink>(() => (source.kind === "hosted" ? parseLink(source.hosted.hostLink) : source.link), [source.kind === "hosted" ? source.hosted.hostLink : source.room]);
   // The page keeps one connection per session; a new link means a new host process.
-  return <Connected key={props.hosted.hostLink} link={link} {...props} />;
+  return <Connected key={source.kind === "hosted" ? source.hosted.hostLink : source.room} link={link} {...props} />;
 }
 
-function Connected({ link, hosted, title, name, onStop, onShare, onRestart, onDelete, onOpenSettings, onClosed }: SessionViewProps & { link: JoinLink }) {
+function Connected({ link, source, title, name, onStop, onShare, onRestart, onDelete, onOpenSettings, onClosed, onLeave, onHost }: SessionViewProps & { link: JoinLink }) {
+  const hosted = source.kind === "hosted" ? source.hosted : null;
+  const room = hosted?.room ?? link.room;
   const closed = useRef(onClosed);
   closed.current = onClosed;
   const session = useSession(link, name, (reason) => closed.current(reason));
@@ -74,12 +83,19 @@ function Connected({ link, hosted, title, name, onStop, onShare, onRestart, onDe
   const state = projection.state;
   const me = projection.me;
   const isHost = me?.role === "host";
+  const hostPerson = Object.values(state.participants).find((person) => person.role === "host") ?? null;
+  // The person's own name: label() adds a role tag when two share a name, which reads oddly in a title.
+  const hostName = hostPerson ? hostPerson.name : null;
+  useEffect(() => {
+    if (hostName !== null) onHost?.(hostName);
+  }, [hostName]);
+  const waiting = hosted === null && projection.waiting && connection === "online";
   const [flash, setFlash] = useState<string | null>(null);
   const submit = useSubmit({
     session,
     editing: null,
     onEdited: () => undefined,
-    onLeave: onStop,
+    onLeave: onLeave ?? onStop,
     flash: (text) => setFlash(text),
     onDraw: () => session.notify("dim", "the board opens in the web client"),
   });
@@ -169,7 +185,7 @@ function Connected({ link, hosted, title, name, onStop, onShare, onRestart, onDe
           banner={<Requests state={state} isHost={isHost} asks={session.asks} send={send} answer={session.answer} />}
           footer={
             <>
-  <ModelPicker room={hosted.room} agent={state.agent} disabled={!isHost || connection !== "online"} onDone={(text) => setFlash(text)} onSetUp={onOpenSettings} />
+  <ModelPicker room={room} agent={state.agent} disabled={!isHost || connection !== "online"} onDone={(text) => setFlash(text)} onSetUp={onOpenSettings} />
               {isHost ? (
                 <Menu>
                   <MenuTrigger render={<Button size="xs" variant="ghost-muted" />}>
@@ -211,10 +227,17 @@ function Connected({ link, hosted, title, name, onStop, onShare, onRestart, onDe
       <header className={cn("drag-region relative flex h-(--workspace-topbar-height) shrink-0 items-center gap-2 border-b px-(--workspace-gutter)", empty && "border-transparent")}>
         <div className="no-drag flex min-w-0 flex-1 items-center gap-2">
           <h1 className="min-w-0 truncate text-sm font-medium text-foreground">{title}</h1>
-          <Badge variant="outline" className="hidden gap-1 sm:inline-flex" render={<button type="button" onClick={() => void desktop().reveal(hosted.folder)} />}>
-            <FolderIcon className="size-3" />
-            {folderName(hosted.folder)}
-          </Badge>
+          {hosted !== null ? (
+            <Badge variant="outline" className="hidden gap-1 sm:inline-flex" render={<button type="button" onClick={() => void desktop().reveal(hosted.folder)} />}>
+              <FolderIcon className="size-3" />
+              {folderName(hosted.folder)}
+            </Badge>
+          ) : (
+            <Badge variant="outline" className="hidden gap-1.5 sm:inline-flex" title="You joined this session; it runs on the host's computer">
+              <Avatar name={hostName ?? link.room} className="size-3" />
+              {hostName ? `Hosted by ${hostName}` : "Joined"}
+            </Badge>
+          )}
           {connection !== "online" ? (
             <Badge variant={connection === "offline" ? "error" : "warning"}>{connection === "offline" ? "Offline" : "Connecting…"}</Badge>
           ) : null}
@@ -227,7 +250,7 @@ function Connected({ link, hosted, title, name, onStop, onShare, onRestart, onDe
               ))}
             </div>
           ) : null}
-          {isHost ? (
+          {isHost && hosted !== null ? (
             <Menu>
               <MenuTrigger render={<Button size="sm" variant="outline" />}>
                 <UsersIcon />
@@ -300,9 +323,11 @@ function Connected({ link, hosted, title, name, onStop, onShare, onRestart, onDe
                   <MenuSeparator />
                 </>
               ) : null}
-              <MenuItem onClick={() => void desktop().reveal(hosted.folder)}>
-                <FolderIcon /> Show the folder
-              </MenuItem>
+              {hosted !== null ? (
+                <MenuItem onClick={() => void desktop().reveal(hosted.folder)}>
+                  <FolderIcon /> Show the folder
+                </MenuItem>
+              ) : null}
               <MenuItem onClick={() => showDetails("trace")}>Trace of this session</MenuItem>
               <MenuItem onClick={() => showDetails("skills")}>Skills</MenuItem>
               <MenuItem onClick={() => showDetails("plugins")}>Plugins</MenuItem>
@@ -312,7 +337,15 @@ function Connected({ link, hosted, title, name, onStop, onShare, onRestart, onDe
                   <GitForkIcon /> Fork into a new session
                 </MenuItem>
               ) : null}
-              {isHost ? (
+              {hosted === null && onLeave ? (
+                <>
+                  <MenuSeparator />
+                  <MenuItem variant="destructive" onClick={onLeave}>
+                    <DoorOpenIcon /> Leave this session
+                  </MenuItem>
+                </>
+              ) : null}
+              {isHost && hosted !== null ? (
                 <>
                   <MenuSeparator />
                   <MenuItem onClick={onStop}>
@@ -332,13 +365,22 @@ function Connected({ link, hosted, title, name, onStop, onShare, onRestart, onDe
         <div className="relative mx-auto mt-3 flex w-[calc(100%-2*var(--workspace-gutter))] max-w-(--chat-content-max-width) items-start gap-3 rounded-2xl bg-card/90 p-3 ring-1 ring-warning/30 backdrop-blur-sm">
           <WifiOffIcon className="mt-0.5 size-4 shrink-0 text-warning" />
           <div className="min-w-0 flex-1 text-sm">
-            <p className="font-medium">This session cannot be reached</p>
+            <p className="font-medium">{hosted === null ? `${hostName ?? "The host"} is not answering` : "This session cannot be reached"}</p>
             <p className="text-xs text-muted-foreground">
-              {hosted.shared
+              {hosted === null
+                ? "The session runs on their computer, so it is back when they are. Plural keeps trying."
+                : hosted.shared
                 ? "The Plural relay keeps up to five open sessions per computer, and its host may have lost the connection. Starting it again usually fixes it; your history stays."
                 : "Its host on this computer stopped answering. Starting it again keeps the history."}
             </p>
           </div>
+          {hosted === null ? (
+            onLeave ? (
+              <Button size="sm" variant="outline" onClick={onLeave}>
+                <DoorOpenIcon /> Leave
+              </Button>
+            ) : null
+          ) : (
           <Button
             size="sm"
             disabled={restarting}
@@ -353,17 +395,19 @@ function Connected({ link, hosted, title, name, onStop, onShare, onRestart, onDe
           >
             {restarting ? <Spinner size="sm" /> : <RotateCcwIcon />} Start again
           </Button>
+          )}
         </div>
       ) : null}
-      {empty ? (
+      {waiting ? <Knocking host={hostName} room={link.room} onLeave={onLeave} /> : null}
+      {empty && !waiting ? (
         <div className="relative flex min-h-0 flex-1 flex-col justify-center pb-10">
-          <EmptyState folder={folderName(hosted.folder)} agent={state.agent} note={hosted.note} />
+          <EmptyState folder={hosted !== null ? folderName(hosted.folder) : hostName ? `Hosted by ${hostName}` : "Joined"} agent={state.agent} note={hosted?.note ?? null} guest={hosted === null} />
           {composerView}
         </div>
       ) : null}
       <div
         ref={scroller}
-        className={cn("relative min-h-0 flex-1 overflow-y-auto", empty && "hidden")}
+        className={cn("relative min-h-0 flex-1 overflow-y-auto", (empty || waiting) && "hidden")}
         onScroll={(event) => {
           const element = event.currentTarget;
           stick.current = element.scrollHeight - element.scrollTop - element.clientHeight < 80;
@@ -381,8 +425,8 @@ function Connected({ link, hosted, title, name, onStop, onShare, onRestart, onDe
         </div>
       ) : null}
 
-      {empty || !prefs.crewStrip ? null : <CrewStrip items={feed.items} />}
-      {empty ? null : composerView}
+      {empty || waiting || !prefs.crewStrip ? null : <CrewStrip items={feed.items} />}
+      {empty || waiting ? null : composerView}
       </div>
       {details !== null ? (
         <DetailsPanel
@@ -404,13 +448,39 @@ function Connected({ link, hosted, title, name, onStop, onShare, onRestart, onDe
   );
 }
 
-function EmptyState({ folder, agent, note }: { folder: string; agent: string; note: string | null }) {
+function EmptyState({ folder, agent, note, guest = false }: { folder: string; agent: string; note: string | null; guest?: boolean }) {
   return (
     <div className="mx-auto flex w-full max-w-(--chat-content-max-width) flex-col items-center gap-2 px-(--workspace-gutter) pb-5 text-center">
       <span className="rounded-full bg-foreground/10 px-2.5 py-0.5 text-[10px] font-medium tracking-[0.18em] text-foreground/80 uppercase backdrop-blur-sm">{folder}</span>
       <h2 className="text-3xl font-bold text-foreground drop-shadow-[0_2px_12px_rgb(0_0_0/40%)]">What should we build?</h2>
-      <p className="max-w-md text-sm text-foreground/70">{agent ? `${agent} works in this folder. ` : ""}Invite your team from the header; you approve what the agent does.</p>
+      <p className="max-w-md text-sm text-foreground/70">{guest ? `You are in. ${agent ? `${agent} works on the host's computer; ` : ""}the host approves what it does.` : `${agent ? `${agent} works in this folder. ` : ""}Invite your team from the header; you approve what the agent does.`}</p>
       {note ? <p className="max-w-md text-xs text-warning-foreground">{note}</p> : null}
+    </div>
+  );
+}
+
+/** A guest at the door: the host decides who comes in through the room link. */
+function Knocking({ host, room, onLeave }: { host: string | null; room: string; onLeave?: () => void }) {
+  return (
+    <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center gap-5 px-6 pb-10 text-center">
+      <div className="knock-door relative flex items-end gap-1">
+        <Critter name={room} mood="working" size={64} />
+        <span className="knock-rings absolute -end-3 top-2" aria-hidden>
+          <span />
+          <span />
+        </span>
+      </div>
+      <div className="space-y-1.5">
+        <h2 className="text-2xl font-bold text-foreground">Knocking</h2>
+        <p className="mx-auto max-w-sm text-sm text-muted-foreground">
+          {host ? `${host} lets people in from this room link.` : "The host lets people in from this room link."} This opens as soon as they say yes.
+        </p>
+      </div>
+      {onLeave ? (
+        <Button size="sm" variant="ghost-muted" onClick={onLeave}>
+          Cancel
+        </Button>
+      ) : null}
     </div>
   );
 }

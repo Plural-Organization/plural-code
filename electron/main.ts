@@ -85,6 +85,7 @@ function menu(): void {
       label: "File",
       submenu: [
         { label: "New Session…", accelerator: "CmdOrCtrl+N", click: () => main?.webContents.send("plural:menu", "new-session") },
+        { label: "Join a Session…", accelerator: "CmdOrCtrl+J", click: () => main?.webContents.send("plural:menu", "join-session") },
         { type: "separator" },
         process.platform === "darwin" ? { role: "close" } : { role: "quit" },
       ],
@@ -127,6 +128,8 @@ ipcMain.handle("plural:delete", async (_event, room: string) => {
   if (removed.code !== 0 && !/There is no session/.test(removed.out + removed.err)) throw new Error((removed.err.trim() || removed.out.trim()).split("\n").at(-1) || "could not delete the session");
 });
 ipcMain.handle("plural:copy", (_event, text: string) => clipboard.writeText(text));
+// Read only when the join window opens, to offer a link the person just copied.
+ipcMain.handle("plural:paste", async () => (await clipboard.readText()).slice(0, 4096));
 ipcMain.handle("plural:reveal", (_event, folder: string) => shell.openPath(folder));
 ipcMain.handle("plural:open-url", (_event, url: string) => (/^https:\/\/(t\.me|plrl\.host|github\.com|skills\.sh|docs\.plrl\.host)\//.test(url) ? shell.openExternal(url) : undefined));
 const login = new Login();

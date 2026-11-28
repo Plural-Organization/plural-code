@@ -1,0 +1,214 @@
+// Joining a session someone else hosts: paste their link, see what it is before going in, and
+// pick the name the room will call you. A link already on the clipboard is offered at once.
+import { ArrowRightIcon, ClipboardIcon, GlobeIcon, KeyRoundIcon, LinkIcon, TicketIcon, WifiIcon, XIcon } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { readLink, type Access, type ReadLink } from "~/lib/joinLink";
+import { cn } from "~/lib/utils";
+import { desktop } from "~/platform";
+import { Avatar } from "./chat/Timeline";
+import { Button } from "./ui/button";
+import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogPanel, DialogPopup, DialogTitle } from "./ui/dialog";
+
+const ACCESS: Record<Access, { title: string; note: string; icon: typeof TicketIcon }> = {
+  invite: { title: "Invite", note: "Lets you straight in", icon: TicketIcon },
+  room: { title: "Room link", note: "The host lets you in", icon: LinkIcon },
+  pass: { title: "Your pass", note: "Rejoins as you", icon: KeyRoundIcon },
+};
+
+export function JoinDialog({
+  open,
+  onOpenChange,
+  name,
+  joinedRooms,
+  onJoin,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  name: string;
+  joinedRooms: string[];
+  onJoin: (read: ReadLink, name: string) => void;
+}) {
+  const [text, setText] = useState("");
+  const [who, setWho] = useState(name);
+  const [fromClipboard, setFromClipboard] = useState(false);
+  const [touched, setTouched] = useState(false);
+  const field = useRef<HTMLTextAreaElement>(null);
+
+  // Each time it opens: start clean, and take a Plural link from the clipboard if there is one.
+  useEffect(() => {
+    if (!open) return;
+    setText("");
+    setTouched(false);
+    setFromClipboard(false);
+    setWho((current) => current || name);
+    void desktop()
+      .paste()
+      .then((clip) => {
+        try {
+          readLink(clip);
+          setText(clip.trim());
+          setFromClipboard(true);
+        } catch {
+          // Not a link; the field stays empty.
+        }
+      })
+      .catch(() => undefined);
+  }, [open, name]);
+
+  const read = useMemo<{ ok: ReadLink } | { error: string } | null>(() => {
+    if (text.trim() === "") return null;
+    try {
+      return { ok: readLink(text) };
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : String(error) };
+    }
+  }, [text]);
+
+  const ready = read !== null && "ok" in read && who.trim() !== "";
+  const already = read !== null && "ok" in read && joinedRooms.includes(read.ok.link.room);
+  const join = () => {
+    if (!ready) return;
+    onJoin(read.ok, who.trim().slice(0, 40));
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogPopup className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Join a session</DialogTitle>
+          <DialogDescription>Paste the link the host sent you. You prompt the same agent and see the same work.</DialogDescription>
+        </DialogHeader>
+        <DialogPanel className="flex flex-col gap-4">
+          <form
+            className="flex flex-col gap-1.5"
+            onSubmit={(event) => {
+              event.preventDefault();
+              join();
+            }}
+          >
+            <div className="flex items-baseline justify-between">
+              <label htmlFor="join-link" className="text-xs font-medium text-foreground">
+                Invite link
+              </label>
+              {fromClipboard ? (
+                <span className="join-chip inline-flex items-center gap-1 text-2xs text-muted-foreground">
+                  <ClipboardIcon className="size-3" /> From your clipboard
+                </span>
+              ) : null}
+            </div>
+            <div
+              className={cn(
+                "relative rounded-xl bg-background ring-1 ring-input transition-[box-shadow,background-color] duration-200 focus-within:ring-2 focus-within:ring-ring",
+                touched && read !== null && "error" in read && "ring-destructive-foreground/60 focus-within:ring-destructive-foreground/60",
+              )}
+            >
+              <textarea
+                id="join-link"
+                ref={field}
+                autoFocus
+                rows={2}
+                spellCheck={false}
+                value={text}
+                onChange={(event) => {
+                  setText(event.target.value);
+                  setFromClipboard(false);
+                }}
+                onBlur={() => setTouched(true)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.shiftKey) {
+                    event.preventDefault();
+                    setTouched(true);
+                    join();
+                  }
+                }}
+                placeholder="wss://relay.plrl.host/r_…?invite=…"
+                className="block w-full resize-none bg-transparent px-3 py-2.5 pe-9 font-mono text-xs leading-relaxed break-all text-foreground outline-none placeholder:text-placeholder"
+              />
+              {text ? (
+                <button
+                  type="button"
+                  title="Clear"
+                  onClick={() => {
+                    setText("");
+                    setFromClipboard(false);
+                    field.current?.focus();
+                  }}
+                  className="absolute end-2 top-2 rounded-md p-1 text-muted-foreground transition hover:bg-accent hover:text-foreground"
+                >
+                  <XIcon className="size-3.5" />
+                </button>
+              ) : null}
+            </div>
+            {touched && read !== null && "error" in read ? <p className="text-xs text-destructive-foreground">{read.error}</p> : <p className="text-2xs text-muted-foreground">Works with wss:// links, plrl.host links and “plural join …”.</p>}
+          </form>
+
+          {read !== null && "ok" in read ? <Preview read={read.ok} /> : <EmptyPreview />}
+
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="join-name" className="text-xs font-medium text-foreground">
+              Your name in the room
+            </label>
+            <div className="flex items-center gap-2.5 rounded-xl bg-background px-3 ring-1 ring-input transition-[box-shadow] duration-200 focus-within:ring-2 focus-within:ring-ring">
+              <Avatar name={who || "?"} className="size-5" />
+              <input
+                id="join-name"
+                value={who}
+                maxLength={40}
+                onChange={(event) => setWho(event.target.value)}
+                onKeyDown={(event) => event.key === "Enter" && join()}
+                className="h-9 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-placeholder"
+                placeholder="How people see you"
+              />
+            </div>
+          </div>
+        </DialogPanel>
+        <DialogFooter>
+          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button disabled={!ready} onClick={join} className="group">
+            {already ? "Open it" : "Join"}
+            <ArrowRightIcon className="transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:translate-x-0.5" />
+          </Button>
+        </DialogFooter>
+      </DialogPopup>
+    </Dialog>
+  );
+}
+
+function Preview({ read }: { read: ReadLink }) {
+  const access = ACCESS[read.access];
+  const Icon = access.icon;
+  return (
+    <div key={read.link.room} className="join-preview flex items-center gap-3 rounded-2xl bg-foreground/[0.035] p-3 ring-1 ring-foreground/8">
+      <span className="relative">
+        <Avatar name={read.link.room} className="size-10" />
+        <span className="absolute -end-1 -bottom-1 flex size-5 items-center justify-center rounded-full bg-popover text-foreground ring-2 ring-background">
+          <Icon className="size-3" />
+        </span>
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-medium">
+          {access.title} <span className="font-normal text-muted-foreground">· {access.note}</span>
+        </p>
+        <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-2xs text-muted-foreground">
+          {read.reach === "relay" ? <GlobeIcon className="size-3 shrink-0" /> : <WifiIcon className="size-3 shrink-0" />}
+          <span className="truncate">{read.reach === "relay" ? `Through ${read.where}` : read.reach === "here" ? `On this computer, ${read.where}` : `On your network, ${read.where}`}</span>
+        </p>
+        <p className="mt-0.5 truncate font-mono text-3xs text-muted-foreground/70">{read.link.room}</p>
+      </div>
+    </div>
+  );
+}
+
+function EmptyPreview() {
+  return (
+    <div className="flex items-center gap-3 rounded-2xl border border-dashed border-foreground/10 p-3">
+      <span className="size-10 shrink-0 rounded-full bg-foreground/[0.05]" />
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <span className="h-2.5 w-28 rounded-full bg-foreground/[0.07]" />
+        <span className="h-2 w-40 rounded-full bg-foreground/[0.05]" />
+      </div>
+    </div>
+  );
+}

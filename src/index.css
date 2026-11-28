@@ -1170,3 +1170,42 @@ body {
 @keyframes intro-glow {
   from { opacity: 0; transform: scale(0.6); }
 }
+
+/* Joining someone's session: the link's preview settles in when it reads, and a guest waiting at
+   the door knocks. Both stay still for people who prefer less motion. */
+.join-preview {
+  animation: join-settle 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.join-chip {
+  animation: join-settle 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes join-settle {
+  from { opacity: 0; transform: translateY(6px) scale(0.98); }
+}
+.knock-rings span {
+  position: absolute;
+  inset: 0;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 9999px;
+  border: 2px solid color-mix(in srgb, var(--primary) 55%, transparent);
+  opacity: 0;
+  animation: knock-ring 1.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+.knock-rings span + span {
+  animation-delay: 0.22s;
+}
+@keyframes knock-ring {
+  0% { opacity: 0.9; transform: scale(0.4); }
+  70%, 100% { opacity: 0; transform: scale(1.6); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .join-preview,
+  .join-chip,
+  .knock-rings span {
+    animation: none;
+  }
+  .knock-rings span {
+    opacity: 0.5;
+  }
+}
