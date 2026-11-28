@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 
 export type NotifyWhen = "off" | "background" | "always";
 export type SendKey = "enter" | "mod-enter";
+export type ChatMode = "all" | "mention";
 
 export interface Preferences {
   /** System alerts when the agent finishes, fails, or waits for an approval. */
@@ -20,6 +21,8 @@ export interface Preferences {
   crewStrip: boolean;
   /** Show the steps the agent took (tools, reads) in the timeline. */
   showTools: boolean;
+  /** Who the agent answers in a new session you host: every message, or only ones tagging it. */
+  chatMode: ChatMode;
 }
 
 export const DEFAULTS: Preferences = {
@@ -30,6 +33,7 @@ export const DEFAULTS: Preferences = {
   send: "enter",
   crewStrip: true,
   showTools: true,
+  chatMode: "all",
 };
 
 const KEY = "plural.desktop.preferences";

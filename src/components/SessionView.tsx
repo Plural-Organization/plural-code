@@ -14,7 +14,7 @@ import {
   routeOf,
   type JoinLink,
 } from "@plural/client";
-import { AtSignIcon, DoorOpenIcon, HandHelpingIcon, GitForkIcon, GlobeIcon, PanelRightIcon, RotateCcwIcon, Trash2Icon, WifiOffIcon, CheckIcon, ChevronDownIcon, CopyIcon, EllipsisIcon, FolderIcon, LinkIcon, PowerIcon, ShieldIcon, UsersIcon } from "lucide-react";
+import { DoorOpenIcon, HandHelpingIcon, GitForkIcon, GlobeIcon, PanelRightIcon, RotateCcwIcon, Trash2Icon, WifiOffIcon, CheckIcon, ChevronDownIcon, CopyIcon, EllipsisIcon, FolderIcon, LinkIcon, PowerIcon, ShieldIcon, UsersIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { activity as activityOf } from "~/lib/activity";
 import { pluginHints, skillHints } from "~/lib/commands";
@@ -27,6 +27,8 @@ import { TaskBanner, type TaskRun } from "./chat/AgentAsks";
 import { useSubmit } from "~/session/useSubmit";
 import { Composer } from "./chat/Composer";
 import { ModelPicker } from "./chat/ModelPicker";
+import { ChatModeBadge } from "./chat/ChatModeBadge";
+import { useDefaultChatMode } from "~/session/useDefaultChatMode";
 import { Critter, CrewStrip } from "./details/Crew";
 import { DetailsPanel, type DetailsTab } from "./details/DetailsPanel";
 import { Requests } from "./chat/Requests";
@@ -87,6 +89,7 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
   const state = projection.state;
   const me = projection.me;
   const isHost = me?.role === "host";
+  useDefaultChatMode(room, state, isHost, connection === "online", send);
   const hostPerson = Object.values(state.participants).find((person) => person.role === "host") ?? null;
   // The person's own name: label() adds a role tag when two share a name, which reads oddly in a title.
   const hostName = hostPerson ? hostPerson.name : null;
@@ -279,12 +282,7 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
                   </MenuPopup>
                 </Menu>
               ) : null}
-              {inMentionMode(state) ? (
-                <span className="inline-flex items-center gap-0.5" title="Plain messages are team chat; tag the agent to ask it">
-                  <AtSignIcon className="size-3" />
-                  {AGENT_MENTION.label}
-                </span>
-              ) : null}
+              <ChatModeBadge state={state} isHost={isHost} send={send} />
               {state.queue.length > 0 ? <span>{state.queue.length} queued</span> : null}
               {meter !== null ? (
                 <span className={cn("ms-auto tabular-nums", meter.level === "danger" ? "text-destructive-foreground" : meter.level === "warn" ? "text-warning-foreground" : "")} title={`${meter.tokens} of ${meter.window} tokens`}>
