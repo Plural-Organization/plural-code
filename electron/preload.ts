@@ -18,6 +18,8 @@ contextBridge.exposeInMainWorld("plural", {
   reveal: (folder: string) => ipcRenderer.invoke("plural:reveal", folder),
   openUrl: (url: string) => ipcRenderer.invoke("plural:open-url", url),
   engine: () => ipcRenderer.invoke("plural:engine"),
+  teams: () => ipcRenderer.invoke("plural:teams"),
+  useTeam: (id: string) => ipcRenderer.invoke("plural:team-use", id),
   installEngine: () => ipcRenderer.invoke("plural:install-engine"),
   login: () => ipcRenderer.invoke("plural:login"),
   loginCancel: () => ipcRenderer.invoke("plural:login-cancel"),

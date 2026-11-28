@@ -94,6 +94,14 @@ export interface StepResult {
   message: string;
 }
 
+export interface TeamInfo {
+  id: string;
+  name: string;
+  as: string;
+  role: string;
+  current: boolean;
+}
+
 export interface PluralDesktop {
   whoami(): Promise<{ name: string; platform: string }>;
   pickFolder(): Promise<{ folder: string; name: string } | null>;
@@ -111,6 +119,8 @@ export interface PluralDesktop {
   onMenu(listener: (action: string) => void): () => void;
   openUrl(url: string): Promise<void>;
   engine(): Promise<{ engine: Engine; account: Account }>;
+  teams(): Promise<TeamInfo[]>;
+  useTeam(id: string): Promise<{ ok: boolean; message: string }>;
   installEngine(): Promise<{ opened: boolean; command: string }>;
   login(): Promise<void>;
   loginCancel(): Promise<void>;

@@ -136,3 +136,29 @@ export const agent = {
   install: (part: string) => step(["agent", "install", part], null, 600_000),
   signIn: (tool: string) => step(["agent", "sign-in", tool]),
 };
+
+
+export interface TeamInfo {
+  id: string;
+  name: string;
+  as: string;
+  role: string;
+  current: boolean;
+}
+
+/** The teams this computer is in, and which one new sessions show to. */
+export async function teams(): Promise<TeamInfo[]> {
+  const result = await run(["team", "list", "--json"], null, 30_000);
+  try {
+    const parsed = JSON.parse(result.out.trim().split("\n").at(-1) ?? "[]") as TeamInfo[];
+    return Array.isArray(parsed) ? parsed.map(({ id, name, as, role, current }) => ({ id, name, as, role, current: Boolean(current) })) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Makes a team the current one: sessions started from now on show to it. */
+export async function useTeam(id: string): Promise<{ ok: boolean; message: string }> {
+  const result = await run(["team", "use", id], null, 30_000);
+  return { ok: result.code === 0, message: (result.code === 0 ? result.out : result.err || result.out).trim().split("\n").at(-1) ?? "" };
+}

@@ -127,7 +127,7 @@ export function CrewStage({ agents, items }: { agents: { name: string; descripti
 /** A row of tiny crew members above the composer while sub-agents work. */
 export function CrewStrip({ items }: { items: FeedItem[] }) {
   // A teammate's agent has its own row in the timeline, so the strip keeps to this computer's.
-  const working = useMemo(() => crewOf([], items.filter((item) => item.kind !== "tool" || item.call.name !== "teammate")).filter((member) => member.mood === "working"), [items]);
+  const working = useMemo(() => crewOf([], items.filter((item) => item.kind !== "tool" || (item.call.name !== "teammate" && item.call.name !== "ask_session"))).filter((member) => member.mood === "working"), [items]);
   if (working.length === 0) return null;
   return (
     <div className="mx-auto flex w-full max-w-(--chat-content-max-width) items-end gap-2 px-(--workspace-gutter) pb-1">

@@ -5,7 +5,7 @@ import { existsSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { Hosts } from "./hosts";
-import { agent, catalog, engine, Login, logout, run } from "./services";
+import { agent, catalog, engine, Login, logout, run, teams, useTeam } from "./services";
 import { TelegramBridge } from "./telegram";
 import { execFile } from "node:child_process";
 
@@ -135,6 +135,8 @@ ipcMain.handle("plural:open-url", (_event, url: string) => (/^https:\/\/(t\.me|p
 const login = new Login();
 const INSTALL = "curl -fsSL https://raw.githubusercontent.com/Plural-Organization/Plural/main/install.sh | sh";
 ipcMain.handle("plural:engine", () => engine());
+ipcMain.handle("plural:teams", () => teams());
+ipcMain.handle("plural:team-use", (_event, id: string) => useTeam(id));
 ipcMain.handle("plural:install-engine", () => {
   // The installer runs where the person sees it, in their own terminal, never hidden in the app.
   if (process.platform === "darwin") {

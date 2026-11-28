@@ -2,7 +2,7 @@
 // (https://github.com/pingdotgg/t3code, MIT License): the agent's tool calls and folder requests,
 // people knocking, guests asking for the right to write, prompts to review, a plugin's question.
 import { approvalChoices, inboxRequests, questionsFor, participantName, type ApprovalDecision, type ApprovalView, type Command, type InboxRequest, type PluginAsked, type SessionState } from "@plural/client";
-import { DoorOpenIcon, FileQuestionIcon, FolderOpenIcon, HandIcon, MessageSquareQuoteIcon, ShieldAlertIcon } from "lucide-react";
+import { DoorOpenIcon, NetworkIcon, FileQuestionIcon, FolderOpenIcon, HandIcon, MessageSquareQuoteIcon, ShieldAlertIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "../ui/button";
 import { ComposerBanner } from "./ComposerBanner";
@@ -133,6 +133,26 @@ function Request({ request, state, now, send }: { request: InboxRequest; state: 
             </>
           }
         />
+      );
+    case "peer":
+      return (
+        <Card
+          icon={<NetworkIcon />}
+          title={
+            <>
+              <b>{request.request.name}</b>'s session{request.request.from_repo ? <> on <b>{request.request.from_repo}</b></> : null} asks your agent
+            </>
+          }
+          detail="It runs here under this session's rules, and the answer goes back to them."
+          actions={
+            <>
+              <Button size="xs" onClick={() => send({ type: "peer.decide", request_id: request.id, allow: true })}>Let it in</Button>
+              <Button size="xs" variant="outline" onClick={() => send({ type: "peer.decide", request_id: request.id, allow: false })}>Not now</Button>
+            </>
+          }
+        >
+          <p className="line-clamp-3 rounded-lg bg-background/60 px-2.5 py-1.5 text-xs leading-relaxed text-foreground/85">{request.request.text}</p>
+        </Card>
       );
     case "briefing":
       return (

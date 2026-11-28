@@ -162,16 +162,18 @@ function ToolRow({ item }: { item: Item<"tool"> }) {
 /** A task the agent handed to a teammate's agent, shown as that agent: who it is, what it was
  * asked, its steps while it works on their computer, and its report as its own message. */
 function TeammateRow({ item }: { item: Item<"tool"> }) {
-  const person = String(item.call.args["person"] ?? "A teammate");
-  const task = String(item.call.args["task"] ?? "");
+  // A teammate's lent agent (teammate), or another session of the team (ask_session, owner/repo).
+  const session = item.call.name === "ask_session" ? String(item.call.args["session"] ?? "") : null;
+  const person = session ? (session.split("/")[0] ?? "A teammate") : String(item.call.args["person"] ?? "A teammate");
+  const task = String(item.call.args["task"] ?? item.call.args["request"] ?? "");
   const footer = item.output.match(/\n\n\[(.+?) · (.+?)\]\s*$/);
   const firstLive = item.live.split("\n")[0] ?? "";
-  const agent = footer?.[2] ?? (firstLive.startsWith(`${person}'s `) ? firstLive.slice(person.length + 3) : "agent");
+  const agent = session ? `session · ${session.split("/").slice(1).join("/")}` : (footer?.[2] ?? (firstLive.startsWith(`${person}'s `) ? firstLive.slice(person.length + 3) : "agent"));
   const steps = item.live.split("\n").filter((line) => line.startsWith("· ")).map((line) => line.slice(2));
-  const took = item.live.includes(" took it");
+  const took = item.live.includes(" took it") || item.live.includes(" let it in");
   const report = footer ? item.output.slice(0, footer.index).trim() : item.output.trim();
   const status =
-    item.status === "running" ? (took ? "working on their computer" : `waiting for ${person} to take it`) : item.status === "failed" ? "did not report back" : "reported back";
+    item.status === "running" ? (took ? (session ? "working in their repo" : "working on their computer") : session ? `waiting for ${person} to let it in` : `waiting for ${person} to take it`) : item.status === "failed" ? "did not report back" : "reported back";
   return (
     <div className="teammate-row flex min-w-0 items-start gap-2.5">
       <span className="relative mt-0.5 shrink-0">
@@ -269,7 +271,7 @@ export function Timeline({ items, meId, activity }: { items: FeedItem[]; meId: s
           case "assistant":
             return item.text.trim() === "" ? null : <Markdown key={item.id} text={item.text} streaming={item.streaming} className="px-1" />;
           case "tool":
-            return item.call.name === "teammate" ? <TeammateRow key={item.id} item={item} /> : <ToolRow key={item.id} item={item} />;
+            return item.call.name === "teammate" || item.call.name === "ask_session" ? <TeammateRow key={item.id} item={item} /> : <ToolRow key={item.id} item={item} />;
           case "chat":
             return <ChatRow key={item.id} item={item} />;
           case "notice":

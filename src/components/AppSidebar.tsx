@@ -11,6 +11,7 @@ import { Button } from "./ui/button";
 import { ResizeHandle } from "./ResizeHandle";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "./ui/menu";
 import { TelegramMark } from "./TelegramDialog";
+import { TeamSwitch } from "./TeamSwitch";
 import { Avatar } from "./chat/Timeline";
 import type { Account, TelegramStatus } from "~/platform";
 
@@ -35,7 +36,7 @@ interface AppSidebarProps {
   mac: boolean;
   account: Account | null;
   telegram: TelegramStatus | null;
-  onSettings: (section?: "account" | "connectors") => void;
+  onSettings: (section?: "account" | "connectors" | "sharing") => void;
   width: number;
   onWidth: (width: number) => void;
   onCollapse: () => void;
@@ -211,6 +212,7 @@ export function AppSidebar({ projects, active, name, mac, account, telegram, onS
       </div>
 
 
+      <TeamSwitch onSetUp={() => onSettings("sharing")} />
       <div className="flex shrink-0 items-center gap-1 border-t border-sidebar-border p-2">
         <button
           type="button"
