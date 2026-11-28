@@ -15,7 +15,7 @@ import {
   routeOf,
   type JoinLink,
 } from "@plural/client";
-import { DoorOpenIcon, HandHelpingIcon, GitForkIcon, GlobeIcon, PanelRightIcon, RotateCcwIcon, Trash2Icon, WifiOffIcon, CheckIcon, ChevronDownIcon, CopyIcon, EllipsisIcon, FolderIcon, LinkIcon, PowerIcon, ShieldIcon, UsersIcon } from "lucide-react";
+import { DoorOpenIcon, HandHelpingIcon, GitForkIcon, GlobeIcon, PanelRightIcon, PenToolIcon, AppWindowIcon, RotateCcwIcon, Trash2Icon, WifiOffIcon, CheckIcon, ChevronDownIcon, CopyIcon, EllipsisIcon, FolderIcon, LinkIcon, PowerIcon, ShieldIcon, UsersIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { activity as activityOf } from "~/lib/activity";
 import { pluginHints, skillHints } from "~/lib/commands";
@@ -32,6 +32,7 @@ import { ChatModeBadge } from "./chat/ChatModeBadge";
 import { useDefaultChatMode } from "~/session/useDefaultChatMode";
 import { Critter, CrewStrip } from "./details/Crew";
 import { DetailsPanel, type DetailsTab } from "./details/DetailsPanel";
+import { CanvasPane, type CanvasTab } from "./canvas/CanvasPane";
 import { Requests } from "./chat/Requests";
 import { Avatar, Timeline } from "./chat/Timeline";
 import { Backdrop } from "./Backdrop";
@@ -76,6 +77,35 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
   const appearance = useAppearance();
   const [detailsWidth, setDetailsWidth] = useStoredWidth("plural.desktop.details.width", 320, 280, 560);
   const { projection, feed, connection, invite, send } = session;
+  // The preview or the board, beside the chat.
+  const [canvasWidth, setCanvasWidth] = useStoredWidth("plural.desktop.canvas.width", 560, 360, 1100);
+  const [canvas, setCanvas] = useState<CanvasTab | null>(null);
+  const canDraw = projection.me !== undefined && projection.me.role !== "viewer";
+  const openBoard = () => {
+    if (projection.state.board.open) setCanvas("board");
+    else if (canDraw) send({ type: "board.open", open: true });
+    else session.notify("dim", t("The board is closed. Someone who can prompt opens it."));
+  };
+  // Whoever opens the board, the agent too, opens it for the whole room, each time; anyone may still hide it.
+  const lastBoardNotice = feed.items.filter((item) => item.kind === "notice" && item.action === "board").at(-1)?.id ?? null;
+  const boardSeen = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!projection.ready) return;
+    if (boardSeen.current === undefined ? projection.state.board.open : lastBoardNotice !== null && lastBoardNotice !== boardSeen.current) setCanvas("board");
+    boardSeen.current = lastBoardNotice;
+  }, [lastBoardNotice, projection.ready]);
+  useEffect(() => {
+    if (!projection.state.board.open) setCanvas((current) => (current === "board" ? null : current));
+  }, [projection.state.board.open]);
+  // A site the host starts sharing opens for everyone; one that stops sharing closes for guests.
+  const previewId = projection.state.preview?.id ?? null;
+  const previewSeen = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!projection.ready) return;
+    if (previewSeen.current !== undefined && previewId !== null && previewId !== previewSeen.current) setCanvas("preview");
+    if (previewId === null && projection.me?.role !== "host") setCanvas((current) => (current === "preview" ? null : current));
+    previewSeen.current = previewId;
+  }, [previewId, projection.ready]);
   // Offline for a while means the room is not reachable: say why and offer to start it again.
   const [stuck, setStuck] = useState(false);
   const [restarting, setRestarting] = useState(false);
@@ -177,7 +207,7 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
     onEdited: () => undefined,
     onLeave: onLeave ?? onStop,
     flash: (text) => setFlash(text),
-    onDraw: () => session.notify("dim", "the board opens in the web client"),
+    onDraw: () => openBoard(),
   });
   const commands = useMemo(() => [...pluginHints(state.commands), ...skillHints(state.skills)], [state.commands, state.skills]);
   const people = useMemo(() => [AGENT_MENTION, ...mentionable(state, projection.meId)], [state.participants, projection.meId]);
@@ -362,6 +392,20 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
               </MenuPopup>
             </Menu>
           ) : null}
+          {state.preview ? (
+            <Button size="sm" variant={canvas === "preview" ? "outline" : "ghost"} title={t("Show the site the host shares")} onClick={() => setCanvas(canvas === "preview" ? null : "preview")}>
+              <AppWindowIcon />
+              {t("Preview")}
+              <span className="size-1.5 rounded-full bg-success" aria-hidden />
+            </Button>
+          ) : isHost ? (
+            <Button size="icon-sm" variant={canvas === "preview" ? "outline" : "ghost"} title={t("Preview a site running on this computer")} aria-label={t("Preview")} onClick={() => setCanvas(canvas === "preview" ? null : "preview")}>
+              <AppWindowIcon />
+            </Button>
+          ) : null}
+          <Button size="icon-sm" variant={canvas === "board" ? "outline" : "ghost"} title={state.board.open ? t("Board") : t("Open the board")} aria-label={t("Board")} onClick={() => (canvas === "board" ? setCanvas(null) : openBoard())}>
+            <PenToolIcon />
+          </Button>
           <Button size="icon-sm" variant={details !== null ? "outline" : "ghost"} title="Session details" onClick={() => showDetails(details === null ? "people" : null)}>
             <PanelRightIcon />
           </Button>
@@ -525,6 +569,25 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
       {empty || waiting || !prefs.crewStrip ? null : <CrewStrip items={feed.items} />}
       {empty || waiting ? null : composerView}
       </div>
+      {canvas !== null ? (
+        <CanvasPane
+          tab={canvas}
+          onTab={setCanvas}
+          onClose={() => setCanvas(null)}
+          width={canvasWidth}
+          onWidth={setCanvasWidth}
+          projection={projection}
+          items={feed.items}
+          isHost={isHost}
+          pictures={session.pictures}
+          fetchPicture={session.fetchPicture}
+          send={send}
+          sendPresence={session.sendPresence}
+          openPreview={session.openPreview}
+          notify={(text) => session.notify("warn", text)}
+          flash={(text) => setFlash(text)}
+        />
+      ) : null}
       {details !== null ? (
         <DetailsPanel
           tab={details}
