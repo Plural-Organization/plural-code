@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import { cn } from "~/lib/utils";
 
 // The same small Markdown reader as Plural's web client, drawn with T3 Code's chat typography.
@@ -119,15 +119,18 @@ function inline(text: string, depth = 0): ReactNode[] {
   return nodes;
 }
 
-export function Markdown({ text, streaming = false, className }: { text: string; streaming?: boolean; className?: string }) {
+/** Parsing is the costly part, so a message redraws only when its text or streaming changes. */
+export const Markdown = memo(function Markdown({ text, streaming = false, className }: { text: string; streaming?: boolean; className?: string }) {
   return (
     <div className={cn("chat-markdown min-w-0 space-y-3 text-sm leading-relaxed text-foreground/92 wrap-break-word", className)}>
       {blocks(text).map((block, index) => {
         switch (block.kind) {
           case "code":
             return (
-              <div key={index} className="relative min-w-0 overflow-hidden rounded-lg bg-code ring-1 ring-foreground/8 ring-inset" data-lang={block.lang || undefined}>
-                {block.lang ? <span className="pointer-events-none absolute end-2.5 top-1.5 font-mono text-2xs text-muted-foreground/70 select-none">{block.lang}</span> : null}
+              <div key={index} className="min-w-0 overflow-hidden rounded-lg bg-code ring-1 ring-foreground/8 ring-inset" data-lang={block.lang || undefined}>
+                {block.lang ? (
+                  <div className="border-b border-foreground/6 px-3.5 py-1 font-mono text-2xs text-muted-foreground select-none">{block.lang}</div>
+                ) : null}
                 <pre className="overflow-x-auto px-3.5 py-3 font-mono text-xs leading-relaxed text-foreground/90">
                   <code>{block.text}</code>
                 </pre>
@@ -168,4 +171,4 @@ export function Markdown({ text, streaming = false, className }: { text: string;
       {streaming ? <span aria-hidden className="inline-block h-4 w-1.5 translate-y-0.5 rounded-sm bg-foreground/60 motion-safe:animate-pulse" /> : null}
     </div>
   );
-}
+});

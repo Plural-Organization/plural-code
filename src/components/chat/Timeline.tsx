@@ -17,7 +17,7 @@ import {
   WrenchIcon,
   XIcon,
 } from "lucide-react";
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "~/lib/utils";
 import { Spinner } from "../ui/spinner";
 import { Markdown } from "./Markdown";
@@ -122,30 +122,50 @@ function ChatRow({ item }: { item: Item<"chat"> }) {
   );
 }
 
+// Whole tool names only, so a tool named "unread_count" or "playlist" is not a file read or a search.
+const EDIT_TOOLS = /^(edit|multi_?edit|edit_file|write|write_file|patch|apply_patch|str_replace(_editor)?)$/i;
+const SEARCH_TOOLS = /^(grep|glob|search|find|ls|list|list_dir|list_files)$/i;
+const READ_TOOLS = /^(read|read_file|view|cat)$/i;
+const WEB_TOOLS = /^(web_?fetch|web_?search|fetch|http)$/i;
+
 function toolIcon(name: string) {
   if (name === "bash" || name === "shell" || name === "run") return SquareTerminalIcon;
   if (name === "ask_user") return CircleHelpIcon;
-  if (/edit|write|patch/.test(name)) return FileDiffIcon;
-  if (/grep|glob|search|find|ls|list/.test(name)) return SearchIcon;
-  if (/read|view|cat/.test(name)) return FileTextIcon;
-  if (/web|fetch|http|url/.test(name)) return GlobeIcon;
+  if (EDIT_TOOLS.test(name)) return FileDiffIcon;
+  if (SEARCH_TOOLS.test(name)) return SearchIcon;
+  if (READ_TOOLS.test(name)) return FileTextIcon;
+  if (WEB_TOOLS.test(name)) return GlobeIcon;
   return WrenchIcon;
 }
 
-function ToolRow({ item }: { item: Item<"tool"> }) {
-  const [open, setOpen] = useState(false);
+/** Which tool rows are open and which work groups are unfolded, kept above the groups so a group
+ * that splits or regroups while the agent works does not snap its rows shut. */
+interface Disclosure {
+  isOpen: (id: string) => boolean;
+  toggle: (id: string) => void;
+}
+
+function useDisclosure(): Disclosure {
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  const isOpen = useCallback((id: string) => open[id] === true, [open]);
+  const toggle = useCallback((id: string) => setOpen((current) => ({ ...current, [id]: !current[id] })), []);
+  return { isOpen, toggle };
+}
+
+function ToolRow({ item, open, onToggle }: { item: Item<"tool">; open: boolean; onToggle: () => void }) {
   const Icon = toolIcon(item.call.name);
   const body = item.status === "running" ? item.live : item.diff ?? item.output;
   const canOpen = body.trim() !== "";
   const failed = item.status === "failed";
   const running = item.status === "running";
+  const showDiff = item.diff !== null && !running;
   return (
     <div className="min-w-0">
       <button
         type="button"
         disabled={!canOpen}
         aria-expanded={canOpen ? open : undefined}
-        onClick={() => setOpen((value) => !value)}
+        onClick={onToggle}
         className={cn(
           "group/work flex h-7 w-full min-w-0 items-center gap-2 rounded-md px-1 text-left text-[13px] text-muted-foreground outline-none transition-colors duration-150",
           "enabled:hover:bg-foreground/4 enabled:hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
@@ -153,13 +173,13 @@ function ToolRow({ item }: { item: Item<"tool"> }) {
         )}
         title={failed ? "This call failed" : undefined}
       >
-        <span className={cn("flex size-4 shrink-0 items-center justify-center", failed ? "text-tool-error-icon" : running ? "text-foreground" : "text-muted-foreground/70")}>
+        <span className={cn("flex size-4 shrink-0 items-center justify-center", failed ? "text-tool-error-icon" : running ? "text-foreground" : "text-muted-foreground")}>
           {running ? <Spinner size="sm" /> : failed ? <XIcon className="size-3.5" /> : <Icon className="size-3.5" />}
         </span>
-        <span className={cn("shrink-0 font-medium", running && "live-tool-shine text-foreground", failed && "text-tool-error-icon")}>
+        <span className={cn("shrink-0 font-medium", running && "live-tool-shine text-foreground", failed && "text-destructive-foreground")}>
           {item.call.name === "ask_user" ? (running ? "Asking" : "Asked") : item.call.name}
         </span>
-        <span className="min-w-0 truncate font-mono text-xs text-muted-foreground/80">{item.call.subject}</span>
+        <span className="min-w-0 truncate font-mono text-xs text-muted-foreground">{item.call.subject}</span>
         {canOpen ? (
           <ChevronRightIcon
             className={cn("ms-auto size-3.5 shrink-0 opacity-0 transition-[opacity,rotate] duration-150 group-hover/work:opacity-100 group-focus-visible/work:opacity-100 motion-reduce:transition-none", open && "rotate-90 opacity-100")}
@@ -167,51 +187,71 @@ function ToolRow({ item }: { item: Item<"tool"> }) {
         ) : null}
       </button>
       {open && canOpen ? (
-        <pre className="ms-7 mt-1 mb-2 max-h-80 overflow-auto rounded-lg bg-code px-3 py-2 font-mono text-xs leading-relaxed whitespace-pre text-foreground/85 ring-1 ring-foreground/8 ring-inset">
-          {item.diff !== null && !running ? <Diff text={item.diff} /> : body}
+        <pre
+          className={cn(
+            "ms-7 mt-1 mb-2 max-h-80 overflow-auto rounded-lg bg-code px-3 py-2 font-mono text-xs leading-relaxed text-foreground/85 ring-1 ring-foreground/8 ring-inset",
+            // A diff keeps its columns; anything else wraps, so an error message reads whole.
+            showDiff ? "whitespace-pre" : "whitespace-pre-wrap wrap-break-word",
+          )}
+        >
+          {showDiff ? <Diff text={item.diff!} /> : body}
         </pre>
       ) : null}
     </div>
   );
 }
 
-/** A long run of tool calls folds its older steps behind one line, so the answer stays in view.
- * Steps that are still running always show; a failure among the folded ones is named. */
-const FOLD_AFTER = 6;
+/** A long run of tool calls folds its older steps behind one toggle, so the answer stays in view.
+ * Running steps always show, a failure among the folded ones is named, and a fold only happens
+ * when it hides enough rows to be worth a click. */
 const KEEP_OPEN = 3;
+const MIN_FOLDED = 4;
 
-function WorkGroup({ items }: { items: Item<"tool">[] }) {
-  const [expanded, setExpanded] = useState(false);
-  const foldable = items.length > FOLD_AFTER && !expanded;
+function WorkGroup({ items, unfolded, onUnfold, rows }: { items: Item<"tool">[]; unfolded: boolean; onUnfold: () => void; rows: Disclosure }) {
+  const regionId = useId();
+  const toggle = useRef<HTMLButtonElement>(null);
+  const folding = useRef(false);
   const firstRunning = items.findIndex((item) => item.status === "running");
-  const cut = foldable ? Math.min(items.length - KEEP_OPEN, firstRunning === -1 ? Infinity : firstRunning) : 0;
-  const hidden = items.slice(0, cut);
-  const failed = hidden.filter((item) => item.status === "failed").length;
+  const foldable = Math.max(0, Math.min(items.length - KEEP_OPEN, firstRunning === -1 ? Infinity : firstRunning));
+  const canFold = foldable >= MIN_FOLDED;
+  const failed = items.slice(0, foldable).filter((item) => item.status === "failed").length;
+
+  // Folding shrinks the list under the toggle: keep the toggle in view and under the keyboard.
+  useEffect(() => {
+    if (!folding.current || unfolded) return;
+    folding.current = false;
+    toggle.current?.scrollIntoView({ block: "nearest" });
+    toggle.current?.focus({ preventScroll: true });
+  }, [unfolded]);
+
+  const row = (item: Item<"tool">) => <ToolRow key={item.id} item={item} open={rows.isOpen(item.id)} onToggle={() => rows.toggle(item.id)} />;
   return (
     <div className="-my-1 flex min-w-0 flex-col">
-      {hidden.length > 0 ? (
+      {canFold ? (
         <button
+          ref={toggle}
           type="button"
-          onClick={() => setExpanded(true)}
+          aria-expanded={unfolded}
+          aria-controls={regionId}
+          onClick={() => {
+            folding.current = unfolded;
+            onUnfold();
+          }}
           className="flex h-7 w-full items-center gap-2 rounded-md px-1 text-left text-xs text-muted-foreground outline-none transition-colors duration-150 hover:bg-foreground/4 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span className="flex size-4 shrink-0 items-center justify-center">
-            <ChevronRightIcon className="size-3.5" />
+            <ChevronRightIcon className={cn("size-3.5 transition-[rotate] duration-150 motion-reduce:transition-none", unfolded && "rotate-90")} />
           </span>
-          <span>
-            {hidden.length} earlier {hidden.length === 1 ? "step" : "steps"}
-          </span>
-          {failed > 0 ? <span className="text-tool-error-icon">· {failed} failed</span> : null}
+          <span>{unfolded ? `Hide ${foldable} ${foldable === 1 ? "step" : "steps"}` : `${foldable} earlier ${foldable === 1 ? "step" : "steps"}`}</span>
+          {failed > 0 ? <span className="text-destructive-foreground">· {failed} failed</span> : null}
         </button>
       ) : null}
-      {items.slice(cut).map((item) => (
-        <ToolRow key={item.id} item={item} />
-      ))}
-      {expanded && items.length > FOLD_AFTER ? (
-        <button type="button" onClick={() => setExpanded(false)} className="h-6 self-start rounded-md px-1 text-xs text-muted-foreground/80 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
-          Fold steps
-        </button>
+      {canFold ? (
+        <div id={regionId} hidden={!unfolded} className="flex min-w-0 flex-col">
+          {unfolded ? items.slice(0, foldable).map(row) : null}
+        </div>
       ) : null}
+      {items.slice(canFold ? foldable : 0).map(row)}
     </div>
   );
 }
@@ -320,6 +360,12 @@ function isTeammate(item: FeedItem): boolean {
   return item.kind === "tool" && (item.call.name === "teammate" || item.call.name === "ask_session" || item.call.name === "agent");
 }
 
+/** Calls that stand on their own line instead of folding into a block of work: someone else's
+ * agent, a sub-agent, or the agent's question to a person. */
+function breaksWork(item: FeedItem): boolean {
+  return isTeammate(item) || (item.kind === "tool" && item.call.name === "ask_user");
+}
+
 /** A sub-agent on this computer: its critter, what it was asked, its steps while it works, and
  * its report folded under a line (the agent reads the report; people open it when they want). */
 function SubAgentRow({ item }: { item: Item<"tool"> }) {
@@ -378,7 +424,7 @@ function SubAgentRow({ item }: { item: Item<"tool"> }) {
   );
 }
 
-function row(item: FeedItem, meId: string | null): ReactNode {
+function row(item: FeedItem, meId: string | null, rows: Disclosure): ReactNode {
   switch (item.kind) {
     case "banner":
       return null;
@@ -387,7 +433,9 @@ function row(item: FeedItem, meId: string | null): ReactNode {
     case "assistant":
       return item.text.trim() === "" ? null : <Markdown key={item.id} text={item.text} streaming={item.streaming} className="px-1" />;
     case "tool":
-      return item.call.name === "agent" ? <SubAgentRow key={item.id} item={item} /> : <TeammateRow key={item.id} item={item} />;
+      if (item.call.name === "agent") return <SubAgentRow key={item.id} item={item} />;
+      if (item.call.name === "ask_user") return <ToolRow key={item.id} item={item} open={rows.isOpen(item.id)} onToggle={() => rows.toggle(item.id)} />;
+      return <TeammateRow key={item.id} item={item} />;
     case "chat":
       return <ChatRow key={item.id} item={item} />;
     case "notice":
@@ -400,22 +448,25 @@ function row(item: FeedItem, meId: string | null): ReactNode {
 }
 
 export function Timeline({ items, meId, activity }: { items: FeedItem[]; meId: string | null; activity: Current | null }) {
+  const tools = useDisclosure();
+  const groups = useDisclosure();
   // Consecutive tool calls read as one block of work, tight together, not one row per turn.
   const rows: ReactNode[] = [];
   let run: Item<"tool">[] = [];
   const flush = () => {
-    if (run.length > 0) rows.push(<WorkGroup key={`work:${run[0]!.id}`} items={run} />);
+    const first = run[0];
+    if (first !== undefined) rows.push(<WorkGroup key={`work:${first.id}`} items={run} unfolded={groups.isOpen(first.id)} onUnfold={() => groups.toggle(first.id)} rows={tools} />);
     run = [];
   };
   for (const item of items) {
-    if (item.kind === "tool" && !isTeammate(item)) {
+    if (item.kind === "tool" && !breaksWork(item)) {
       run.push(item);
       continue;
     }
     // Empty answers between tool calls do not break the block.
     if (item.kind === "assistant" && item.text.trim() === "") continue;
     flush();
-    rows.push(row(item, meId));
+    rows.push(row(item, meId, tools));
   }
   flush();
   return (

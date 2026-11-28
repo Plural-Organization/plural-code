@@ -3,13 +3,15 @@
 import { preferences } from "~/state/preferences";
 import { mentionCompletions, mentionNote, type Mentionable, type Role } from "@plural/client";
 import { ArrowUpIcon, SquareIcon } from "lucide-react";
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { suggestions, type CommandHint } from "~/lib/commands";
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
 import { ComposerSurface } from "./ComposerSurface";
 
 const MAX_HEIGHT = 240;
+/** The most suggestions the menu lists at once. */
+const MAX_HINTS = 12;
 
 interface Hint {
   key: string;
@@ -37,13 +39,18 @@ interface ComposerProps {
 export function Composer({ role, people, commands, placeholder, disabled, running, canStop, banner, footer, onSubmit, onStop, onTyping }: ComposerProps) {
   const [value, setValue] = useState("");
   const [pick, setPick] = useState(0);
+  // Escape hides the menu for the text as it stands; typing brings it back.
+  const [dismissed, setDismissed] = useState<string | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
+  const menuId = useId();
   const commandHints = suggestions(value, role, commands);
   const mentions = commandHints.length === 0 ? mentionCompletions(value, people) : [];
   const hints: Hint[] = [
     ...commandHints.map((hint) => ({ key: hint.name, usage: hint.usage, description: hint.description, insert: hint.insert ?? `/${hint.name}${hint.usage.includes(" ") ? " " : ""}` })),
     ...mentions.map(({ person, insert }) => ({ key: person.id, usage: `@${person.label}`, description: mentionNote(person), insert })),
-  ];
+  ].slice(0, MAX_HINTS);
+  const menuOpen = hints.length > 0 && value !== hints[pick]?.insert && dismissed !== value;
+  const optionId = (index: number) => `${menuId}-option-${index}`;
 
   useEffect(() => {
     const element = area.current;
@@ -55,6 +62,10 @@ export function Composer({ role, people, commands, placeholder, disabled, runnin
   }, [value]);
 
   useEffect(() => setPick(0), [hints.length]);
+  // Arrow keys can walk past the menu's visible rows; keep the picked one on screen.
+  useEffect(() => {
+    if (menuOpen) document.getElementById(optionId(pick))?.scrollIntoView({ block: "nearest" });
+  }, [pick, menuOpen]);
 
   const choose = (hint: Hint) => {
     setValue(hint.insert);
@@ -70,13 +81,18 @@ export function Composer({ role, people, commands, placeholder, disabled, runnin
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (hints.length > 0 && value !== hints[pick]?.insert) {
+    if (menuOpen) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setDismissed(value);
+        return;
+      }
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         event.preventDefault();
         setPick((current) => (current + (event.key === "ArrowDown" ? 1 : hints.length - 1)) % hints.length);
         return;
       }
-      if (event.key === "Tab" || (event.key === "Enter" && !event.shiftKey && hints[pick] && !value.includes(" "))) {
+      if (!event.nativeEvent.isComposing && (event.key === "Tab" || (event.key === "Enter" && !event.shiftKey && hints[pick] && !value.includes(" ")))) {
         event.preventDefault();
         choose(hints[pick]!);
         return;
@@ -100,12 +116,14 @@ export function Composer({ role, people, commands, placeholder, disabled, runnin
     <div className="relative mx-auto w-full max-w-(--chat-content-max-width) px-(--workspace-gutter) pb-3">
       <ComposerSurface.Shell>
         {banner}
-        {hints.length > 0 && value !== hints[pick]?.insert ? (
-          <div role="listbox" aria-label={commandHints.length > 0 ? "Commands" : "People"} className="dropdown-glass absolute inset-x-0 bottom-full z-30 mb-2 max-h-64 overflow-y-auto rounded-xl p-1 shadow-lg">
-            {hints.slice(0, 12).map((hint, index) => (
+        {menuOpen ? (
+          <div id={menuId} role="listbox" aria-label={commandHints.length > 0 ? "Commands" : "People"} className="dropdown-glass absolute inset-x-0 bottom-full z-30 mb-2 max-h-64 overflow-y-auto rounded-xl p-1 shadow-lg">
+            {hints.map((hint, index) => (
               <button
                 key={hint.key}
+                id={optionId(index)}
                 type="button"
+                tabIndex={-1}
                 onMouseDown={(event) => {
                   event.preventDefault();
                   choose(hint);
@@ -121,8 +139,9 @@ export function Composer({ role, people, commands, placeholder, disabled, runnin
             ))}
           </div>
         ) : null}
-        <ComposerSurface.Host className="transition-[box-shadow] duration-200 focus-within:after:border-foreground/16 dark:focus-within:after:border-foreground/14">
-          <ComposerSurface.Main>
+        <ComposerSurface.Host className="after:transition-[border-color] after:duration-200 focus-within:after:border-foreground/16 motion-reduce:after:transition-none dark:focus-within:after:border-foreground/14">
+          {/* With a banner attached the outline moves to Main, so the focus cue follows it there. */}
+          <ComposerSurface.Main className="after:transition-[border-color] after:duration-200 focus-within:after:border-foreground/16 motion-reduce:after:transition-none dark:focus-within:after:border-foreground/14">
             <div className="relative flex flex-col">
               <textarea
                 ref={area}
@@ -130,8 +149,15 @@ export function Composer({ role, people, commands, placeholder, disabled, runnin
                 value={value}
                 disabled={disabled !== null}
                 placeholder={disabled ?? placeholder}
+                role="combobox"
+                aria-autocomplete="list"
+                aria-haspopup="listbox"
+                aria-expanded={menuOpen}
+                aria-controls={menuOpen ? menuId : undefined}
+                aria-activedescendant={menuOpen ? optionId(pick) : undefined}
                 onChange={(event) => {
                   setValue(event.target.value);
+                  setDismissed(null);
                   onTyping(event.target.value);
                 }}
                 onKeyDown={onKeyDown}
