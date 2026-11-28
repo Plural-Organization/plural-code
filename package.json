@@ -51,7 +51,8 @@
       "dist/**",
       "dist-electron/**",
       "package.json",
-      "!node_modules/**"
+      "!node_modules/**",
+      "!dist-electron/plural-speech"
     ],
     "asar": true,
     "npmRebuild": false,
@@ -68,7 +69,17 @@
       "category": "public.app-category.developer-tools",
       "identity": "-",
       "darkModeSupport": true,
-      "hardenedRuntime": false
+      "hardenedRuntime": false,
+      "extraResources": [
+        {
+          "from": "dist-electron/plural-speech",
+          "to": "plural-speech"
+        }
+      ],
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Plural records your voice for the prompt box.",
+        "NSSpeechRecognitionUsageDescription": "Plural turns what you say into text in the prompt box."
+      }
     },
     "dmg": {
       "title": "Plural",

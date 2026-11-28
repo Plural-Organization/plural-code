@@ -2,12 +2,17 @@
 // around Plural's input, with / commands and @ mentions from @plural/client.
 import { preferences } from "~/state/preferences";
 import { mentionCompletions, mentionNote, type Mentionable, type Role } from "@plural/client";
-import { ArrowUpIcon, SquareIcon } from "lucide-react";
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { ArrowUpIcon, MicIcon, PaperclipIcon, SquareIcon } from "lucide-react";
+import { useEffect, useId, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from "react";
+import { t } from "~/i18n";
+import type { Attachments } from "~/session/useAttachments";
+import { useVoice } from "~/session/useVoice";
 import { suggestions, type CommandHint } from "~/lib/commands";
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
+import { AttachmentTray } from "./AttachmentTray";
 import { ComposerSurface } from "./ComposerSurface";
+import { VoiceStrip } from "./VoiceStrip";
 
 const MAX_HEIGHT = 240;
 /** The most suggestions the menu lists at once. */
@@ -31,13 +36,30 @@ interface ComposerProps {
   /** Shown attached above the box, like T3 Code's approval and status banners. */
   banner?: ReactNode;
   footer?: ReactNode;
+  /** Files riding with the next prompt; without it the box takes text only. */
+  attachments?: Attachments;
+  onOpenSettings?: () => void;
   onSubmit: (text: string) => void;
   onStop: () => void;
   onTyping: (text: string) => void;
 }
 
-export function Composer({ role, people, commands, placeholder, disabled, running, canStop, banner, footer, onSubmit, onStop, onTyping }: ComposerProps) {
+export function Composer({ role, people, commands, placeholder, disabled, running, canStop, banner, footer, attachments, onOpenSettings, onSubmit, onStop, onTyping }: ComposerProps) {
   const [value, setValue] = useState("");
+  const picker = useRef<HTMLInputElement>(null);
+  // Spoken words land where the cursor was, for a read before sending.
+  const voice = useVoice((spoken) => {
+    const element = area.current;
+    setValue((current) => {
+      const at = element !== null && document.activeElement === element ? element.selectionStart : current.length;
+      const before = current.slice(0, at);
+      const after = current.slice(at);
+      const glue = before === "" || /\s$/.test(before) ? "" : " ";
+      return `${before}${glue}${spoken}${after === "" || /^\s/.test(after) ? "" : " "}${after}`;
+    });
+    requestAnimationFrame(() => element?.focus());
+  });
+  const listening = voice.phase === "starting" || voice.phase === "recording" || voice.phase === "transcribing";
   const [pick, setPick] = useState(0);
   // Escape hides the menu for the text as it stands; typing brings it back.
   const [dismissed, setDismissed] = useState<string | null>(null);
@@ -72,10 +94,11 @@ export function Composer({ role, people, commands, placeholder, disabled, runnin
     area.current?.focus();
   };
 
-  const canSend = value.trim() !== "" && disabled === null;
+  const filesBusy = attachments?.busy ?? false;
+  const canSend = (value.trim() !== "" || (attachments?.ready ?? 0) > 0) && disabled === null && !filesBusy && !listening;
   const submit = () => {
     const text = value.trim();
-    if (text === "" || disabled !== null) return;
+    if ((text === "" && (attachments?.ready ?? 0) === 0) || disabled !== null || filesBusy || listening) return;
     onSubmit(text);
     setValue("");
   };
@@ -106,10 +129,68 @@ export function Composer({ role, people, commands, placeholder, disabled, runnin
         return;
       }
     }
+    if (event.key === "Escape" && listening) {
+      event.preventDefault();
+      voice.cancel();
+      return;
+    }
     if (event.key === "Escape" && value === "" && running && canStop) {
       event.preventDefault();
       onStop();
     }
+  };
+
+  // ⌘⇧V starts and stops the mic; holding Option alone talks while it is held.
+  useEffect(() => {
+    let hold: ReturnType<typeof setTimeout> | null = null;
+    let holding = false;
+    const down = (event: globalThis.KeyboardEvent) => {
+      if (disabled !== null) return;
+      if (event.key.toLowerCase() === "v" && event.shiftKey && (event.metaKey || event.ctrlKey) && !event.altKey) {
+        event.preventDefault();
+        voice.toggle();
+        return;
+      }
+      if (event.key === "Escape" && (voice.phase === "recording" || voice.phase === "starting")) {
+        event.preventDefault();
+        voice.cancel();
+        return;
+      }
+      if (event.key === "Alt" && !event.repeat && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
+        hold = setTimeout(() => {
+          holding = true;
+          voice.start();
+        }, 350);
+      } else if (hold !== null) {
+        // Option as part of a shortcut or a special character, not a hold.
+        clearTimeout(hold);
+        hold = null;
+      }
+    };
+    const up = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Alt") return;
+      if (hold !== null) clearTimeout(hold);
+      hold = null;
+      if (holding) {
+        holding = false;
+        voice.stop();
+      }
+    };
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      if (hold !== null) clearTimeout(hold);
+    };
+  }, [disabled, voice.phase]);
+
+  const onPaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
+    if (attachments === undefined) return;
+    const pasted = [...event.clipboardData.files];
+    if (pasted.length === 0) return;
+    event.preventDefault();
+    attachments.add(pasted);
   };
 
   return (
@@ -143,6 +224,8 @@ export function Composer({ role, people, commands, placeholder, disabled, runnin
           {/* With a banner attached the outline moves to Main, so the focus cue follows it there. */}
           <ComposerSurface.Main className="after:transition-[border-color] after:duration-200 focus-within:after:border-foreground/16 motion-reduce:after:transition-none dark:focus-within:after:border-foreground/14">
             <div className="relative flex flex-col">
+              {attachments ? <AttachmentTray items={attachments.items} onRemove={attachments.remove} onRetry={attachments.retry} /> : null}
+              <VoiceStrip voice={voice} onOpenSettings={onOpenSettings} />
               <textarea
                 ref={area}
                 rows={1}
@@ -161,10 +244,41 @@ export function Composer({ role, people, commands, placeholder, disabled, runnin
                   onTyping(event.target.value);
                 }}
                 onKeyDown={onKeyDown}
+                onPaste={onPaste}
+                hidden={voice.phase === "starting" || voice.phase === "recording" || voice.phase === "transcribing"}
                 className="max-h-60 min-h-12 w-full resize-none overflow-y-hidden bg-transparent px-4 pt-3.5 pb-1.5 text-sm leading-relaxed text-foreground outline-none placeholder:text-placeholder disabled:cursor-not-allowed"
               />
               <div className="flex items-center gap-1 px-2 pb-2">
+                {attachments ? (
+                  <>
+                    <input
+                      ref={picker}
+                      type="file"
+                      multiple
+                      hidden
+                      onChange={(event) => {
+                        attachments.add([...(event.target.files ?? [])]);
+                        event.target.value = "";
+                      }}
+                    />
+                    <Button size="icon-xs" variant="ghost-muted" className="rounded-full before:rounded-full" disabled={disabled !== null} onClick={() => picker.current?.click()} aria-label={t("Attach files")} title={t("Attach files or images (or drop them here)")}>
+                      <PaperclipIcon />
+                    </Button>
+                  </>
+                ) : null}
                 <div className="flex min-w-0 flex-1 items-center gap-1 text-xs text-muted-foreground">{footer}</div>
+                <Button
+                  size="icon-xs"
+                  variant="ghost-muted"
+                  className={cn("rounded-full before:rounded-full", voice.phase === "recording" && "bg-destructive/12 text-destructive-foreground")}
+                  disabled={disabled !== null || voice.phase === "transcribing"}
+                  onClick={voice.toggle}
+                  aria-pressed={voice.phase === "recording"}
+                  aria-label={voice.phase === "recording" ? t("Stop and transcribe") : t("Talk")}
+                  title={voice.phase === "recording" ? t("Stop and transcribe") : t("Talk (⌘⇧V, or hold ⌥)")}
+                >
+                  <MicIcon />
+                </Button>
                 {running && canStop ? (
                   <Button size="icon-sm" variant="outline" className="rounded-full before:rounded-full" onClick={onStop} aria-label="Stop the run" title="Stop the run (Esc)">
                     <SquareIcon className="size-3 fill-current" />
@@ -176,8 +290,8 @@ export function Composer({ role, people, commands, placeholder, disabled, runnin
                   className="rounded-full before:rounded-full disabled:opacity-100 disabled:text-muted-foreground"
                   disabled={!canSend}
                   onClick={submit}
-                  aria-label="Send"
-                  title={preferences().send === "enter" ? "Send (Enter)" : "Send (⌘Enter)"}
+                  aria-label={t("Send")}
+                  title={filesBusy ? t("Waiting for the files to upload") : preferences().send === "enter" ? t("Send (Enter)") : t("Send (⌘Enter)")}
                 >
                   <ArrowUpIcon />
                 </Button>

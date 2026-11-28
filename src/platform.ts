@@ -151,6 +151,9 @@ export interface PluralDesktop {
   agentTest(provider: string, model: string | null): Promise<StepResult>;
   agentInstall(part: string): Promise<StepResult>;
   agentSignIn(tool: string): Promise<StepResult>;
+  /** Whether the mic can turn speech into text here, and through what. */
+  voice(): Promise<{ ready: boolean; via: "openai" | "groq" | "macos" | null }>;
+  transcribe(audio: Uint8Array, lang: string): Promise<{ ok: true; text: string } | { ok: false; problem: "setup" | "permission" | "language" | "failed"; message: string }>;
   telegram(): Promise<TelegramStatus>;
   telegramConnect(token: string | null): Promise<TelegramStatus>;
   telegramDisconnect(): Promise<TelegramStatus>;

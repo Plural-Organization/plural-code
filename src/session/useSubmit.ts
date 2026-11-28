@@ -1,4 +1,5 @@
 import { assertNever, cacheHitLabel, findPerson, isSkillCommand, label, localCommand, lastReply, mentionable, parseChat, parseSlash, routeOf, ruleLine, SlashError, type ProposalView } from "@plural/client";
+import { t } from "~/i18n";
 import { copyText } from "../lib/clipboard";
 import { commandName, helpText, isHostOnly, pluginHints } from "../lib/commands";
 import { contextText } from "../lib/context";
@@ -240,11 +241,36 @@ export function useSubmit({ session, editing, onEdited, onLeave, flash, onDraw }
     return true;
   };
 
-  return (text: string) => {
-    if (routeOf(text, state, projection.meId).label === "watching") {
+  /** Sends what the box holds; true when the attached files went with it. */
+  return (text: string, files: string[] = []): boolean => {
+    if (routeOf(text || "x", state, projection.meId).label === "watching") {
       notify("warn", "you are only watching. /access asks the host for the right to write");
-      return;
+      return false;
     }
+    if (files.length > 0) {
+      const prompt = !editing && (text === "" || ((!text.startsWith("/") || isSkillCommand(text)) && parseChatSafe(text) === null));
+      if (!prompt) {
+        notify("warn", t("Files go with a prompt to the agent. Send them with a plain message."));
+        if (text !== "") void submitText(text);
+        return false;
+      }
+      send({ type: "prompt.submit", text: text || t("See the attached files."), delivery: "now", attachments: files });
+      return true;
+    }
+    submitText(text);
+    return false;
+  };
+
+  function parseChatSafe(text: string) {
+    try {
+      return parseChat(text, state, projection.meId);
+    } catch {
+      return "chat";
+    }
+  }
+
+  function submitText(text: string): void {
+    if (text === "") return;
     if (editing) {
       send({ type: "proposal.decide", proposal_id: editing.id, decision: "approve", edited_text: text });
       onEdited();
@@ -255,5 +281,5 @@ export function useSubmit({ session, editing, onEdited, onLeave, flash, onDraw }
     } else {
       send({ type: "prompt.submit", text, delivery: "now" });
     }
-  };
+  }
 }
