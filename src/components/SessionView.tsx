@@ -539,6 +539,7 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
           items={feed.items}
           width={detailsWidth}
           onWidth={setDetailsWidth}
+          hostedRoom={hosted?.room ?? null}
         />
       ) : null}
     </div>

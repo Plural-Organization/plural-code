@@ -8,6 +8,7 @@ import { Hosts } from "./hosts";
 import { agent, catalog, engine, Login, logout, run, teamCreate, teamInvite, teamJoin, teamLeave, teamMembers, teams, useTeam } from "./services";
 import { TelegramBridge } from "./telegram";
 import { execFile } from "node:child_process";
+import * as git from "./git";
 
 const DEV_URL = process.env["PLURAL_GUI_DEV_URL"];
 
@@ -127,6 +128,19 @@ ipcMain.handle("plural:delete", async (_event, room: string) => {
   // A session that never got a prompt may have no history on disk: there is nothing left to delete.
   if (removed.code !== 0 && !/There is no session/.test(removed.out + removed.err)) throw new Error((removed.err.trim() || removed.out.trim()).split("\n").at(-1) || "could not delete the session");
 });
+// Git for the Changes panel: only in the folder of a session this app hosts, named by its room.
+function sessionFolder(room: string): string {
+  const entry = hosts.list().find((item) => item.room === room);
+  if (!entry) throw new Error("this app does not host that session");
+  return entry.folder;
+}
+ipcMain.handle("plural:git-status", (_event, room: string) => git.status(sessionFolder(room)));
+ipcMain.handle("plural:git-diff", (_event, room: string, path: string) => git.diff(sessionFolder(room), String(path)));
+ipcMain.handle("plural:git-discard-file", (_event, room: string, path: string) => git.discardFile(sessionFolder(room), String(path)));
+ipcMain.handle("plural:git-discard-hunk", (_event, room: string, path: string, hunk: string) => git.discardHunk(sessionFolder(room), String(path), String(hunk)));
+ipcMain.handle("plural:git-stage", (_event, room: string, paths: string[]) => git.stage(sessionFolder(room), Array.isArray(paths) ? paths.map(String) : []));
+ipcMain.handle("plural:git-unstage", (_event, room: string, paths: string[]) => git.unstage(sessionFolder(room), Array.isArray(paths) ? paths.map(String) : []));
+ipcMain.handle("plural:git-commit", (_event, room: string, message: string, all: boolean) => git.commit(sessionFolder(room), String(message), all === true));
 ipcMain.handle("plural:copy", (_event, text: string) => clipboard.writeText(text));
 // Read only when the join window opens, to offer a link the person just copied.
 ipcMain.handle("plural:paste", async () => (await clipboard.readText()).slice(0, 4096));
