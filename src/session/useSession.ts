@@ -42,6 +42,14 @@ export interface SessionView {
   trace: Trace | null;
   // The last skills.sh search, for the details panel.
   skillHits: { query: string; hits: SkillHit[] } | null;
+  // The last copy of this session the host made, for the host's app to open.
+  forked: Forked | null;
+}
+
+export interface Forked {
+  room: string;
+  title: string;
+  beforePromptId: string | null;
 }
 
 export interface Trace {
@@ -71,7 +79,7 @@ export interface Session extends SessionView {
 }
 
 export class SessionStore {
-  private view: SessionView = { projection: new Projection(), feed: emptyFeed(), connection: "connecting", invite: null, pictures: {}, asks: [], trace: null, skillHits: null };
+  private view: SessionView = { projection: new Projection(), feed: emptyFeed(), connection: "connecting", invite: null, pictures: {}, asks: [], trace: null, skillHits: null, forked: null };
   private readonly asked = new Set<string>();
   private readonly listeners = new Set<() => void>();
   private client: SessionClient | null = null;
@@ -161,6 +169,10 @@ export class SessionStore {
             const bytes = Uint8Array.from(atob(event.content_b64), (char) => char.charCodeAt(0));
             const url = URL.createObjectURL(new Blob([bytes], { type: event.media_type }));
             this.update({ pictures: { ...this.view.pictures, [event.attachment_id]: url } });
+            continue;
+          }
+          if (event.type === "session.forked") {
+            this.update({ forked: { room: event.room, title: event.title, beforePromptId: event.before_prompt_id ?? null } });
             continue;
           }
           if (event.type === "skills.found") {

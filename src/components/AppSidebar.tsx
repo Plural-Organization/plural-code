@@ -2,8 +2,8 @@
 // MIT License): a folder per project, its sessions under it, the running ones marked.
 import { usePreferences } from "~/state/preferences";
 import { t } from "~/i18n";
-import { ChevronRightIcon, DoorOpenIcon, EllipsisIcon, LinkIcon, FolderIcon, PowerIcon, Trash2Icon, FolderPlusIcon, PanelLeftCloseIcon, PlusIcon, SendIcon, Settings2Icon, SquarePenIcon } from "lucide-react";
-import { useState } from "react";
+import { ChevronRightIcon, GitBranchIcon, DoorOpenIcon, EllipsisIcon, LinkIcon, FolderIcon, PowerIcon, Trash2Icon, FolderPlusIcon, PanelLeftCloseIcon, PlusIcon, SendIcon, Settings2Icon, SquarePenIcon } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { cn } from "~/lib/utils";
 import { ago, folderName } from "~/platform";
 import { LogoMark } from "./LogoMark";
@@ -23,6 +23,8 @@ export interface Thread {
   running: boolean;
   starting: boolean;
   people: number;
+  /** The session it was branched from, when that one is in the same project. */
+  parent: string | null;
 }
 
 export interface Project {
@@ -59,6 +61,9 @@ export function AppSidebar({ projects, active, name, mac, account, telegram, onS
   const SHOWN = prefs.perProject;
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  // Sessions whose branches are folded the other way from the default: open around the session on
+  // screen, shut elsewhere.
+  const [flipped, setFlipped] = useState<Set<string>>(new Set());
   const toggle = (set: Set<string>, folder: string) => {
     const next = new Set(set);
     if (next.has(folder)) next.delete(folder);
@@ -146,7 +151,6 @@ export function AppSidebar({ projects, active, name, mac, account, telegram, onS
         {projects.map((project) => {
           const isCollapsed = prefs.foldProjects !== collapsed.has(project.folder);
           const showAll = expanded.has(project.folder);
-          const threads = showAll ? project.threads : project.threads.slice(0, SHOWN);
           return (
             <div key={project.folder} className="mb-1">
               <div className="group/project flex h-8 items-center rounded-[var(--control-radius)] hover:bg-sidebar-row-hover">
@@ -166,44 +170,40 @@ export function AppSidebar({ projects, active, name, mac, account, telegram, onS
               </div>
               {!isCollapsed ? (
                 <div className="mt-0.5 flex flex-col gap-px">
-                  {threads.map((thread) => (
-                    <div key={thread.room} className="group/row relative">
-                      <button
-                        type="button"
-                        data-active={active === thread.room || undefined}
-                        onClick={() => onOpen(project.folder, thread.room)}
-                        className="flex h-8 w-full min-w-0 items-center gap-2 rounded-[var(--control-radius)] ps-9 pe-2 text-left text-sm text-sidebar-foreground/85 hover:bg-sidebar-row-hover data-active:bg-sidebar-row-selected data-active:font-medium data-active:text-sidebar-foreground"
-                      >
-                        <span className="min-w-0 flex-1 truncate">{thread.title}</span>
-                        {thread.starting ? (
-                          <span className="size-1.5 shrink-0 animate-status-pulse rounded-full bg-warning" title="Starting" />
-                        ) : thread.running ? (
-                          <span className="size-1.5 shrink-0 rounded-full bg-success" title="Hosted now" />
+                  {(() => {
+                    const forest = threadForest(project.threads);
+                    const shown = showAll ? forest : forest.slice(0, SHOWN);
+                    const rows: ReactNode[] = [];
+                    const walk = (node: ThreadNode, depth: number) => {
+                      const open = node.children.length > 0 && (node.thread.room === active || holds(node, active)) !== flipped.has(node.thread.room);
+                      rows.push(
+                        <ThreadRow
+                          key={node.thread.room}
+                          thread={node.thread}
+                          depth={depth}
+                          active={active === node.thread.room}
+                          branches={node.children.length}
+                          open={open}
+                          onToggle={() => setFlipped((set) => toggle(set, node.thread.room))}
+                          onOpen={() => onOpen(project.folder, node.thread.room)}
+                          onStop={() => onStop(node.thread.room)}
+                          onDelete={() => onDelete(node.thread.room)}
+                        />,
+                      );
+                      if (open) node.children.forEach((child) => walk(child, depth + 1));
+                    };
+                    shown.forEach((node) => walk(node, 0));
+                    return (
+                      <>
+                        {rows}
+                        {forest.length > SHOWN ? (
+                          <button type="button" onClick={() => setExpanded((set) => toggle(set, project.folder))} className="h-7 ps-9 text-left text-xs text-sidebar-muted-foreground hover:text-sidebar-foreground">
+                            {showAll ? t("Show less") : t("Show {count} more", { count: forest.length - SHOWN })}
+                          </button>
                         ) : null}
-                        <span className="shrink-0 text-2xs text-sidebar-muted-foreground tabular-nums group-hover/row:opacity-0">{ago(thread.updatedAt)}</span>
-                      </button>
-                      <Menu>
-                        <MenuTrigger render={<Button size="icon-xs" variant="ghost" className="absolute end-1 top-1/2 -translate-y-1/2 opacity-0 group-hover/row:opacity-100 data-popup-open:opacity-100" />} aria-label="Session actions">
-                          <EllipsisIcon />
-                        </MenuTrigger>
-                        <MenuPopup align="end" className="min-w-52">
-                          {thread.running ? (
-                            <MenuItem onClick={() => onStop(thread.room)}>
-                              <PowerIcon /> {t("Stop hosting")}
-                            </MenuItem>
-                          ) : null}
-                          <MenuItem variant="destructive" onClick={() => onDelete(thread.room)}>
-                            <Trash2Icon /> {t("Delete for everyone…")}
-                          </MenuItem>
-                        </MenuPopup>
-                      </Menu>
-                    </div>
-                  ))}
-                  {project.threads.length > SHOWN ? (
-                    <button type="button" onClick={() => setExpanded((set) => toggle(set, project.folder))} className="h-7 ps-9 text-left text-xs text-sidebar-muted-foreground hover:text-sidebar-foreground">
-                      {showAll ? t("Show less") : t("Show {count} more", { count: project.threads.length - SHOWN })}
-                    </button>
-                  ) : null}
+                      </>
+                    );
+                  })()}
                   {project.threads.length === 0 ? <p className="h-7 ps-9 text-xs leading-7 text-sidebar-muted-foreground">{t("No sessions yet")}</p> : null}
                 </div>
               ) : null}
@@ -235,5 +235,99 @@ export function AppSidebar({ projects, active, name, mac, account, telegram, onS
         </Button>
       </div>
     </aside>
+  );
+}
+
+interface ThreadNode {
+  thread: Thread;
+  children: ThreadNode[];
+}
+
+/** A project's sessions with each branch under the session it came from, in the list's order. */
+function threadForest(threads: Thread[]): ThreadNode[] {
+  const rooms = new Set(threads.map((thread) => thread.room));
+  const nodes = new Map(threads.map((thread) => [thread.room, { thread, children: [] as ThreadNode[] }]));
+  const roots: ThreadNode[] = [];
+  for (const thread of threads) {
+    const node = nodes.get(thread.room)!;
+    const parent = thread.parent !== null && rooms.has(thread.parent) && !descends(thread.parent, thread.room, threads) ? nodes.get(thread.parent) : undefined;
+    if (parent === undefined) roots.push(node);
+    else parent.children.push(node);
+  }
+  return roots;
+}
+
+/** Whether `room` is `ancestor` or comes from it, so a loop in the links cannot hide sessions. */
+function descends(room: string, ancestor: string, threads: Thread[]): boolean {
+  const parents = new Map(threads.map((thread) => [thread.room, thread.parent]));
+  const seen = new Set<string>();
+  for (let at: string | null | undefined = room; at; at = parents.get(at)) {
+    if (at === ancestor) return true;
+    if (seen.has(at)) return false;
+    seen.add(at);
+  }
+  return false;
+}
+
+function holds(node: ThreadNode, room: string | null): boolean {
+  return room !== null && node.children.some((child) => child.thread.room === room || holds(child, room));
+}
+
+function ThreadRow({ thread, depth, active, branches, open, onToggle, onOpen, onStop, onDelete }: { thread: Thread; depth: number; active: boolean; branches: number; open: boolean; onToggle: () => void; onOpen: () => void; onStop: () => void; onDelete: () => void }) {
+  // Branches step in under their session; the glyph says what they are.
+  const inset = `${2.25 + Math.max(0, depth - 1) * 0.875}rem`;
+  return (
+    <div className="group/row relative">
+      <button
+        type="button"
+        data-active={active || undefined}
+        onClick={onOpen}
+        style={{ paddingInlineStart: depth > 0 ? inset : undefined }}
+        className="flex h-8 w-full min-w-0 items-center gap-2 rounded-[var(--control-radius)] ps-9 pe-2 text-left text-sm text-sidebar-foreground/85 hover:bg-sidebar-row-hover data-active:bg-sidebar-row-selected data-active:font-medium data-active:text-sidebar-foreground"
+      >
+        {depth > 0 ? <GitBranchIcon className="size-3.5 shrink-0 text-(--sidebar-icon-color) opacity-70" aria-label={t("Branch")} /> : null}
+        <span className="min-w-0 flex-1 truncate">{thread.title}</span>
+        {branches > 0 && !open ? (
+          <span className="inline-flex shrink-0 items-center gap-0.5 text-2xs text-sidebar-muted-foreground tabular-nums" title={branches === 1 ? t("1 branch") : t("{count} branches", { count: branches })}>
+            <GitBranchIcon className="size-3" />
+            {branches}
+          </span>
+        ) : null}
+        {thread.starting ? (
+          <span className="size-1.5 shrink-0 animate-status-pulse rounded-full bg-warning" title="Starting" />
+        ) : thread.running ? (
+          <span className="size-1.5 shrink-0 rounded-full bg-success" title="Hosted now" />
+        ) : null}
+        <span className="shrink-0 text-2xs text-sidebar-muted-foreground tabular-nums group-hover/row:opacity-0">{ago(thread.updatedAt)}</span>
+      </button>
+      {branches > 0 ? (
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          aria-label={open ? t("Hide branches") : t("Show branches")}
+          title={open ? t("Hide branches") : t("Show branches")}
+          style={{ insetInlineStart: depth > 0 ? `calc(${inset} - 1.25rem)` : "1rem" }}
+          className="absolute top-1/2 flex size-4 -translate-y-1/2 items-center justify-center rounded-sm text-(--sidebar-icon-color) opacity-60 transition-opacity duration-200 hover:bg-sidebar-row-hover hover:opacity-100 focus-visible:opacity-100 group-hover/row:opacity-100"
+        >
+          <ChevronRightIcon className={cn("size-3 transition-transform duration-200 ease-[cubic-bezier(0.32,0.72,0,1)]", open && "rotate-90")} />
+        </button>
+      ) : null}
+      <Menu>
+        <MenuTrigger render={<Button size="icon-xs" variant="ghost" className="absolute end-1 top-1/2 -translate-y-1/2 opacity-0 group-hover/row:opacity-100 data-popup-open:opacity-100" />} aria-label="Session actions">
+          <EllipsisIcon />
+        </MenuTrigger>
+        <MenuPopup align="end" className="min-w-52">
+          {thread.running ? (
+            <MenuItem onClick={onStop}>
+              <PowerIcon /> {t("Stop hosting")}
+            </MenuItem>
+          ) : null}
+          <MenuItem variant="destructive" onClick={onDelete}>
+            <Trash2Icon /> {t("Delete for everyone…")}
+          </MenuItem>
+        </MenuPopup>
+      </Menu>
+    </div>
   );
 }

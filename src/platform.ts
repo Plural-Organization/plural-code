@@ -9,6 +9,8 @@ export interface SavedSession {
   updated_at: string;
   prompts: number;
   people: number;
+  /** The session this one was branched from; an older engine does not say. */
+  forked_from?: string | null;
 }
 
 export interface Hosted {

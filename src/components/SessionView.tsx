@@ -33,7 +33,9 @@ import { useDefaultChatMode } from "~/session/useDefaultChatMode";
 import { Critter, CrewStrip } from "./details/Crew";
 import { DetailsPanel, type DetailsTab } from "./details/DetailsPanel";
 import { Requests } from "./chat/Requests";
-import { Avatar, Timeline } from "./chat/Timeline";
+import { Avatar, Timeline, type Branching } from "./chat/Timeline";
+import { BranchesMenu } from "./BranchesMenu";
+import { oneLine, queueResend, rememberBranch, takeResend, type BranchNode } from "~/lib/branches";
 import { Backdrop } from "./Backdrop";
 import { useStoredWidth } from "./ResizeHandle";
 import { useAppearance } from "~/state/appearance";
@@ -58,6 +60,12 @@ interface SessionViewProps {
   onLeave?: () => void;
   /** A joined session: the host's name, once the room says it. */
   onHost?: (name: string) => void;
+  /** The sessions this one was branched from and into, when it has any. */
+  family?: BranchNode | null;
+  /** A hosted session: open another saved session of this computer. */
+  onOpenSession?: (room: string) => void;
+  /** A hosted session: the host made a branch of it, to open now. */
+  onBranched?: (room: string) => void;
 }
 
 export function SessionView(props: SessionViewProps) {
@@ -67,7 +75,7 @@ export function SessionView(props: SessionViewProps) {
   return <Connected key={source.kind === "hosted" ? source.hosted.hostLink : source.room} link={link} {...props} />;
 }
 
-function Connected({ link, source, title, name, onStop, onShare, onRestart, onDelete, onOpenSettings, onClosed, onLeave, onHost }: SessionViewProps & { link: JoinLink }) {
+function Connected({ link, source, title, name, onStop, onShare, onRestart, onDelete, onOpenSettings, onClosed, onLeave, onHost, family = null, onOpenSession, onBranched }: SessionViewProps & { link: JoinLink }) {
   const hosted = source.kind === "hosted" ? source.hosted : null;
   const room = hosted?.room ?? link.room;
   const closed = useRef(onClosed);
@@ -198,6 +206,43 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
       if (isHost) notify(title || "Plural", `Waiting for your approval: ${approval.call.name} ${approval.call.subject}`.trim());
     }
   }, [state.approvals, isHost, title]);
+  // Branching: the host forks the session before a prompt, and the app opens the copy once the room
+  // says it is made. A retry sends the same prompt again there.
+  const [branchAsk, setBranchAsk] = useState<{ promptId: string | null; text: string | null; retry: boolean } | null>(null);
+  const branchRef = useRef(branchAsk);
+  branchRef.current = branchAsk;
+  const canBranch = isHost && hosted !== null && onBranched !== undefined;
+  const forkFrom = (promptId: string | null, text: string | null, retry: boolean) => {
+    if (!canBranch || branchRef.current !== null) return;
+    setBranchAsk({ promptId, text, retry });
+    const named = text === null ? null : retry ? t("Retry of “{prompt}”", { prompt: oneLine(text, 48) }) : t("Branch before “{prompt}”", { prompt: oneLine(text, 44) });
+    send({ type: "session.fork", before_prompt_id: promptId, ...(named === null ? {} : { title: named.slice(0, 200) }) });
+  };
+  useEffect(() => {
+    const asked = branchRef.current;
+    const made = session.forked;
+    if (asked === null || made === null || made.beforePromptId !== asked.promptId) return;
+    setBranchAsk(null);
+    rememberBranch(made.room, { parent: room, at: asked.text === null ? null : oneLine(asked.text), retry: asked.retry, createdAt: new Date().toISOString() });
+    if (asked.retry && asked.text !== null) queueResend(made.room, asked.text);
+    onBranched?.(made.room);
+  }, [session.forked]);
+  useEffect(() => {
+    if (branchAsk === null) return;
+    // A refused fork says why in the feed; the buttons come back after a while either way.
+    const timer = setTimeout(() => setBranchAsk(null), 20_000);
+    return () => clearTimeout(timer);
+  }, [branchAsk]);
+  const branching = useMemo<Branching | null>(
+    () => (canBranch ? { onBranch: (promptId, text, retry) => forkFrom(promptId, text, retry), pending: branchAsk?.promptId ? { promptId: branchAsk.promptId, retry: branchAsk.retry } : null } : null),
+    [canBranch, branchAsk, send],
+  );
+  // A retry's prompt goes out once the branch is up.
+  useEffect(() => {
+    if (hosted === null || !isHost || connection !== "online") return;
+    const text = takeResend(room);
+    if (text !== null) send({ type: "prompt.submit", text });
+  }, [hosted !== null, isHost, connection, room]);
   const meter = contextMeter(state);
   const others = Object.values(state.participants).filter((person) => person.id !== projection.meId);
   const [details, setDetails] = useState<DetailsTab | null>(() => {
@@ -302,6 +347,7 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
       <header className={cn("drag-region relative flex h-(--workspace-topbar-height) shrink-0 items-center gap-2 border-b px-(--workspace-gutter)", empty && "border-transparent")}>
         <div className="no-drag flex min-w-0 flex-1 items-center gap-2">
           <h1 className="min-w-0 truncate text-sm font-medium text-foreground">{title}</h1>
+          {family !== null && onOpenSession ? <BranchesMenu family={family} room={room} onOpen={onOpenSession} /> : null}
           {hosted !== null ? (
             <Badge variant="outline" className="hidden gap-1 sm:inline-flex" render={<button type="button" onClick={() => void desktop().reveal(hosted.folder)} />}>
               <FolderIcon className="size-3" />
@@ -416,7 +462,7 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
               <MenuItem onClick={() => showDetails("plugins")}>Plugins</MenuItem>
               <MenuItem onClick={() => showDetails("mcp")}>MCP servers</MenuItem>
               {isHost ? (
-                <MenuItem onClick={() => send({ type: "session.fork" })}>
+                <MenuItem onClick={() => (canBranch ? forkFrom(null, null, false) : send({ type: "session.fork" }))}>
                   <GitForkIcon /> Fork into a new session
                 </MenuItem>
               ) : null}
@@ -510,7 +556,7 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
           stick.current = element.scrollHeight - element.scrollTop - element.clientHeight < 80;
         }}
       >
-        <Timeline items={prefs.showTools ? feed.items : feed.items.filter((item) => item.kind !== "tool")} meId={projection.meId} activity={activity} />
+        <Timeline items={prefs.showTools ? feed.items : feed.items.filter((item) => item.kind !== "tool")} meId={projection.meId} activity={activity} branching={branching} />
       </div>
 
       {flash !== null ? (
