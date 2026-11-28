@@ -17,10 +17,11 @@ import {
   WrenchIcon,
   XIcon,
 } from "lucide-react";
-import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useMemo, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "~/lib/utils";
 import { Spinner } from "../ui/spinner";
 import { Markdown } from "./Markdown";
+import { DiffStats, DiffView, looksLikeDiff, parseDiff } from "./DiffView";
 import { Critter } from "../details/Crew";
 import { Activity } from "./Activity";
 import type { Activity as Current } from "~/lib/activity";
@@ -155,6 +156,9 @@ function useDisclosure(): Disclosure {
 function ToolRow({ item, open, onToggle }: { item: Item<"tool">; open: boolean; onToggle: () => void }) {
   const Icon = toolIcon(item.call.name);
   const body = item.status === "running" ? item.live : item.diff ?? item.output;
+  // An edit's change, whether the host sent it as a diff or the tool wrote one as its output.
+  const diffText = item.status === "running" ? null : (item.diff ?? (looksLikeDiff(item.output) ? item.output : null));
+  const stats = useMemo(() => (diffText ? parseDiff(diffText) : null), [diffText]);
   const canOpen = body.trim() !== "";
   const failed = item.status === "failed";
   const running = item.status === "running";
@@ -180,13 +184,16 @@ function ToolRow({ item, open, onToggle }: { item: Item<"tool">; open: boolean; 
           {item.call.name === "ask_user" ? (running ? "Asking" : "Asked") : item.call.name}
         </span>
         <span className="min-w-0 truncate font-mono text-xs text-muted-foreground">{item.call.subject}</span>
+        {stats && (stats.added > 0 || stats.removed > 0) ? <DiffStats added={stats.added} removed={stats.removed} /> : null}
         {canOpen ? (
           <ChevronRightIcon
             className={cn("ms-auto size-3.5 shrink-0 opacity-0 transition-[opacity,rotate] duration-150 group-hover/work:opacity-100 group-focus-visible/work:opacity-100 motion-reduce:transition-none", open && "rotate-90 opacity-100")}
           />
         ) : null}
       </button>
-      {open && canOpen ? (
+      {open && canOpen && diffText ? (
+        <DiffView text={diffText} fallbackPath={item.call.subject} />
+      ) : open && canOpen ? (
         <pre
           className={cn(
             "ms-7 mt-1 mb-2 max-h-80 overflow-auto rounded-lg bg-code px-3 py-2 font-mono text-xs leading-relaxed text-foreground/85 ring-1 ring-foreground/8 ring-inset",

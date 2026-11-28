@@ -432,6 +432,10 @@
   /* Messages from a guest link, and the sidebar Request status. */
   --guest: var(--color-fuchsia-500);
   --guest-foreground: var(--color-fuchsia-600);
+  --diff-addition: var(--color-emerald-500);
+  --diff-deletion: var(--color-rose-500);
+  --diff-addition-foreground: var(--color-emerald-700);
+  --diff-deletion-foreground: var(--color-rose-700);
   --guest-surface: color-mix(in srgb, var(--guest) 8%, var(--message-surface));
   --success: var(--color-emerald-500);
   --success-foreground: var(--color-emerald-700);
@@ -489,6 +493,10 @@
     --input: --alpha(var(--color-white) / 11%);
     --info-foreground: var(--color-blue-400);
     --guest-foreground: var(--color-fuchsia-300);
+    --diff-addition: var(--color-emerald-400);
+    --diff-deletion: var(--color-rose-400);
+    --diff-addition-foreground: var(--color-emerald-300);
+    --diff-deletion-foreground: var(--color-rose-300);
     --success-foreground: var(--color-emerald-400);
     --warning-foreground: var(--color-amber-400);
     --warning-surface: color-mix(in srgb, var(--warning) 16%, transparent);
@@ -1237,4 +1245,25 @@ body {
 }
 @media (prefers-reduced-motion: reduce) {
   .teammate-row { animation: none; }
+}
+
+/* A file edit opens with a short reveal; its lines settle in one after another. */
+.diff-reveal {
+  animation: diff-open 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  transform-origin: top;
+}
+.diff-line {
+  animation: diff-line 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes diff-open {
+  from { opacity: 0; transform: translateY(-4px) scaleY(0.97); }
+}
+@keyframes diff-line {
+  from { opacity: 0; transform: translateX(-6px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .diff-reveal,
+  .diff-line {
+    animation: none;
+  }
 }
