@@ -20,6 +20,15 @@ const DOT: Record<Card["status"], string> = {
   offline: "bg-transparent ring-1 ring-inset ring-muted-foreground/50",
 };
 
+const STATUS_LABEL: Record<Card["status"], string> = {
+  approval: "Needs your approval",
+  question: "Has a question",
+  running: "Running",
+  connecting: "Connecting",
+  idle: "Idle",
+  offline: "Offline",
+};
+
 export function QuickPrompt({ open, preferred, onClose, onOpen }: { open: boolean; preferred: string | null; onClose: () => void; onOpen: (card: Card) => void }) {
   const cards = useMission();
   const sessions = useMemo(() => [...cards].sort((a, b) => b.lastActivity - a.lastActivity), [cards]);
@@ -29,6 +38,16 @@ export function QuickPrompt({ open, preferred, onClose, onOpen }: { open: boolea
   const [problem, setProblem] = useState<string | null>(null);
   const [sent, setSent] = useState<Card | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+
+  // Focus goes back where it was when the prompt closes.
+  useEffect(() => {
+    if (!open) return;
+    const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    return () => {
+      if (before?.isConnected) requestAnimationFrame(() => before.focus({ preventScroll: true }));
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -68,8 +87,10 @@ export function QuickPrompt({ open, preferred, onClose, onOpen }: { open: boolea
       setText("");
       setSent(target);
       onClose();
-    } catch {
-      setProblem(t("Could not send. Try again."));
+    } catch (error) {
+      // The text stays in the box for another try; the host's reason says what went wrong.
+      const reason = error instanceof Error ? error.message.trim() : "";
+      setProblem(reason ? t("Could not send: {reason}", { reason }) : t("Could not send. Try again."));
     } finally {
       setBusy(false);
     }
@@ -81,6 +102,7 @@ export function QuickPrompt({ open, preferred, onClose, onOpen }: { open: boolea
         <div className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-[14vh]">
           <div className="quick-scrim absolute inset-0 bg-black/45 backdrop-blur-[2px]" onClick={onClose} />
           <div
+            ref={panel}
             role="dialog"
             aria-modal
             aria-label={t("Quick prompt")}
@@ -90,6 +112,19 @@ export function QuickPrompt({ open, preferred, onClose, onOpen }: { open: boolea
                 event.preventDefault();
                 event.stopPropagation();
                 onClose();
+              } else if (event.key === "Tab") {
+                // Tab stays inside the prompt while it is open.
+                const stops = [...(panel.current?.querySelectorAll<HTMLElement>("textarea, button:not(:disabled)") ?? [])];
+                const first = stops[0];
+                const last = stops.at(-1);
+                if (first === undefined || last === undefined) return;
+                if (event.shiftKey && (document.activeElement === first || !panel.current?.contains(document.activeElement))) {
+                  event.preventDefault();
+                  last.focus();
+                } else if (!event.shiftKey && document.activeElement === last) {
+                  event.preventDefault();
+                  first.focus();
+                }
               } else if (event.key === "ArrowDown" && (event.altKey || text === "" || event.metaKey)) {
                 event.preventDefault();
                 move(1);
@@ -111,14 +146,19 @@ export function QuickPrompt({ open, preferred, onClose, onOpen }: { open: boolea
                     void submit();
                   }
                 }}
-                placeholder={target ? t("Ask {session}…", { session: target.title }) : t("Type a prompt…")}
+                aria-label={target ? t("Prompt for {session}", { session: target.title }) : t("Prompt")}
+                placeholder={target ? t("Prompt for this session…") : t("Type a prompt…")}
                 className="min-h-12 min-w-0 flex-1 resize-none bg-transparent px-1 py-1 text-[15px] leading-relaxed outline-none placeholder:text-muted-foreground"
               />
               <Button size="icon-sm" className="mt-0.5 rounded-full" disabled={!text.trim() || target === null || busy} aria-label={t("Send")} onClick={() => void submit()}>
                 {busy ? <Spinner size="xs" /> : <ArrowUpIcon />}
               </Button>
             </div>
-            {problem ? <p className="px-4 pb-2 text-xs text-destructive-foreground">{problem}</p> : null}
+            {problem ? (
+              <p role="alert" className="px-4 pb-2 text-xs text-destructive-foreground">
+                {problem}
+              </p>
+            ) : null}
             <div className="min-h-0 overflow-y-auto border-t border-foreground/8 p-1.5">
               <p className="px-2.5 pt-1 pb-1.5 text-2xs font-medium text-muted-foreground">{t("Send to")}</p>
               {sessions.length === 0 ? (
@@ -150,7 +190,7 @@ export function QuickPrompt({ open, preferred, onClose, onOpen }: { open: boolea
                         <span className="block truncate text-sm">{card.title}</span>
                         <span className="block truncate text-2xs text-muted-foreground">{card.kind === "hosted" ? card.place : card.place ? t("Hosted by {name}", { name: card.place }) : t("Joined session")}</span>
                       </span>
-                      <span className={cn("size-1.5 shrink-0 rounded-full", DOT[card.status])} />
+                      <span role="img" aria-label={t(STATUS_LABEL[card.status])} title={t(STATUS_LABEL[card.status])} className={cn("size-1.5 shrink-0 rounded-full", DOT[card.status])} />
                       {card.room === picked ? <CheckIcon className="size-3.5 shrink-0 text-muted-foreground" /> : <span className="size-3.5 shrink-0" />}
                     </button>
                   ))}
@@ -160,16 +200,16 @@ export function QuickPrompt({ open, preferred, onClose, onOpen }: { open: boolea
             <div className="flex items-center gap-3 border-t border-foreground/8 px-3.5 py-2 text-2xs text-muted-foreground">
               <span className="flex items-center gap-1">
                 <Kbd>↑</Kbd>
-                <Kbd>↓</Kbd> {t("pick a session")}
+                <Kbd>↓</Kbd> {t("Pick a session")}
               </span>
               <span className="flex items-center gap-1">
                 <Kbd>
                   <CornerDownLeftIcon />
                 </Kbd>{" "}
-                {t("send")}
+                {t("Send")}
               </span>
               <span className="ms-auto flex items-center gap-1">
-                <Kbd>esc</Kbd> {t("close")}
+                <Kbd>esc</Kbd> {t("Close")}
               </span>
             </div>
           </div>

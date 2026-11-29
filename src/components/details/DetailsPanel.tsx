@@ -106,7 +106,7 @@ export function DetailsPanel(props: DetailsProps) {
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
         <h2 className="mb-3 px-1 text-sm font-semibold">{t(TABS.find((item) => item.id === tab)?.label ?? "")}</h2>
         {tab === "people" ? <People {...props} /> : null}
-        {tab === "changes" && hosted !== null ? <ChangesTab key={hosted} room={hosted} items={props.items} /> : null}
+        {tab === "changes" && hosted !== null ? <ChangesTab key={hosted} room={hosted} items={props.items} running={props.projection.state.run !== null} /> : null}
         {tab === "skills" ? <Skills {...props} /> : null}
         {tab === "plugins" ? <Plugins {...props} /> : null}
         {tab === "mcp" ? <Mcp {...props} /> : null}

@@ -71,7 +71,7 @@ function finishedTools(items: FeedItem[]): number {
   return count;
 }
 
-export function ChangesTab({ room, items }: { room: string; items: FeedItem[] }) {
+export function ChangesTab({ room, items, running }: { room: string; items: FeedItem[]; running: boolean }) {
   const [status, setStatus] = useState<GitStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -82,6 +82,8 @@ export function ChangesTab({ room, items }: { room: string; items: FeedItem[] })
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [message, setMessage] = useState("");
   const [done, setDone] = useState<string | null>(null);
+  // Committing everything while the agent still edits would catch its half-done work: ask first.
+  const [warnCommit, setWarnCommit] = useState(false);
   const selectedRef = useRef<string | null>(null);
   selectedRef.current = selected;
 
@@ -98,10 +100,14 @@ export function ChangesTab({ room, items }: { room: string; items: FeedItem[] })
     [room],
   );
 
+  // Refreshes overlap (focus, a finished tool, an action); only the latest one may land.
+  const sequence = useRef(0);
   const refresh = useCallback(async () => {
+    const mine = ++sequence.current;
     setLoading(true);
     try {
       const next = await desktop().gitStatus(room);
+      if (mine !== sequence.current) return;
       setStatus(next);
       setError(null);
       const path = selectedRef.current;
@@ -113,9 +119,9 @@ export function ChangesTab({ room, items }: { room: string; items: FeedItem[] })
         }
       }
     } catch (caught) {
-      setError(reason(caught));
+      if (mine === sequence.current) setError(reason(caught));
     } finally {
-      setLoading(false);
+      if (mine === sequence.current) setLoading(false);
     }
   }, [room, loadDiff]);
 
@@ -185,12 +191,16 @@ export function ChangesTab({ room, items }: { room: string; items: FeedItem[] })
   }
 
   const commitFiles = staged.length > 0 ? staged : files;
-  const commit = (all: boolean) =>
+  const commitNow = (all: boolean) =>
     void act("commit", async () => {
       const sha = await desktop().gitCommit(room, message, all);
       setMessage("");
       setDone(t("Committed {sha}", { sha }));
     });
+  const commit = (all: boolean) => {
+    if (all && running) setWarnCommit(true);
+    else commitNow(all);
+  };
 
   return (
     <div className="flex min-h-full flex-col">
@@ -246,7 +256,7 @@ export function ChangesTab({ room, items }: { room: string; items: FeedItem[] })
             if (inGroup.length === 0) return null;
             return (
               <section key={group.id} className="mb-2">
-                <p className="px-1 py-1 text-2xs font-medium text-muted-foreground/80">
+                <p className="px-1 py-1 text-2xs font-medium text-muted-foreground">
                   {t(group.label)} <span className="tabular-nums">{inGroup.length}</span>
                 </p>
                 {inGroup.map((file) => (
@@ -328,6 +338,28 @@ export function ChangesTab({ room, items }: { room: string; items: FeedItem[] })
         </div>
       </div>
 
+      <Dialog open={warnCommit} onOpenChange={(open) => !open && setWarnCommit(false)}>
+        <DialogPopup className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{t("Commit while the agent works?")}</DialogTitle>
+            <DialogDescription>{t("The agent is still running and may be partway through editing these files. The commit takes every change as it is right now.")}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="ghost" autoFocus onClick={() => setWarnCommit(false)}>
+              {t("Wait")}
+            </Button>
+            <Button
+              onClick={() => {
+                setWarnCommit(false);
+                commitNow(true);
+              }}
+            >
+              {t("Commit all anyway")}
+            </Button>
+          </DialogFooter>
+        </DialogPopup>
+      </Dialog>
+
       <Dialog open={confirm !== null} onOpenChange={(open) => !open && setConfirm(null)}>
         <DialogPopup className="max-w-sm">
           {confirm ? (
@@ -398,7 +430,7 @@ function FileRow({ file, open, busy, disabled, onOpen, onToggleStage, onDiscard 
       <button type="button" onClick={onOpen} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-2 rounded-md py-1.5 text-start focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" title={file.from ? `${file.from} → ${file.path}` : file.path}>
         <span className={cn("min-w-0 flex-1 truncate font-mono text-xs", file.group === "deleted" && "text-muted-foreground line-through decoration-foreground/30")}>
           <span className="text-foreground">{baseName(file.path)}</span>
-          {slash > 0 ? <span className="ms-1.5 text-2xs text-muted-foreground/70">{file.path.slice(0, slash)}</span> : null}
+          {slash > 0 ? <span className="ms-1.5 text-2xs text-muted-foreground">{file.path.slice(0, slash)}</span> : null}
         </span>
         {file.binary ? <span className="shrink-0 text-2xs text-muted-foreground">{t("binary")}</span> : <DiffStats added={file.added} removed={file.removed} />}
       </button>

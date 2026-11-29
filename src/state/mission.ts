@@ -73,6 +73,8 @@ export interface LiveSource {
   subscribe: (listener: () => void) => () => void;
   snapshot: () => { projection: Projection; feed: Feed; connection: ConnectionStatus };
   send: (command: Command) => void;
+  /** Sends and settles with the host's answer: rejects with its reason when it refuses. */
+  request: (command: Command) => Promise<void>;
 }
 
 interface Watcher {
@@ -143,22 +145,35 @@ export function attachLive(room: string, source: LiveSource): () => void {
   };
 }
 
+/** A refused watcher tries again after this long, doubling up to the cap. */
+const RETRY_FIRST_MS = 5_000;
+const RETRY_MAX_MS = 5 * 60_000;
+
 function ensureWatcher(target: Target): void {
   if (live.has(target.room) || watchers.has(target.room) || target.link === null) return;
-  const client = new SessionClient(target.link, { name: target.name, client: CLIENT });
-  const watcher: Watcher = { client, tool: null, status: client.status, stop: () => undefined };
+  const link = target.link;
+  const connect = () => new SessionClient(link, { name: target.name, client: CLIENT });
+  const watcher: Watcher = { client: connect(), tool: null, status: "connecting", stop: () => undefined };
   let alive = true;
-  const off = client.onStatus((status) => {
-    watcher.status = status;
-    changed();
-  });
+  let off: () => void = () => undefined;
+  let retry: ReturnType<typeof setTimeout> | null = null;
+  let delay = RETRY_FIRST_MS;
   watcher.stop = () => {
     alive = false;
+    if (retry !== null) clearTimeout(retry);
     off();
-    client.close();
+    watcher.client.close();
   };
   watchers.set(target.room, watcher);
-  void (async () => {
+  const run = async () => {
+    const client = watcher.client;
+    watcher.status = client.status;
+    off = client.onStatus((status) => {
+      watcher.status = status;
+      // A good connection resets the wait for the next refusal.
+      if (status === "online") delay = RETRY_FIRST_MS;
+      changed();
+    });
     try {
       for await (const event of client.events()) {
         if (!alive) return;
@@ -169,11 +184,24 @@ function ensureWatcher(target: Target): void {
         changed();
       }
     } catch {
-      // A room that refuses the watcher is shown offline; opening it shows why.
+      // The room refused the watcher (a host restarting, a newer version, a pass not valid yet).
+      // It shows offline, and tries again with a growing wait; opening the session shows why.
+      off();
+      client.close();
       watcher.status = "offline";
+      watcher.tool = null;
       changed();
+      if (!alive) return;
+      retry = setTimeout(() => {
+        retry = null;
+        if (!alive) return;
+        watcher.client = connect();
+        void run();
+      }, delay);
+      delay = Math.min(delay * 2, RETRY_MAX_MS);
     }
-  })();
+  };
+  void run();
 }
 
 function follow(watcher: Watcher, event: Event): void {
@@ -279,7 +307,8 @@ function shortSubject(subject: string): string {
 
 function sender(room: string): ((command: Command) => Promise<void>) | null {
   const borrowed = live.get(room);
-  if (borrowed) return async (command) => borrowed.source.send(command);
+  // Both wait for the host's acknowledgement, so a refusal reaches whoever asked.
+  if (borrowed) return (command) => borrowed.source.request(command);
   const watcher = watchers.get(room);
   return watcher ? (command) => watcher.client.send(command) : null;
 }

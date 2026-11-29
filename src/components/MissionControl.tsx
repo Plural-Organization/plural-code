@@ -2,10 +2,10 @@
 // from the card. Data comes from state/mission.ts.
 import { displayName, type ApprovalView, type Participant, type QuestionView } from "@plural/client";
 import { CircleHelpIcon, FolderIcon, FolderPlusIcon, LinkIcon, MessageSquareIcon, ShieldAlertIcon, XIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { t } from "~/i18n";
 import { cn } from "~/lib/utils";
-import { ago } from "~/platform";
+import { agoPhrase } from "~/platform";
 import { respond, useMission, waitingCount, type Card, type Status } from "~/state/mission";
 import { Avatar } from "./chat/Timeline";
 import { LogoMark } from "./LogoMark";
@@ -44,6 +44,15 @@ export function MissionControl({
     const timer = setInterval(() => tick((value) => value + 1), 30_000);
     return () => clearInterval(timer);
   }, []);
+  // Focus moves into mission control when it opens and back where it was when it closes.
+  const region = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    region.current?.focus({ preventScroll: true });
+    return () => {
+      if (before?.isConnected) before.focus({ preventScroll: true });
+    };
+  }, []);
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !event.defaultPrevented) onClose();
@@ -53,7 +62,7 @@ export function MissionControl({
   }, [onClose]);
 
   return (
-    <section aria-label={t("Mission control")} className="mission-in absolute inset-0 z-20 flex flex-col bg-background">
+    <section ref={region} tabIndex={-1} aria-label={t("Mission control")} className="mission-in absolute inset-0 z-20 flex flex-col bg-background outline-none">
       <header className="drag-region flex h-(--workspace-topbar-height) shrink-0 items-center gap-3 border-b px-4">
         <h1 className="text-sm font-semibold tracking-tight">{t("Mission control")}</h1>
         <p className="min-w-0 truncate text-xs text-muted-foreground tabular-nums">
@@ -94,7 +103,7 @@ export function MissionControl({
 function Empty({ onOpenFolder, onJoin }: { onOpenFolder: () => void; onJoin: () => void }) {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center">
-      <LogoMark className="size-9 text-muted-foreground/60" />
+      <LogoMark className="size-9 text-muted-foreground" />
       <div className="space-y-1">
         <p className="text-sm font-medium">{t("No sessions running")}</p>
         <p className="max-w-[38ch] text-xs leading-relaxed text-muted-foreground">{t("Sessions you host or join show up here, with what each agent is doing and what waits for you.")}</p>
@@ -123,21 +132,15 @@ const STATUS: Record<Status, { label: string; dot: string }> = {
 function SessionCard({ card, index, onOpen }: { card: Card; index: number; onOpen: () => void }) {
   const status = STATUS[card.status];
   const needsYou = card.status === "approval" || card.status === "question";
-  const when = ago(new Date(card.lastActivity).toISOString());
+  const when = agoPhrase(new Date(card.lastActivity).toISOString());
+  // The card is a plain container; its title is the one control that opens the session, stretched
+  // over the card so a click anywhere outside the approval and question buttons opens it too.
   return (
     <article
-      role="button"
-      tabIndex={0}
-      onClick={onOpen}
-      onKeyDown={(event) => {
-        if ((event.key === "Enter" || event.key === " ") && event.target === event.currentTarget) {
-          event.preventDefault();
-          onOpen();
-        }
-      }}
+      aria-label={card.title}
       style={{ animationDelay: `${Math.min(index, 8) * 30}ms` }}
       className={cn(
-        "mission-card group flex min-h-44 cursor-pointer flex-col gap-3 rounded-xl bg-card/60 p-3.5 text-left ring-1 ring-foreground/8 transition-[background-color,box-shadow,translate] duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] outline-none hover:-translate-y-px hover:bg-card hover:ring-foreground/14 focus-visible:ring-2 focus-visible:ring-ring",
+        "mission-card group relative flex min-h-44 flex-col gap-3 rounded-xl bg-card/60 p-3.5 text-left ring-1 ring-foreground/8 transition-[background-color,box-shadow,translate] duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] hover:-translate-y-px hover:bg-card hover:ring-foreground/14 has-[[data-open]:focus-visible]:ring-2 has-[[data-open]:focus-visible]:ring-ring",
         needsYou && "ring-warning/30 hover:ring-warning/45",
         card.status === "question" && "ring-info/30 hover:ring-info/45",
         card.status === "offline" && "opacity-70",
@@ -146,11 +149,15 @@ function SessionCard({ card, index, onOpen }: { card: Card; index: number; onOpe
       <div className="flex items-center gap-2 text-2xs">
         <span className={cn("size-1.5 shrink-0 rounded-full", status.dot, card.status === "running" && "mission-pulse")} />
         <span className={cn("font-medium", needsYou ? "text-foreground" : "text-muted-foreground")}>{t(status.label)}</span>
-        <span className="ms-auto text-muted-foreground tabular-nums">{when === "now" ? t("just now") : t("{time} ago", { time: when })}</span>
+        <span className="ms-auto text-muted-foreground tabular-nums">{when}</span>
       </div>
 
       <div className="min-w-0 space-y-1">
-        <h2 className="line-clamp-2 text-sm font-medium leading-snug text-balance">{card.title}</h2>
+        <h2 className="line-clamp-2 text-sm font-medium leading-snug text-balance">
+          <button type="button" data-open onClick={onOpen} title={t("Open the session")} className="cursor-pointer text-left outline-none after:absolute after:inset-0 after:rounded-xl after:content-['']">
+            {card.title}
+          </button>
+        </h2>
         <p className="flex min-w-0 items-center gap-1.5 text-2xs text-muted-foreground">
           {card.kind === "hosted" ? <FolderIcon className="size-3 shrink-0" /> : <Avatar name={card.place || card.room} className="size-3" />}
           <span className="truncate">{card.kind === "hosted" ? card.place : card.place ? t("Hosted by {name}", { name: card.place }) : t("Joined session")}</span>
@@ -158,7 +165,7 @@ function SessionCard({ card, index, onOpen }: { card: Card; index: number; onOpe
       </div>
 
       {card.approvals.length > 0 ? (
-        <ApprovalBlock room={card.room} approval={card.approvals[0]!} more={card.approvals.length - 1} />
+        <ApprovalBlock key={card.approvals[0]!.id} room={card.room} approval={card.approvals[0]!} more={card.approvals.length - 1} />
       ) : card.questions.length > 0 ? (
         <QuestionBlock question={card.questions[0]!} more={card.questions.length - 1} onOpen={onOpen} />
       ) : card.doing !== null ? (
@@ -170,10 +177,13 @@ function SessionCard({ card, index, onOpen }: { card: Card; index: number; onOpe
         <p className="rounded-lg bg-foreground/[0.035] px-2.5 py-2 text-xs text-muted-foreground">{t("Waiting for the host to approve")}</p>
       ) : card.status === "idle" ? (
         card.lastPrompt ? (
+          // The title is usually the first prompt; it is not repeated underneath.
+          card.lastPrompt === card.title.trim() ? null : (
           <div className="min-w-0 space-y-0.5">
-            <p className="text-2xs text-muted-foreground/80">{t("Last prompt")}</p>
+            <p className="text-2xs text-muted-foreground">{t("Last prompt")}</p>
             <p className="line-clamp-2 text-xs leading-relaxed text-foreground/75">{card.lastPrompt}</p>
           </div>
+          )
         ) : (
           <p className="text-xs leading-relaxed text-muted-foreground">{t("Ready for the first prompt")}</p>
         )
@@ -189,24 +199,26 @@ function SessionCard({ card, index, onOpen }: { card: Card; index: number; onOpe
 
 function ApprovalBlock({ room, approval, more }: { room: string; approval: ApprovalView; more: number }) {
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
   const answer = (decision: "once" | "reject" | "read") => {
     setBusy(true);
-    setFailed(false);
-    respond(room, approval.id, decision).catch(() => {
-      setFailed(true);
-      setBusy(false);
-    });
+    setFailed(null);
+    respond(room, approval.id, decision)
+      .catch((error: unknown) => setFailed(error instanceof Error && error.message.trim() ? t("Could not send: {reason}", { reason: error.message.trim() }) : t("Could not send. Try again.")))
+      .finally(() => setBusy(false));
   };
-  const subject = approval.folder ? approval.folder.folder : approval.call.subject.split("\n")[0];
+  // The whole command, never a clipped line: this is what the person allows.
+  const subject = approval.folder ? approval.folder.folder : approval.call.subject.trim();
   return (
-    <div className="space-y-2 rounded-lg bg-warning/[0.07] p-2.5 ring-1 ring-warning/20" onClick={(event) => event.stopPropagation()}>
+    <div className="relative z-10 space-y-2 rounded-lg bg-warning/[0.07] p-2.5 ring-1 ring-warning/20">
       <p className="flex items-center gap-1.5 text-2xs font-medium text-warning-foreground">
         <ShieldAlertIcon className="size-3.5" />
         {approval.folder ? t("Wants to open a folder") : t("Wants to use {tool}", { tool: displayName(approval.call.name) })}
         {more > 0 ? <span className="ms-auto font-normal text-muted-foreground">{t("+{count} more", { count: String(more) })}</span> : null}
       </p>
-      {subject ? <p className="line-clamp-2 break-all font-mono text-2xs leading-relaxed text-foreground/90">{subject}</p> : null}
+      {subject ? (
+        <pre tabIndex={0} aria-label={t("Full command")} className="max-h-40 overflow-auto rounded-md bg-background/60 px-2 py-1.5 font-mono text-2xs leading-relaxed break-all whitespace-pre-wrap text-foreground/90 outline-none ring-1 ring-foreground/8 focus-visible:ring-2 focus-visible:ring-ring">{subject}</pre>
+      ) : null}
       <div className="flex items-center gap-1.5">
         <Button size="xs" disabled={busy} onClick={() => answer(approval.folder ? "read" : "once")}>
           {busy ? <Spinner size="xs" /> : null}
@@ -215,7 +227,11 @@ function ApprovalBlock({ room, approval, more }: { room: string; approval: Appro
         <Button size="xs" variant="ghost-muted" disabled={busy} onClick={() => answer("reject")}>
           {t("Reject")}
         </Button>
-        {failed ? <span className="text-2xs text-destructive-foreground">{t("Could not send. Try again.")}</span> : null}
+        {failed ? (
+          <span role="alert" className="min-w-0 text-2xs text-destructive-foreground">
+            {failed}
+          </span>
+        ) : null}
       </div>
     </div>
   );
@@ -223,7 +239,7 @@ function ApprovalBlock({ room, approval, more }: { room: string; approval: Appro
 
 function QuestionBlock({ question, more, onOpen }: { question: QuestionView; more: number; onOpen: () => void }) {
   return (
-    <div className="space-y-2 rounded-lg bg-info/[0.07] p-2.5 ring-1 ring-info/20">
+    <div className="relative z-10 space-y-2 rounded-lg bg-info/[0.07] p-2.5 ring-1 ring-info/20">
       <p className="flex items-center gap-1.5 text-2xs font-medium text-info-foreground">
         <CircleHelpIcon className="size-3.5" />
         {t("The agent asks")}
@@ -233,10 +249,7 @@ function QuestionBlock({ question, more, onOpen }: { question: QuestionView; mor
       <Button
         size="xs"
         variant="outline"
-        onClick={(event) => {
-          event.stopPropagation();
-          onOpen();
-        }}
+        onClick={onOpen}
       >
         {t("Answer")}
       </Button>
