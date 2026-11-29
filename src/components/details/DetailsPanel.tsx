@@ -156,7 +156,7 @@ function People({ projection, isHost, send }: DetailsProps) {
   const people = Object.values(state.participants).sort((a, b) => Number(b.connected) - Number(a.connected));
   return (
     <>
-      <Heading title={`${people.length} in this session`} />
+      <Heading title={t("{count} in this session", { count: people.length })} />
       {people.map((person) => (
         <Row
           key={person.id}
@@ -281,7 +281,7 @@ function Plugins({ projection, isHost, send }: DetailsProps) {
           <p className="mt-1.5 text-2xs text-muted-foreground">Writes a starter plugin into the project. Ask the agent to fill it in, then Reload.</p>
         </div>
       ) : null}
-      <Heading title={`${plugins.length} plugins`} />
+      <Heading title={plugins.length === 1 ? t("1 plugin") : t("{count} plugins", { count: plugins.length })} />
       {plugins.length === 0 ? <Empty>No plugins loaded.</Empty> : null}
       {plugins.map((plugin) => (
         <Row
@@ -358,7 +358,7 @@ function Mcp({ projection, isHost, send }: DetailsProps) {
           </Button>
         </div>
       ) : null}
-      <Heading title={`${servers.length} servers`} />
+      <Heading title={servers.length === 1 ? t("1 server") : t("{count} servers", { count: servers.length })} />
       {servers.length === 0 ? <Empty>No MCP servers.</Empty> : null}
       {servers.map((server) => (
         <Row

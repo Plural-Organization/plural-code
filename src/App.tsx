@@ -538,15 +538,15 @@ function Welcome({
       <div className="drag-region absolute inset-x-0 top-0 h-(--workspace-topbar-height)" />
       <div className="relative flex min-h-full">
       <div className="relative m-auto grid w-full max-w-5xl grid-cols-1 items-center gap-8 px-7 py-8 @xl:grid-cols-[minmax(0,1fr)_minmax(0,17rem)] @4xl:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] @2xl:gap-10">
-        <section className="flex min-w-0 flex-col gap-5">
+        <section className="flex min-w-0 flex-col gap-5 dark:[text-shadow:0_1px_14px_rgb(0_0_0/55%)]">
           <LogoMark className="size-10 text-foreground" />
           <div className="space-y-3">
             <h1 className="text-3xl font-bold leading-[1.05] text-foreground @4xl:text-4xl">
               {t("What are we")}
               <br />
-              <span className="text-muted-foreground">{t("building today?")}</span>
+              <span className="text-foreground/60">{t("building today?")}</span>
             </h1>
-            <p className="max-w-[44ch] text-sm leading-relaxed text-muted-foreground">{t("Open a project to host a session, or join one with the link a teammate sent. Everyone prompts the same agent.")}</p>
+            <p className="max-w-[44ch] text-sm leading-relaxed text-pretty text-foreground/80">{t("Open a project to host a session, or join one with the link a teammate sent. Everyone prompts the same agent.")}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button size="lg" className="no-drag h-10 rounded-xl px-5" onClick={onOpenFolder}>
@@ -558,18 +558,18 @@ function Welcome({
           </div>
           {recent.length > 0 ? (
             <div className="flex min-w-0 flex-col gap-1">
-              <p className="text-xs font-medium text-muted-foreground">{t("Continue where you left off")}</p>
+              <p className="text-xs font-medium text-foreground/70">{t("Continue where you left off")}</p>
               {recent.map((item) => (
                 <button
                   key={item.room}
                   type="button"
                   onClick={() => onOpen(item.folder, item.room)}
-                  className="group flex min-w-0 items-center gap-3 rounded-xl px-2 py-2 text-left transition hover:bg-accent"
+                  className="group flex min-w-0 items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors duration-150 outline-none hover:bg-foreground/8 focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <Avatar name={item.room} className="size-7" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm">{item.title}</span>
-                    <span className="block truncate text-2xs text-muted-foreground">
+                    <span className="block truncate text-2xs text-foreground/60">
                       {folderName(item.folder)} · {ago(item.updatedAt) === "now" ? t("just now") : t("{time} ago", { time: ago(item.updatedAt) })}
                     </span>
                   </span>
@@ -580,7 +580,7 @@ function Welcome({
           ) : null}
         </section>
         <aside className="flex min-w-0 flex-col gap-2 self-center">
-          <p className="px-1 text-xs font-medium text-muted-foreground">{t("This computer")}</p>
+          <p className="px-1 text-xs font-medium text-foreground/70">{t("This computer")}</p>
           <div className="flex flex-col divide-y divide-foreground/8 overflow-hidden rounded-2xl bg-card/70 ring-1 ring-foreground/10 shadow-[inset_0_1px_1px_rgb(255_255_255/8%),0_20px_50px_-20px_rgb(0_0_0/60%)] backdrop-blur-xl">
             <StatusRow
               icon={agent ? <ProviderLogo id={agent.id} label={agent.label} size={28} /> : <BotIcon className="size-5" />}
