@@ -108,7 +108,7 @@ function Field({ id, label, hint, error, children }: { id: string; label: string
 function Problem({ failure, onSignedIn }: { failure: TeamFailure; onSignedIn: () => void }) {
   if (failure.problem === "signin") {
     return (
-      <div className="join-preview flex flex-col gap-3 rounded-2xl bg-foreground/[0.035] p-3 ring-1 ring-foreground/8">
+      <div className="join-preview flex flex-col gap-3 rounded-xl bg-foreground/[0.035] p-3 ring-1 ring-foreground/8">
         <p className="text-xs leading-relaxed text-foreground">{problemText(failure)}</p>
         <AccountCard
           account={null}
@@ -139,7 +139,7 @@ function Segmented<T extends string>({ value, options, onChange }: { value: T; o
             aria-pressed={value === option.value}
             onClick={() => onChange(option.value)}
             className={cn(
-              "flex h-8 items-center justify-center gap-1.5 rounded-[10px] text-xs outline-none transition-[background-color,color,box-shadow] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] focus-visible:ring-2 focus-visible:ring-ring",
+              "flex h-8 items-center justify-center gap-1.5 rounded-lg text-xs outline-none transition-[background-color,color,box-shadow] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] focus-visible:ring-2 focus-visible:ring-ring",
               value === option.value ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
             )}
           >
@@ -437,7 +437,7 @@ type Invite = { code: string; command: string; permanent: boolean };
 
 function InviteCard({ invite }: { invite: Invite }) {
   return (
-    <div className="join-preview flex flex-col gap-2 rounded-2xl bg-foreground/[0.035] p-3 ring-1 ring-foreground/8">
+    <div className="join-preview flex flex-col gap-2 rounded-xl bg-foreground/[0.035] p-3 ring-1 ring-foreground/8">
       <div className="flex items-center gap-2">
         <code className="min-w-0 flex-1 truncate font-mono text-base font-semibold tracking-[0.08em] text-foreground select-all">{invite.code}</code>
         <CopyButton text={invite.code} label={t("Copy the invite code")} />

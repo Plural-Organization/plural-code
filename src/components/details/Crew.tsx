@@ -100,7 +100,7 @@ export function CrewStage({ agents, items }: { agents: { name: string; descripti
   if (crew.length === 0) return null;
   const working = crew.filter((member) => member.mood === "working").length;
   return (
-    <div className="relative mb-4 overflow-hidden rounded-2xl bg-[radial-gradient(120%_90%_at_50%_0%,color-mix(in_srgb,var(--primary)_18%,transparent),transparent_70%)] ring-1 ring-foreground/10">
+    <div className="relative mb-4 overflow-hidden rounded-xl bg-[radial-gradient(120%_90%_at_50%_0%,color-mix(in_srgb,var(--primary)_18%,transparent),transparent_70%)] ring-1 ring-foreground/10">
       <div className="pixel-grid opacity-60" />
       <div className="relative flex items-center justify-between px-3 pt-2.5">
         <span className="text-2xs font-medium tracking-[0.16em] text-muted-foreground uppercase">Crew</span>

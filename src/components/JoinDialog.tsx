@@ -140,7 +140,7 @@ export function JoinDialog({
                 </button>
               ) : null}
             </div>
-            {touched && read !== null && "error" in read ? <p className="text-xs text-destructive-foreground">{read.error}</p> : <p className="text-2xs text-muted-foreground">Works with wss:// links, plrl.host links and “plural join …”.</p>}
+            {touched && read !== null && "error" in read ? <p className="text-xs text-destructive-foreground">{read.error}</p> : <p className="text-2xs text-muted-foreground">{t("Works with wss:// links, plrl.host links and “plural join …”.")}</p>}
           </form>
 
           {read !== null && "ok" in read ? <Preview read={read.ok} /> : <EmptyPreview />}
@@ -181,7 +181,7 @@ function Preview({ read }: { read: ReadLink }) {
   const access = ACCESS[read.access];
   const Icon = access.icon;
   return (
-    <div key={read.link.room} className="join-preview flex items-center gap-3 rounded-2xl bg-foreground/[0.035] p-3 ring-1 ring-foreground/8">
+    <div key={read.link.room} className="join-preview flex min-h-[4.25rem] items-center gap-3 rounded-xl bg-foreground/[0.035] p-3 ring-1 ring-foreground/8">
       <span className="relative">
         <Avatar name={read.link.room} className="size-10" />
         <span className="absolute -end-1 -bottom-1 flex size-5 items-center justify-center rounded-full bg-popover text-foreground ring-2 ring-background">
@@ -190,11 +190,11 @@ function Preview({ read }: { read: ReadLink }) {
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium">
-          {access.title} <span className="font-normal text-muted-foreground">· {access.note}</span>
+          {t(access.title)} <span className="font-normal text-muted-foreground">· {t(access.note)}</span>
         </p>
         <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-2xs text-muted-foreground">
           {read.reach === "relay" ? <GlobeIcon className="size-3 shrink-0" /> : <WifiIcon className="size-3 shrink-0" />}
-          <span className="truncate">{read.reach === "relay" ? `Through ${read.where}` : read.reach === "here" ? `On this computer, ${read.where}` : `On your network, ${read.where}`}</span>
+          <span className="truncate">{read.reach === "relay" ? t("Through {where}", { where: read.where }) : read.reach === "here" ? t("On this computer, {where}", { where: read.where }) : t("On your network, {where}", { where: read.where })}</span>
         </p>
         <p className="mt-0.5 truncate font-mono text-3xs text-muted-foreground/70">{read.link.room}</p>
       </div>
@@ -202,14 +202,14 @@ function Preview({ read }: { read: ReadLink }) {
   );
 }
 
+/** Before a link reads: says what shows here, in the preview's own footprint so nothing jumps. */
 function EmptyPreview() {
   return (
-    <div className="flex items-center gap-3 rounded-2xl border border-dashed border-foreground/10 p-3">
-      <span className="size-10 shrink-0 rounded-full bg-foreground/[0.05]" />
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <span className="h-2.5 w-28 rounded-full bg-foreground/[0.07]" />
-        <span className="h-2 w-40 rounded-full bg-foreground/[0.05]" />
-      </div>
+    <div className="flex min-h-[4.25rem] items-center gap-3 rounded-xl border border-dashed border-foreground/10 p-3 text-muted-foreground">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-foreground/[0.05]">
+        <LinkIcon className="size-4" />
+      </span>
+      <p className="min-w-0 flex-1 text-xs leading-relaxed text-pretty">{t("Paste a link to see whose session it is and what you can do there.")}</p>
     </div>
   );
 }

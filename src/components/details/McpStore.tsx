@@ -84,7 +84,7 @@ export function McpStore({ open, onOpenChange, servers, send }: { open: boolean;
                 {CONNECTORS.filter((item) => category === "All" || item.category === category).map((connector) => {
                   const done = installed.has(serverName(connector.name));
                   return (
-                    <div key={connector.id} className="flex min-w-0 items-start gap-3 rounded-2xl bg-foreground/[0.03] p-3 ring-1 ring-foreground/8">
+                    <div key={connector.id} className="flex min-w-0 items-start gap-3 rounded-xl bg-foreground/[0.03] p-3 ring-1 ring-foreground/8">
                       <Mark connector={connector} />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium">{connector.name}</p>
