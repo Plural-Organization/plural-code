@@ -6,7 +6,7 @@ import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from "node
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { safeStorage } from "electron";
-import { hostCommand } from "../../tui/src/host-process";
+import { hostCommand } from "../packages/engine/src/host-process";
 
 export interface TelegramStatus {
   state: "off" | "starting" | "on" | "error";

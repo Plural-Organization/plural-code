@@ -11,7 +11,7 @@
     "isolatedModules": true,
     "resolveJsonModule": true,
     "types": ["node"],
-    "paths": { "~/*": ["./src/*"], "@plural/client": ["../client/src/index.ts"] }
+    "paths": { "~/*": ["./src/*"], "@plural/client": ["./packages/client/src/index.ts"] }
   },
-  "include": ["src", "electron"]
+  "include": ["src", "electron", "packages/client/src", "packages/engine/src"]
 }

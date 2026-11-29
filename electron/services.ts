@@ -1,7 +1,7 @@
 // What the app asks Plural's engine (`plural-host`) for, outside a session: is it installed, which
 // account this computer is linked to, which AI providers it can use and what each still needs.
 import { spawn, type ChildProcess } from "node:child_process";
-import { hostCommand } from "../../tui/src/host-process";
+import { hostCommand } from "../packages/engine/src/host-process";
 
 export interface RunResult {
   code: number | null;

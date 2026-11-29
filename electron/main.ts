@@ -17,9 +17,9 @@ const DEV_URL = process.env["PLURAL_GUI_DEV_URL"];
 // Opened from the Dock, the app gets launchd's short PATH; the installer puts plural-host here.
 const extra = [join(homedir(), ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin"];
 process.env["PATH"] = [...(process.env["PATH"] ?? "").split(":").filter(Boolean), ...extra.filter((dir) => !(process.env["PATH"] ?? "").includes(dir))].join(":");
-// Run from the repository, the app uses the repository's own host, which has the newest parts
-// (the chat bridge, the running-rooms list the bridge reads); installed, it uses plural-host.
-const repoHost = join(__dirname, "..", "..", ".venv", "bin", "plural-host");
+// While developing next to a Plural checkout (PLURAL_REPO, or ../Plural), the app uses that
+// checkout's engine, which has the newest protocol; installed, it uses plural-host from PATH.
+const repoHost = join(process.env["PLURAL_REPO"] ?? join(__dirname, "..", "..", "Plural"), ".venv", "bin", "plural-host");
 if (!process.env["PLURAL_HOST_CMD"] && existsSync(repoHost)) process.env["PLURAL_HOST_CMD"] = repoHost;
 const hosts = new Hosts();
 let main: BrowserWindow | null = null;

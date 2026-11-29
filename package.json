@@ -1,9 +1,9 @@
 {
-  "name": "plural-gui",
+  "name": "plural-code",
   "productName": "Plural",
   "version": "0.2.30",
   "private": true,
-  "description": "Plural desktop app",
+  "description": "Plural Code: the desktop app for Plural's shared coding-agent sessions",
   "type": "module",
   "main": "dist-electron/main.cjs",
   "scripts": {
@@ -11,7 +11,8 @@
     "build": "vite build && node scripts/build-electron.mjs",
     "start": "npm run build && electron .",
     "typecheck": "tsc --noEmit",
-    "dist:mac": "npm run build && electron-builder --mac"
+    "dist:mac": "npm run build && electron-builder --mac",
+    "sync": "node scripts/sync.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.0.0",

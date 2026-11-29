@@ -1,0 +1,5053 @@
+{
+  "$defs": {
+    "AccessDecision": {
+      "enum": [
+        "granted",
+        "denied"
+      ],
+      "type": "string"
+    },
+    "AccessRequestView": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "participant_id": {
+          "type": "string"
+        },
+        "requested_at": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "participant_id",
+        "name",
+        "note",
+        "requested_at"
+      ],
+      "type": "object"
+    },
+    "AccessRequested": {
+      "properties": {
+        "request": {
+          "$ref": "#/$defs/AccessRequestView"
+        },
+        "type": {
+          "const": "access.requested",
+          "default": "access.requested",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "request"
+      ],
+      "type": "object"
+    },
+    "AccessResolved": {
+      "properties": {
+        "decided_by": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "decision": {
+          "$ref": "#/$defs/AccessDecision"
+        },
+        "participant_id": {
+          "type": "string"
+        },
+        "type": {
+          "const": "access.resolved",
+          "default": "access.resolved",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "participant_id",
+        "decision",
+        "decided_by"
+      ],
+      "type": "object"
+    },
+    "AdmissionChanged": {
+      "properties": {
+        "mode": {
+          "$ref": "#/$defs/AdmissionMode"
+        },
+        "type": {
+          "const": "link.admission_changed",
+          "default": "link.admission_changed",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "mode"
+      ],
+      "type": "object"
+    },
+    "AdmissionMode": {
+      "enum": [
+        "approve",
+        "open"
+      ],
+      "type": "string"
+    },
+    "AgentChanged": {
+      "properties": {
+        "agent": {
+          "type": "string"
+        },
+        "fast": {
+          "default": "",
+          "type": "string"
+        },
+        "type": {
+          "const": "agent.changed",
+          "default": "agent.changed",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "agent",
+        "fast"
+      ],
+      "type": "object"
+    },
+    "AgentView": {
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "enabled": {
+          "default": true,
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "read_only": {
+          "default": true,
+          "type": "boolean"
+        },
+        "role": {
+          "type": "string"
+        },
+        "scope": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SkillScope"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "tools": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "role",
+        "tools",
+        "scope",
+        "read_only",
+        "enabled"
+      ],
+      "type": "object"
+    },
+    "AgentsChanged": {
+      "properties": {
+        "agents": {
+          "items": {
+            "$ref": "#/$defs/AgentView"
+          },
+          "type": "array"
+        },
+        "type": {
+          "const": "agents.changed",
+          "default": "agents.changed",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "agents"
+      ],
+      "type": "object"
+    },
+    "ApprovalDecision": {
+      "enum": [
+        "once",
+        "always",
+        "reject",
+        "block",
+        "read",
+        "write"
+      ],
+      "type": "string"
+    },
+    "ApprovalRequested": {
+      "properties": {
+        "approval": {
+          "$ref": "#/$defs/ApprovalView"
+        },
+        "type": {
+          "const": "approval.requested",
+          "default": "approval.requested",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "approval"
+      ],
+      "type": "object"
+    },
+    "ApprovalResolved": {
+      "properties": {
+        "approval_id": {
+          "type": "string"
+        },
+        "decision": {
+          "$ref": "#/$defs/ApprovalDecision"
+        },
+        "resolved_by": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "type": {
+          "const": "approval.resolved",
+          "default": "approval.resolved",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "approval_id",
+        "decision",
+        "resolved_by"
+      ],
+      "type": "object"
+    },
+    "ApprovalView": {
+      "properties": {
+        "call": {
+          "$ref": "#/$defs/ToolCallView"
+        },
+        "folder": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FolderAccess"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "id": {
+          "type": "string"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "suggested_patterns": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "timeout_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "warnings": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "call",
+        "provenance",
+        "timeout_at",
+        "suggested_patterns",
+        "warnings",
+        "folder"
+      ],
+      "type": "object"
+    },
+    "AskKind": {
+      "enum": [
+        "confirm",
+        "select",
+        "input"
+      ],
+      "type": "string"
+    },
+    "AttachmentAdded": {
+      "properties": {
+        "attachment": {
+          "$ref": "#/$defs/AttachmentMeta"
+        },
+        "type": {
+          "const": "attachment.added",
+          "default": "attachment.added",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "attachment"
+      ],
+      "type": "object"
+    },
+    "AttachmentData": {
+      "description": "The picture of a board image, sent only to the person who asked for it.",
+      "properties": {
+        "attachment_id": {
+          "type": "string"
+        },
+        "content_b64": {
+          "type": "string"
+        },
+        "media_type": {
+          "type": "string"
+        },
+        "type": {
+          "const": "attachment.data",
+          "default": "attachment.data",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "attachment_id",
+        "media_type",
+        "content_b64"
+      ],
+      "type": "object"
+    },
+    "AttachmentMeta": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "owner_id": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "size": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "size",
+        "sha256",
+        "owner_id"
+      ],
+      "type": "object"
+    },
+    "BoardCleared": {
+      "description": "The board lost every mark, or only the marks of author_id when it is set.",
+      "properties": {
+        "author_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "by": {
+          "type": "string"
+        },
+        "type": {
+          "const": "board.cleared",
+          "default": "board.cleared",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "by",
+        "author_id"
+      ],
+      "type": "object"
+    },
+    "BoardCursor": {
+      "description": "Where someone points on the board or the site preview; with ink, the pen draws.",
+      "properties": {
+        "color": {
+          "anyOf": [
+            {
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "ink": {
+          "default": false,
+          "type": "boolean"
+        },
+        "surface": {
+          "$ref": "#/$defs/CursorSurface",
+          "default": "board"
+        },
+        "width": {
+          "anyOf": [
+            {
+              "maximum": 40,
+              "minimum": 0.5,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "x": {
+          "maximum": 20,
+          "minimum": -20,
+          "type": "number"
+        },
+        "y": {
+          "maximum": 20,
+          "minimum": -20,
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "surface",
+        "ink",
+        "color",
+        "width"
+      ],
+      "type": "object"
+    },
+    "BoardErased": {
+      "properties": {
+        "stroke_id": {
+          "type": "string"
+        },
+        "type": {
+          "const": "board.erased",
+          "default": "board.erased",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "stroke_id"
+      ],
+      "type": "object"
+    },
+    "BoardMoved": {
+      "properties": {
+        "points": {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "stroke_id": {
+          "type": "string"
+        },
+        "type": {
+          "const": "board.moved",
+          "default": "board.moved",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "stroke_id",
+        "points"
+      ],
+      "type": "object"
+    },
+    "BoardOpened": {
+      "properties": {
+        "by": {
+          "type": "string"
+        },
+        "open": {
+          "type": "boolean"
+        },
+        "type": {
+          "const": "board.opened",
+          "default": "board.opened",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "open",
+        "by"
+      ],
+      "type": "object"
+    },
+    "BoardShape": {
+      "enum": [
+        "pen",
+        "line",
+        "arrow",
+        "rect",
+        "ellipse",
+        "text",
+        "image",
+        "erase"
+      ],
+      "type": "string"
+    },
+    "BoardStroke": {
+      "description": "One mark on the shared board; points are x0, y0, x1, y1, \u2026 in board units.\n\nA pen keeps every point, a shape or an image its two corners, a text the point it starts at.\nAn image names the attachment that holds its picture.",
+      "properties": {
+        "author_id": {
+          "type": "string"
+        },
+        "color": {
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "image": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "kind": {
+          "$ref": "#/$defs/BoardShape",
+          "default": "pen"
+        },
+        "points": {
+          "items": {
+            "maximum": 20,
+            "minimum": -20,
+            "type": "number"
+          },
+          "maxItems": 4000,
+          "minItems": 2,
+          "type": "array"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "width": {
+          "maximum": 40,
+          "minimum": 0.5,
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "author_id",
+        "kind",
+        "color",
+        "width",
+        "points",
+        "text",
+        "image"
+      ],
+      "type": "object"
+    },
+    "BoardStroked": {
+      "properties": {
+        "stroke": {
+          "$ref": "#/$defs/BoardStroke"
+        },
+        "type": {
+          "const": "board.stroked",
+          "default": "board.stroked",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "stroke"
+      ],
+      "type": "object"
+    },
+    "BoardView": {
+      "properties": {
+        "open": {
+          "default": false,
+          "type": "boolean"
+        },
+        "strokes": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/BoardStroke"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "open",
+        "strokes"
+      ],
+      "type": "object"
+    },
+    "BriefingDecision": {
+      "enum": [
+        "granted",
+        "denied"
+      ],
+      "type": "string"
+    },
+    "BriefingDelivered": {
+      "properties": {
+        "as_of_seq": {
+          "default": 0,
+          "type": "integer"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "request_id": {
+          "type": "string"
+        },
+        "text": {
+          "default": "",
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "type": {
+          "const": "briefing.delivered",
+          "default": "briefing.delivered",
+          "type": "string"
+        },
+        "update": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "request_id",
+        "to",
+        "text",
+        "as_of_seq",
+        "update",
+        "error"
+      ],
+      "type": "object"
+    },
+    "BriefingImportView": {
+      "properties": {
+        "as_of_seq": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "chars": {
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "source",
+        "as_of_seq",
+        "chars",
+        "at"
+      ],
+      "type": "object"
+    },
+    "BriefingImported": {
+      "properties": {
+        "item": {
+          "$ref": "#/$defs/BriefingImportView"
+        },
+        "text": {
+          "type": "string"
+        },
+        "type": {
+          "const": "briefing.imported",
+          "default": "briefing.imported",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "item",
+        "text"
+      ],
+      "type": "object"
+    },
+    "BriefingRequestView": {
+      "properties": {
+        "focus": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "participant_id": {
+          "type": "string"
+        },
+        "requested_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "update": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "participant_id",
+        "name",
+        "focus",
+        "update",
+        "requested_at"
+      ],
+      "type": "object"
+    },
+    "BriefingRequested": {
+      "properties": {
+        "request": {
+          "$ref": "#/$defs/BriefingRequestView"
+        },
+        "type": {
+          "const": "briefing.requested",
+          "default": "briefing.requested",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "request"
+      ],
+      "type": "object"
+    },
+    "BriefingResolved": {
+      "properties": {
+        "decided_by": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "decision": {
+          "$ref": "#/$defs/BriefingDecision"
+        },
+        "participant_id": {
+          "type": "string"
+        },
+        "request_id": {
+          "type": "string"
+        },
+        "type": {
+          "const": "briefing.resolved",
+          "default": "briefing.resolved",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "request_id",
+        "participant_id",
+        "decision",
+        "decided_by"
+      ],
+      "type": "object"
+    },
+    "BriefingSharing": {
+      "enum": [
+        "off",
+        "ask",
+        "team"
+      ],
+      "type": "string"
+    },
+    "BriefingSharingChanged": {
+      "properties": {
+        "mode": {
+          "$ref": "#/$defs/BriefingSharing"
+        },
+        "type": {
+          "const": "briefing.sharing_changed",
+          "default": "briefing.sharing_changed",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "mode"
+      ],
+      "type": "object"
+    },
+    "ChatEntry": {
+      "properties": {
+        "agent_sees": {
+          "default": false,
+          "type": "boolean"
+        },
+        "author_id": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "mentions": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "text": {
+          "type": "string"
+        },
+        "to": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "ts": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "author_id",
+        "text",
+        "ts",
+        "to",
+        "mentions",
+        "agent_sees"
+      ],
+      "type": "object"
+    },
+    "ChatMode": {
+      "description": "Which messages the agent answers. mention: only those that tag @plrl, it reads the rest of\nthe room's chat as context; all: every message, /team writes to people only.",
+      "enum": [
+        "mention",
+        "all"
+      ],
+      "type": "string"
+    },
+    "ChatModeChanged": {
+      "properties": {
+        "mode": {
+          "$ref": "#/$defs/ChatMode"
+        },
+        "type": {
+          "const": "session.chat_mode_changed",
+          "default": "session.chat_mode_changed",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "mode"
+      ],
+      "type": "object"
+    },
+    "ChatPosted": {
+      "properties": {
+        "agent_sees": {
+          "default": false,
+          "type": "boolean"
+        },
+        "author_id": {
+          "type": "string"
+        },
+        "mentions": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "message_id": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "to": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "type": {
+          "const": "chat.posted",
+          "default": "chat.posted",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "message_id",
+        "author_id",
+        "text",
+        "to",
+        "mentions",
+        "agent_sees"
+      ],
+      "type": "object"
+    },
+    "CommandInvoked": {
+      "properties": {
+        "args": {
+          "type": "string"
+        },
+        "command": {
+          "type": "string"
+        },
+        "invoker_id": {
+          "type": "string"
+        },
+        "type": {
+          "const": "command.invoked",
+          "default": "command.invoked",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "command",
+        "args",
+        "invoker_id"
+      ],
+      "type": "object"
+    },
+    "CommandReplied": {
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "invoker_id": {
+          "type": "string"
+        },
+        "ok": {
+          "default": true,
+          "type": "boolean"
+        },
+        "text": {
+          "type": "string"
+        },
+        "type": {
+          "const": "command.replied",
+          "default": "command.replied",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "command",
+        "invoker_id",
+        "text",
+        "ok"
+      ],
+      "type": "object"
+    },
+    "ContextCompacted": {
+      "properties": {
+        "kept_from": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "tokens_before": {
+          "type": "integer"
+        },
+        "type": {
+          "const": "context.compacted",
+          "default": "context.compacted",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "run_id",
+        "summary",
+        "tokens_before",
+        "kept_from"
+      ],
+      "type": "object"
+    },
+    "ContextCompacting": {
+      "properties": {
+        "run_id": {
+          "type": "string"
+        },
+        "tokens_before": {
+          "type": "integer"
+        },
+        "type": {
+          "const": "context.compacting",
+          "default": "context.compacting",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "run_id",
+        "tokens_before"
+      ],
+      "type": "object"
+    },
+    "ContextPart": {
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/ContextPartKind"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "tokens": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind",
+        "tokens",
+        "name"
+      ],
+      "type": "object"
+    },
+    "ContextPartKind": {
+      "enum": [
+        "system",
+        "tool_rules",
+        "environment",
+        "project_notes",
+        "skills",
+        "agents",
+        "plugins",
+        "tools",
+        "messages",
+        "tool_results",
+        "summary",
+        "notes"
+      ],
+      "type": "string"
+    },
+    "ContextUsage": {
+      "properties": {
+        "context": {
+          "$ref": "#/$defs/ContextView"
+        },
+        "type": {
+          "const": "context.usage",
+          "default": "context.usage",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "context"
+      ],
+      "type": "object"
+    },
+    "ContextView": {
+      "properties": {
+        "compact_at": {
+          "type": "number"
+        },
+        "hit": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "parts": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ContextPart"
+          },
+          "type": "array"
+        },
+        "tokens": {
+          "type": "integer"
+        },
+        "window": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "tokens",
+        "window",
+        "compact_at",
+        "parts",
+        "hit"
+      ],
+      "type": "object"
+    },
+    "CursorSurface": {
+      "enum": [
+        "board",
+        "preview"
+      ],
+      "type": "string"
+    },
+    "DelegationAccepted": {
+      "properties": {
+        "delegation_id": {
+          "type": "string"
+        },
+        "type": {
+          "const": "delegation.accepted",
+          "default": "delegation.accepted",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "delegation_id"
+      ],
+      "type": "object"
+    },
+    "DelegationFinished": {
+      "description": "The task is over. The report itself goes to the agent as the tool's result.",
+      "properties": {
+        "delegation_id": {
+          "type": "string"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "outcome": {
+          "$ref": "#/$defs/DelegationOutcome"
+        },
+        "to": {
+          "type": "string"
+        },
+        "type": {
+          "const": "delegation.finished",
+          "default": "delegation.finished",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "delegation_id",
+        "to",
+        "outcome",
+        "error"
+      ],
+      "type": "object"
+    },
+    "DelegationOutcome": {
+      "enum": [
+        "done",
+        "declined",
+        "failed",
+        "cancelled",
+        "expired"
+      ],
+      "type": "string"
+    },
+    "DelegationRequested": {
+      "properties": {
+        "delegation": {
+          "$ref": "#/$defs/DelegationView"
+        },
+        "type": {
+          "const": "delegation.requested",
+          "default": "delegation.requested",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "delegation"
+      ],
+      "type": "object"
+    },
+    "DelegationStatus": {
+      "enum": [
+        "waiting",
+        "working"
+      ],
+      "type": "string"
+    },
+    "DelegationView": {
+      "description": "A task the host's agent handed to a teammate's agent, until it comes back.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "requested_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/DelegationStatus",
+          "default": "waiting"
+        },
+        "task": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "to",
+        "task",
+        "status",
+        "requested_at"
+      ],
+      "type": "object"
+    },
+    "Delivery": {
+      "enum": [
+        "now",
+        "steer",
+        "follow_up"
+      ],
+      "type": "string"
+    },
+    "DequeueReason": {
+      "enum": [
+        "delivered",
+        "cancelled",
+        "dropped"
+      ],
+      "type": "string"
+    },
+    "EntryKind": {
+      "enum": [
+        "prompt",
+        "assistant",
+        "tool",
+        "compaction"
+      ],
+      "type": "string"
+    },
+    "Envelope": {
+      "properties": {
+        "actor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/Kind"
+        },
+        "ok": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "payload": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object"
+        },
+        "re": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "room": {
+          "type": "string"
+        },
+        "seq": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "to": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "token": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "ts": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "v": {
+          "default": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "kind",
+        "type",
+        "room",
+        "ts",
+        "actor",
+        "seq",
+        "to",
+        "token",
+        "re",
+        "ok",
+        "error",
+        "payload"
+      ],
+      "type": "object"
+    },
+    "ErrorCode": {
+      "enum": [
+        "unauthorized",
+        "forbidden",
+        "invalid",
+        "conflict",
+        "not_found",
+        "rate_limited",
+        "version_mismatch",
+        "internal"
+      ],
+      "type": "string"
+    },
+    "ErrorInfo": {
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/ErrorCode"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "type": "object"
+    },
+    "ErrorRaised": {
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/ErrorCode"
+        },
+        "message": {
+          "type": "string"
+        },
+        "type": {
+          "const": "error",
+          "default": "error",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "code",
+        "message"
+      ],
+      "type": "object"
+    },
+    "EventRecord": {
+      "properties": {
+        "actor_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "event": {
+          "discriminator": {
+            "mapping": {
+              "access.requested": "#/$defs/AccessRequested",
+              "access.resolved": "#/$defs/AccessResolved",
+              "agent.changed": "#/$defs/AgentChanged",
+              "agents.changed": "#/$defs/AgentsChanged",
+              "approval.requested": "#/$defs/ApprovalRequested",
+              "approval.resolved": "#/$defs/ApprovalResolved",
+              "attachment.added": "#/$defs/AttachmentAdded",
+              "attachment.data": "#/$defs/AttachmentData",
+              "board.cleared": "#/$defs/BoardCleared",
+              "board.erased": "#/$defs/BoardErased",
+              "board.moved": "#/$defs/BoardMoved",
+              "board.opened": "#/$defs/BoardOpened",
+              "board.stroked": "#/$defs/BoardStroked",
+              "briefing.delivered": "#/$defs/BriefingDelivered",
+              "briefing.imported": "#/$defs/BriefingImported",
+              "briefing.requested": "#/$defs/BriefingRequested",
+              "briefing.resolved": "#/$defs/BriefingResolved",
+              "briefing.sharing_changed": "#/$defs/BriefingSharingChanged",
+              "chat.posted": "#/$defs/ChatPosted",
+              "command.invoked": "#/$defs/CommandInvoked",
+              "command.replied": "#/$defs/CommandReplied",
+              "context.compacted": "#/$defs/ContextCompacted",
+              "context.compacting": "#/$defs/ContextCompacting",
+              "context.usage": "#/$defs/ContextUsage",
+              "delegation.accepted": "#/$defs/DelegationAccepted",
+              "delegation.finished": "#/$defs/DelegationFinished",
+              "delegation.requested": "#/$defs/DelegationRequested",
+              "error": "#/$defs/ErrorRaised",
+              "helper.changed": "#/$defs/HelperChanged",
+              "import.link": "#/$defs/ImportLinkShown",
+              "invite.created": "#/$defs/InviteCreated",
+              "join.requested": "#/$defs/JoinRequested",
+              "join.resolved": "#/$defs/JoinResolved",
+              "link.admission_changed": "#/$defs/AdmissionChanged",
+              "mcp.changed": "#/$defs/McpChanged",
+              "message.delta": "#/$defs/MessageDelta",
+              "message.ended": "#/$defs/MessageEnded",
+              "message.started": "#/$defs/MessageStarted",
+              "participant.cursor": "#/$defs/ParticipantCursor",
+              "participant.joined": "#/$defs/ParticipantJoined",
+              "participant.left": "#/$defs/ParticipantLeft",
+              "participant.revoked": "#/$defs/ParticipantRevoked",
+              "participant.role_changed": "#/$defs/ParticipantRoleChanged",
+              "participant.selected": "#/$defs/ParticipantSelected",
+              "participant.typing": "#/$defs/ParticipantTyping",
+              "peer.answered": "#/$defs/PeerAnswered",
+              "peer.asked": "#/$defs/PeerAsked",
+              "peer.resolved": "#/$defs/PeerResolved",
+              "plugin.asked": "#/$defs/PluginAsked",
+              "plugin.context": "#/$defs/PluginContextAdded",
+              "plugin.line": "#/$defs/PluginLineSet",
+              "plugin.notified": "#/$defs/PluginNotified",
+              "plugin.shown": "#/$defs/PluginShown",
+              "plugins.changed": "#/$defs/PluginsChanged",
+              "policy.rule_added": "#/$defs/PolicyRuleAdded",
+              "policy.rule_removed": "#/$defs/PolicyRuleRemoved",
+              "preview.changed": "#/$defs/PreviewChanged",
+              "preview.opened": "#/$defs/PreviewOpened",
+              "prompt.accepted": "#/$defs/PromptAccepted",
+              "prompt.dequeued": "#/$defs/PromptDequeued",
+              "proposal.approved": "#/$defs/ProposalApproved",
+              "proposal.created": "#/$defs/ProposalCreated",
+              "proposal.rejected": "#/$defs/ProposalRejected",
+              "question.answered": "#/$defs/QuestionAnswered",
+              "question.asked": "#/$defs/QuestionAsked",
+              "run.ended": "#/$defs/RunEnded",
+              "run.started": "#/$defs/RunStarted",
+              "session.chat_mode_changed": "#/$defs/ChatModeChanged",
+              "session.forked": "#/$defs/SessionForked",
+              "session.guest_agent_changed": "#/$defs/GuestAgentChanged",
+              "session.pending": "#/$defs/JoinPending",
+              "session.permission_mode_changed": "#/$defs/PermissionModeChanged",
+              "session.prompt_mode_changed": "#/$defs/PromptModeChanged",
+              "session.refused": "#/$defs/JoinRefused",
+              "session.snapshot": "#/$defs/SessionSnapshot",
+              "session.switch": "#/$defs/SessionSwitch",
+              "session.welcome": "#/$defs/SessionWelcome",
+              "skills.changed": "#/$defs/SkillsChanged",
+              "skills.found": "#/$defs/SkillsFound",
+              "tool.ended": "#/$defs/ToolEnded",
+              "tool.output": "#/$defs/ToolOutput",
+              "tool.started": "#/$defs/ToolStarted",
+              "tools.loaded": "#/$defs/ToolsLoaded",
+              "trace.found": "#/$defs/TraceFound",
+              "usage.recorded": "#/$defs/UsageRecorded"
+            },
+            "propertyName": "type"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ParticipantJoined"
+            },
+            {
+              "$ref": "#/$defs/ParticipantLeft"
+            },
+            {
+              "$ref": "#/$defs/ParticipantRoleChanged"
+            },
+            {
+              "$ref": "#/$defs/ParticipantRevoked"
+            },
+            {
+              "$ref": "#/$defs/PromptModeChanged"
+            },
+            {
+              "$ref": "#/$defs/GuestAgentChanged"
+            },
+            {
+              "$ref": "#/$defs/PermissionModeChanged"
+            },
+            {
+              "$ref": "#/$defs/ChatModeChanged"
+            },
+            {
+              "$ref": "#/$defs/SkillsChanged"
+            },
+            {
+              "$ref": "#/$defs/SkillsFound"
+            },
+            {
+              "$ref": "#/$defs/TraceFound"
+            },
+            {
+              "$ref": "#/$defs/AgentChanged"
+            },
+            {
+              "$ref": "#/$defs/AdmissionChanged"
+            },
+            {
+              "$ref": "#/$defs/JoinRequested"
+            },
+            {
+              "$ref": "#/$defs/JoinResolved"
+            },
+            {
+              "$ref": "#/$defs/AccessRequested"
+            },
+            {
+              "$ref": "#/$defs/AccessResolved"
+            },
+            {
+              "$ref": "#/$defs/BriefingRequested"
+            },
+            {
+              "$ref": "#/$defs/BriefingResolved"
+            },
+            {
+              "$ref": "#/$defs/BriefingDelivered"
+            },
+            {
+              "$ref": "#/$defs/BriefingSharingChanged"
+            },
+            {
+              "$ref": "#/$defs/BriefingImported"
+            },
+            {
+              "$ref": "#/$defs/JoinPending"
+            },
+            {
+              "$ref": "#/$defs/JoinRefused"
+            },
+            {
+              "$ref": "#/$defs/PromptDequeued"
+            },
+            {
+              "$ref": "#/$defs/ParticipantTyping"
+            },
+            {
+              "$ref": "#/$defs/ParticipantSelected"
+            },
+            {
+              "$ref": "#/$defs/ParticipantCursor"
+            },
+            {
+              "$ref": "#/$defs/BoardOpened"
+            },
+            {
+              "$ref": "#/$defs/BoardStroked"
+            },
+            {
+              "$ref": "#/$defs/BoardMoved"
+            },
+            {
+              "$ref": "#/$defs/AttachmentData"
+            },
+            {
+              "$ref": "#/$defs/PreviewChanged"
+            },
+            {
+              "$ref": "#/$defs/PreviewOpened"
+            },
+            {
+              "$ref": "#/$defs/PluginShown"
+            },
+            {
+              "$ref": "#/$defs/PluginAsked"
+            },
+            {
+              "$ref": "#/$defs/PluginNotified"
+            },
+            {
+              "$ref": "#/$defs/BoardErased"
+            },
+            {
+              "$ref": "#/$defs/BoardCleared"
+            },
+            {
+              "$ref": "#/$defs/ChatPosted"
+            },
+            {
+              "$ref": "#/$defs/ProposalCreated"
+            },
+            {
+              "$ref": "#/$defs/ProposalApproved"
+            },
+            {
+              "$ref": "#/$defs/ProposalRejected"
+            },
+            {
+              "$ref": "#/$defs/PromptAccepted"
+            },
+            {
+              "$ref": "#/$defs/RunStarted"
+            },
+            {
+              "$ref": "#/$defs/RunEnded"
+            },
+            {
+              "$ref": "#/$defs/MessageStarted"
+            },
+            {
+              "$ref": "#/$defs/MessageDelta"
+            },
+            {
+              "$ref": "#/$defs/MessageEnded"
+            },
+            {
+              "$ref": "#/$defs/ContextCompacting"
+            },
+            {
+              "$ref": "#/$defs/SessionForked"
+            },
+            {
+              "$ref": "#/$defs/SessionSwitch"
+            },
+            {
+              "$ref": "#/$defs/ContextCompacted"
+            },
+            {
+              "$ref": "#/$defs/ContextUsage"
+            },
+            {
+              "$ref": "#/$defs/McpChanged"
+            },
+            {
+              "$ref": "#/$defs/UsageRecorded"
+            },
+            {
+              "$ref": "#/$defs/AgentsChanged"
+            },
+            {
+              "$ref": "#/$defs/ToolsLoaded"
+            },
+            {
+              "$ref": "#/$defs/PluginsChanged"
+            },
+            {
+              "$ref": "#/$defs/CommandInvoked"
+            },
+            {
+              "$ref": "#/$defs/CommandReplied"
+            },
+            {
+              "$ref": "#/$defs/PluginLineSet"
+            },
+            {
+              "$ref": "#/$defs/PluginContextAdded"
+            },
+            {
+              "$ref": "#/$defs/ToolStarted"
+            },
+            {
+              "$ref": "#/$defs/ToolOutput"
+            },
+            {
+              "$ref": "#/$defs/ToolEnded"
+            },
+            {
+              "$ref": "#/$defs/ApprovalRequested"
+            },
+            {
+              "$ref": "#/$defs/ApprovalResolved"
+            },
+            {
+              "$ref": "#/$defs/QuestionAsked"
+            },
+            {
+              "$ref": "#/$defs/QuestionAnswered"
+            },
+            {
+              "$ref": "#/$defs/HelperChanged"
+            },
+            {
+              "$ref": "#/$defs/DelegationRequested"
+            },
+            {
+              "$ref": "#/$defs/DelegationAccepted"
+            },
+            {
+              "$ref": "#/$defs/DelegationFinished"
+            },
+            {
+              "$ref": "#/$defs/PeerAsked"
+            },
+            {
+              "$ref": "#/$defs/PeerResolved"
+            },
+            {
+              "$ref": "#/$defs/PeerAnswered"
+            },
+            {
+              "$ref": "#/$defs/PolicyRuleAdded"
+            },
+            {
+              "$ref": "#/$defs/PolicyRuleRemoved"
+            },
+            {
+              "$ref": "#/$defs/AttachmentAdded"
+            },
+            {
+              "$ref": "#/$defs/SessionWelcome"
+            },
+            {
+              "$ref": "#/$defs/SessionSnapshot"
+            },
+            {
+              "$ref": "#/$defs/InviteCreated"
+            },
+            {
+              "$ref": "#/$defs/ImportLinkShown"
+            },
+            {
+              "$ref": "#/$defs/ErrorRaised"
+            }
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "seq": {
+          "type": "integer"
+        },
+        "ts": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "seq",
+        "id",
+        "ts",
+        "actor_id",
+        "event"
+      ],
+      "type": "object"
+    },
+    "FolderAccess": {
+      "description": "A request to reach a folder outside the workspace, put to the host before the call itself.",
+      "properties": {
+        "broad": {
+          "default": false,
+          "type": "boolean"
+        },
+        "folder": {
+          "type": "string"
+        },
+        "write": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "folder",
+        "write",
+        "broad"
+      ],
+      "type": "object"
+    },
+    "GuestAgent": {
+      "description": "Whose AI answers a guest's prompt: the host's agent, or the agent the guest lends.",
+      "enum": [
+        "host",
+        "own"
+      ],
+      "type": "string"
+    },
+    "GuestAgentChanged": {
+      "properties": {
+        "mode": {
+          "$ref": "#/$defs/GuestAgent"
+        },
+        "type": {
+          "const": "session.guest_agent_changed",
+          "default": "session.guest_agent_changed",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "mode"
+      ],
+      "type": "object"
+    },
+    "HelperChanged": {
+      "description": "A participant lends their agent (helper set) or stops lending it (helper None).",
+      "properties": {
+        "helper": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HelperView"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "participant_id": {
+          "type": "string"
+        },
+        "type": {
+          "const": "helper.changed",
+          "default": "helper.changed",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "participant_id",
+        "helper"
+      ],
+      "type": "object"
+    },
+    "HelperView": {
+      "description": "A participant who lends their own agent: the host's agent may hand them a task.",
+      "properties": {
+        "agent": {
+          "maxLength": 60,
+          "minLength": 1,
+          "type": "string"
+        },
+        "participant_id": {
+          "type": "string"
+        },
+        "since": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "participant_id",
+        "agent",
+        "since"
+      ],
+      "type": "object"
+    },
+    "ImportLinkShown": {
+      "properties": {
+        "type": {
+          "const": "import.link",
+          "default": "import.link",
+          "type": "string"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "type",
+        "url"
+      ],
+      "type": "object"
+    },
+    "InviteCreated": {
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "expires_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "link": {
+          "type": "string"
+        },
+        "reusable": {
+          "default": false,
+          "type": "boolean"
+        },
+        "role": {
+          "$ref": "#/$defs/Role"
+        },
+        "type": {
+          "const": "invite.created",
+          "default": "invite.created",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "code",
+        "role",
+        "expires_at",
+        "link",
+        "reusable"
+      ],
+      "type": "object"
+    },
+    "JoinDecision": {
+      "enum": [
+        "allow",
+        "viewer",
+        "deny",
+        "expired",
+        "gone",
+        "revoked"
+      ],
+      "type": "string"
+    },
+    "JoinPending": {
+      "properties": {
+        "type": {
+          "const": "session.pending",
+          "default": "session.pending",
+          "type": "string"
+        },
+        "waiting": {
+          "default": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "waiting"
+      ],
+      "type": "object"
+    },
+    "JoinRefused": {
+      "properties": {
+        "reason": {
+          "type": "string"
+        },
+        "type": {
+          "const": "session.refused",
+          "default": "session.refused",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "JoinRequestView": {
+      "properties": {
+        "client": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "requested_at": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "client",
+        "requested_at"
+      ],
+      "type": "object"
+    },
+    "JoinRequested": {
+      "properties": {
+        "request": {
+          "$ref": "#/$defs/JoinRequestView"
+        },
+        "type": {
+          "const": "join.requested",
+          "default": "join.requested",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "request"
+      ],
+      "type": "object"
+    },
+    "JoinResolved": {
+      "properties": {
+        "decided_by": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "decision": {
+          "$ref": "#/$defs/JoinDecision"
+        },
+        "request_id": {
+          "type": "string"
+        },
+        "type": {
+          "const": "join.resolved",
+          "default": "join.resolved",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "request_id",
+        "decision",
+        "decided_by"
+      ],
+      "type": "object"
+    },
+    "JsonValue": {},
+    "Kind": {
+      "enum": [
+        "cmd",
+        "evt",
+        "ack"
+      ],
+      "type": "string"
+    },
+    "McpChanged": {
+      "properties": {
+        "servers": {
+          "items": {
+            "$ref": "#/$defs/McpServerView"
+          },
+          "type": "array"
+        },
+        "type": {
+          "const": "mcp.changed",
+          "default": "mcp.changed",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "servers"
+      ],
+      "type": "object"
+    },
+    "McpServerView": {
+      "properties": {
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "name": {
+          "type": "string"
+        },
+        "scope": {
+          "$ref": "#/$defs/SkillScope"
+        },
+        "status": {
+          "$ref": "#/$defs/McpStatus"
+        },
+        "tools": {
+          "default": 0,
+          "type": "integer"
+        },
+        "transport": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "transport",
+        "scope",
+        "status",
+        "tools",
+        "error"
+      ],
+      "type": "object"
+    },
+    "McpStatus": {
+      "enum": [
+        "connecting",
+        "ready",
+        "failed",
+        "off"
+      ],
+      "type": "string"
+    },
+    "MessageDelta": {
+      "properties": {
+        "message_id": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "thinking": {
+          "default": false,
+          "type": "boolean"
+        },
+        "type": {
+          "const": "message.delta",
+          "default": "message.delta",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "message_id",
+        "text",
+        "thinking"
+      ],
+      "type": "object"
+    },
+    "MessageEnded": {
+      "properties": {
+        "message_id": {
+          "type": "string"
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "thinking": {
+          "default": "",
+          "type": "string"
+        },
+        "type": {
+          "const": "message.ended",
+          "default": "message.ended",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "run_id",
+        "message_id",
+        "text",
+        "thinking"
+      ],
+      "type": "object"
+    },
+    "MessageStarted": {
+      "properties": {
+        "message_id": {
+          "type": "string"
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "type": {
+          "const": "message.started",
+          "default": "message.started",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "run_id",
+        "message_id"
+      ],
+      "type": "object"
+    },
+    "Origin": {
+      "enum": [
+        "direct",
+        "proposal"
+      ],
+      "type": "string"
+    },
+    "Participant": {
+      "properties": {
+        "connected": {
+          "default": false,
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "role": {
+          "$ref": "#/$defs/Role"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "role",
+        "connected"
+      ],
+      "type": "object"
+    },
+    "ParticipantCursor": {
+      "properties": {
+        "cursor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BoardCursor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "participant_id": {
+          "type": "string"
+        },
+        "type": {
+          "const": "participant.cursor",
+          "default": "participant.cursor",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "participant_id",
+        "cursor"
+      ],
+      "type": "object"
+    },
+    "ParticipantJoined": {
+      "properties": {
+        "participant": {
+          "$ref": "#/$defs/Participant"
+        },
+        "type": {
+          "const": "participant.joined",
+          "default": "participant.joined",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "participant"
+      ],
+      "type": "object"
+    },
+    "ParticipantLeft": {
+      "properties": {
+        "participant_id": {
+          "type": "string"
+        },
+        "type": {
+          "const": "participant.left",
+          "default": "participant.left",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "participant_id"
+      ],
+      "type": "object"
+    },
+    "ParticipantRevoked": {
+      "properties": {
+        "participant_id": {
+          "type": "string"
+        },
+        "type": {
+          "const": "participant.revoked",
+          "default": "participant.revoked",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "participant_id"
+      ],
+      "type": "object"
+    },
+    "ParticipantRoleChanged": {
+      "properties": {
+        "participant_id": {
+          "type": "string"
+        },
+        "role": {
+          "$ref": "#/$defs/Role"
+        },
+        "type": {
+          "const": "participant.role_changed",
+          "default": "participant.role_changed",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "participant_id",
+        "role"
+      ],
+      "type": "object"
+    },
+    "ParticipantSelected": {
+      "properties": {
+        "participant_id": {
+          "type": "string"
+        },
+        "selection": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextSelection"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "type": {
+          "const": "participant.selected",
+          "default": "participant.selected",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "participant_id",
+        "selection"
+      ],
+      "type": "object"
+    },
+    "ParticipantTyping": {
+      "properties": {
+        "participant_id": {
+          "type": "string"
+        },
+        "type": {
+          "const": "participant.typing",
+          "default": "participant.typing",
+          "type": "string"
+        },
+        "typing": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "participant_id",
+        "typing"
+      ],
+      "type": "object"
+    },
+    "PeerAnswered": {
+      "description": "What this session's agent answered, for the session that asked.",
+      "properties": {
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "request_id": {
+          "type": "string"
+        },
+        "text": {
+          "default": "",
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "type": {
+          "const": "peer.answered",
+          "default": "peer.answered",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "request_id",
+        "to",
+        "text",
+        "error"
+      ],
+      "type": "object"
+    },
+    "PeerAsked": {
+      "description": "A teammate's session asks this session's agent; the host and the asker see it.",
+      "properties": {
+        "request": {
+          "$ref": "#/$defs/PeerRequestView"
+        },
+        "type": {
+          "const": "peer.asked",
+          "default": "peer.asked",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "request"
+      ],
+      "type": "object"
+    },
+    "PeerRequestView": {
+      "description": "Another session of the team asks this session's agent, and waits for the host to let it.",
+      "properties": {
+        "asked_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "from_repo": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "participant_id": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "participant_id",
+        "name",
+        "from_repo",
+        "text",
+        "asked_at"
+      ],
+      "type": "object"
+    },
+    "PeerResolved": {
+      "properties": {
+        "decided_by": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "granted": {
+          "type": "boolean"
+        },
+        "participant_id": {
+          "type": "string"
+        },
+        "request_id": {
+          "type": "string"
+        },
+        "type": {
+          "const": "peer.resolved",
+          "default": "peer.resolved",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "request_id",
+        "participant_id",
+        "granted",
+        "decided_by"
+      ],
+      "type": "object"
+    },
+    "PermissionMode": {
+      "enum": [
+        "default",
+        "accept_edits",
+        "plan",
+        "auto",
+        "danger"
+      ],
+      "type": "string"
+    },
+    "PermissionModeChanged": {
+      "properties": {
+        "mode": {
+          "$ref": "#/$defs/PermissionMode"
+        },
+        "type": {
+          "const": "session.permission_mode_changed",
+          "default": "session.permission_mode_changed",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "mode"
+      ],
+      "type": "object"
+    },
+    "PluginAsked": {
+      "description": "A plugin command asks whoever ran it a question. Only they get it; it is not logged.",
+      "properties": {
+        "ask_id": {
+          "type": "string"
+        },
+        "command": {
+          "type": "string"
+        },
+        "default": {
+          "default": "",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/AskKind"
+        },
+        "options": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "title": {
+          "type": "string"
+        },
+        "type": {
+          "const": "plugin.asked",
+          "default": "plugin.asked",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "ask_id",
+        "command",
+        "kind",
+        "title",
+        "options",
+        "default"
+      ],
+      "type": "object"
+    },
+    "PluginCommandView": {
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "host_only": {
+          "default": false,
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "plugin": {
+          "type": "string"
+        },
+        "shortcut": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "usage": {
+          "default": "",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "plugin",
+        "description",
+        "usage",
+        "host_only",
+        "shortcut"
+      ],
+      "type": "object"
+    },
+    "PluginContextAdded": {
+      "description": "A plugin's before_run hook gave the agent context ahead of the run's prompt.",
+      "properties": {
+        "plugin": {
+          "type": "string"
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "type": {
+          "const": "plugin.context",
+          "default": "plugin.context",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "run_id",
+        "plugin",
+        "text"
+      ],
+      "type": "object"
+    },
+    "PluginLine": {
+      "description": "A short status line a plugin keeps in the side panel, such as \"tests \u2713\".",
+      "properties": {
+        "plugin": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "plugin",
+        "text"
+      ],
+      "type": "object"
+    },
+    "PluginLineSet": {
+      "description": "A plugin's status line changed; empty text removes it.",
+      "properties": {
+        "plugin": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "type": {
+          "const": "plugin.line",
+          "default": "plugin.line",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "plugin",
+        "text"
+      ],
+      "type": "object"
+    },
+    "PluginNotified": {
+      "description": "A short toast from a plugin command for the person who ran it.",
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "type": {
+          "const": "plugin.notified",
+          "default": "plugin.notified",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "command",
+        "text"
+      ],
+      "type": "object"
+    },
+    "PluginShown": {
+      "description": "What a plugin command shows the person who ran it, and nobody else. It is not logged.",
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "type": {
+          "const": "plugin.shown",
+          "default": "plugin.shown",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "command",
+        "title",
+        "text"
+      ],
+      "type": "object"
+    },
+    "PluginStatus": {
+      "enum": [
+        "loaded",
+        "failed"
+      ],
+      "type": "string"
+    },
+    "PluginView": {
+      "properties": {
+        "commands": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "name": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/PluginStatus"
+        },
+        "tools": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "path",
+        "status",
+        "commands",
+        "tools",
+        "error"
+      ],
+      "type": "object"
+    },
+    "PluginsChanged": {
+      "properties": {
+        "commands": {
+          "items": {
+            "$ref": "#/$defs/PluginCommandView"
+          },
+          "type": "array"
+        },
+        "plugins": {
+          "items": {
+            "$ref": "#/$defs/PluginView"
+          },
+          "type": "array"
+        },
+        "type": {
+          "const": "plugins.changed",
+          "default": "plugins.changed",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "plugins",
+        "commands"
+      ],
+      "type": "object"
+    },
+    "PolicyAction": {
+      "enum": [
+        "allow",
+        "ask",
+        "deny"
+      ],
+      "type": "string"
+    },
+    "PolicyRuleAdded": {
+      "properties": {
+        "rule": {
+          "$ref": "#/$defs/PolicyRuleView"
+        },
+        "type": {
+          "const": "policy.rule_added",
+          "default": "policy.rule_added",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "rule"
+      ],
+      "type": "object"
+    },
+    "PolicyRuleRemoved": {
+      "properties": {
+        "rule_id": {
+          "type": "string"
+        },
+        "type": {
+          "const": "policy.rule_removed",
+          "default": "policy.rule_removed",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "rule_id"
+      ],
+      "type": "object"
+    },
+    "PolicyRuleView": {
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/PolicyAction"
+        },
+        "id": {
+          "type": "string"
+        },
+        "pattern": {
+          "type": "string"
+        },
+        "tool": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "tool",
+        "pattern",
+        "action"
+      ],
+      "type": "object"
+    },
+    "PreviewChanged": {
+      "properties": {
+        "preview": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PreviewView"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "type": {
+          "const": "preview.changed",
+          "default": "preview.changed",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "preview"
+      ],
+      "type": "object"
+    },
+    "PreviewOpened": {
+      "description": "The requester's own link to the shared server, relative to the relay the session runs on.",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "preview_id": {
+          "type": "string"
+        },
+        "type": {
+          "const": "preview.opened",
+          "default": "preview.opened",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "preview_id",
+        "path"
+      ],
+      "type": "object"
+    },
+    "PreviewView": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "port": {
+          "maximum": 65535,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "title": {
+          "maxLength": 80,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "port",
+        "title"
+      ],
+      "type": "object"
+    },
+    "PromptAccepted": {
+      "properties": {
+        "attachments": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "author_id": {
+          "type": "string"
+        },
+        "delivery": {
+          "$ref": "#/$defs/Delivery"
+        },
+        "display": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "prompt_id": {
+          "type": "string"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "text": {
+          "type": "string"
+        },
+        "type": {
+          "const": "prompt.accepted",
+          "default": "prompt.accepted",
+          "type": "string"
+        },
+        "via": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "type",
+        "prompt_id",
+        "author_id",
+        "text",
+        "delivery",
+        "provenance",
+        "attachments",
+        "via",
+        "display"
+      ],
+      "type": "object"
+    },
+    "PromptDequeued": {
+      "properties": {
+        "prompt_id": {
+          "type": "string"
+        },
+        "reason": {
+          "$ref": "#/$defs/DequeueReason"
+        },
+        "type": {
+          "const": "prompt.dequeued",
+          "default": "prompt.dequeued",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "prompt_id",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "PromptMode": {
+      "enum": [
+        "open",
+        "review"
+      ],
+      "type": "string"
+    },
+    "PromptModeChanged": {
+      "properties": {
+        "mode": {
+          "$ref": "#/$defs/PromptMode"
+        },
+        "type": {
+          "const": "session.prompt_mode_changed",
+          "default": "session.prompt_mode_changed",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "mode"
+      ],
+      "type": "object"
+    },
+    "ProposalApproved": {
+      "properties": {
+        "decided_by": {
+          "type": "string"
+        },
+        "proposal_id": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "type": {
+          "const": "proposal.approved",
+          "default": "proposal.approved",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "proposal_id",
+        "decided_by",
+        "text"
+      ],
+      "type": "object"
+    },
+    "ProposalCreated": {
+      "properties": {
+        "proposal": {
+          "$ref": "#/$defs/ProposalView"
+        },
+        "type": {
+          "const": "proposal.created",
+          "default": "proposal.created",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "proposal"
+      ],
+      "type": "object"
+    },
+    "ProposalRejected": {
+      "properties": {
+        "decided_by": {
+          "type": "string"
+        },
+        "proposal_id": {
+          "type": "string"
+        },
+        "type": {
+          "const": "proposal.rejected",
+          "default": "proposal.rejected",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "proposal_id",
+        "decided_by"
+      ],
+      "type": "object"
+    },
+    "ProposalView": {
+      "properties": {
+        "attachments": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "author_id": {
+          "type": "string"
+        },
+        "delivery": {
+          "$ref": "#/$defs/Delivery"
+        },
+        "id": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "author_id",
+        "text",
+        "delivery",
+        "attachments"
+      ],
+      "type": "object"
+    },
+    "Provenance": {
+      "properties": {
+        "initiator_id": {
+          "type": "string"
+        },
+        "initiator_role": {
+          "$ref": "#/$defs/Role"
+        },
+        "origin": {
+          "$ref": "#/$defs/Origin"
+        }
+      },
+      "required": [
+        "initiator_id",
+        "initiator_role",
+        "origin"
+      ],
+      "type": "object"
+    },
+    "QuestionAnswered": {
+      "description": "One answer per question, in order; skipped when the person or the run let it go.",
+      "properties": {
+        "answered_by": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "answers": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "question_id": {
+          "type": "string"
+        },
+        "skipped": {
+          "default": false,
+          "type": "boolean"
+        },
+        "type": {
+          "const": "question.answered",
+          "default": "question.answered",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "question_id",
+        "answers",
+        "answered_by",
+        "skipped"
+      ],
+      "type": "object"
+    },
+    "QuestionAsked": {
+      "description": "The agent stopped to ask a person; it goes on once they answer.",
+      "properties": {
+        "question": {
+          "$ref": "#/$defs/QuestionView"
+        },
+        "type": {
+          "const": "question.asked",
+          "default": "question.asked",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "question"
+      ],
+      "type": "object"
+    },
+    "QuestionItem": {
+      "properties": {
+        "header": {
+          "default": "",
+          "maxLength": 24,
+          "type": "string"
+        },
+        "multi_select": {
+          "default": false,
+          "type": "boolean"
+        },
+        "options": {
+          "items": {
+            "$ref": "#/$defs/QuestionOption"
+          },
+          "maxItems": 4,
+          "minItems": 2,
+          "type": "array"
+        },
+        "question": {
+          "maxLength": 500,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "question",
+        "header",
+        "options",
+        "multi_select"
+      ],
+      "type": "object"
+    },
+    "QuestionOption": {
+      "properties": {
+        "description": {
+          "default": "",
+          "maxLength": 300,
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 80,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "description"
+      ],
+      "type": "object"
+    },
+    "QuestionView": {
+      "description": "A question from the agent that waits on the person whose prompt it is working on.",
+      "properties": {
+        "asked_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "asked_of": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/QuestionItem"
+          },
+          "maxItems": 4,
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "asked_of",
+        "items",
+        "asked_at"
+      ],
+      "type": "object"
+    },
+    "QueuedPrompt": {
+      "properties": {
+        "author_id": {
+          "type": "string"
+        },
+        "delivery": {
+          "$ref": "#/$defs/Delivery"
+        },
+        "prompt_id": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "prompt_id",
+        "author_id",
+        "text",
+        "delivery"
+      ],
+      "type": "object"
+    },
+    "Role": {
+      "enum": [
+        "host",
+        "participant",
+        "viewer"
+      ],
+      "type": "string"
+    },
+    "RunEndReason": {
+      "enum": [
+        "stop",
+        "aborted",
+        "error",
+        "limit"
+      ],
+      "type": "string"
+    },
+    "RunEnded": {
+      "properties": {
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "reason": {
+          "$ref": "#/$defs/RunEndReason"
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "type": {
+          "const": "run.ended",
+          "default": "run.ended",
+          "type": "string"
+        },
+        "usage": {
+          "$ref": "#/$defs/Usage",
+          "default": {
+            "cache_read_tokens": 0,
+            "cache_write_tokens": 0,
+            "input_tokens": 0,
+            "output_tokens": 0
+          }
+        }
+      },
+      "required": [
+        "type",
+        "run_id",
+        "reason",
+        "usage",
+        "error"
+      ],
+      "type": "object"
+    },
+    "RunStarted": {
+      "properties": {
+        "prompt_id": {
+          "type": "string"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "type": {
+          "const": "run.started",
+          "default": "run.started",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "run_id",
+        "prompt_id",
+        "provenance"
+      ],
+      "type": "object"
+    },
+    "RunView": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "prompt_id": {
+          "type": "string"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        }
+      },
+      "required": [
+        "id",
+        "prompt_id",
+        "provenance"
+      ],
+      "type": "object"
+    },
+    "SessionForked": {
+      "description": "The host copied this session into a new one, which `plural -r <room>` continues.",
+      "properties": {
+        "before_prompt_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "room": {
+          "type": "string"
+        },
+        "switch": {
+          "default": false,
+          "type": "boolean"
+        },
+        "title": {
+          "type": "string"
+        },
+        "type": {
+          "const": "session.forked",
+          "default": "session.forked",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "room",
+        "title",
+        "before_prompt_id",
+        "switch"
+      ],
+      "type": "object"
+    },
+    "SessionSnapshot": {
+      "properties": {
+        "state": {
+          "$ref": "#/$defs/SessionState"
+        },
+        "streaming": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "type": {
+          "const": "session.snapshot",
+          "default": "session.snapshot",
+          "type": "string"
+        },
+        "typing": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "type",
+        "state",
+        "streaming",
+        "typing"
+      ],
+      "type": "object"
+    },
+    "SessionState": {
+      "properties": {
+        "access_requests": {
+          "additionalProperties": {
+            "$ref": "#/$defs/AccessRequestView"
+          },
+          "type": "object"
+        },
+        "admission": {
+          "$ref": "#/$defs/AdmissionMode",
+          "default": "approve"
+        },
+        "agent": {
+          "default": "",
+          "type": "string"
+        },
+        "agents": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/AgentView"
+          },
+          "type": "array"
+        },
+        "approvals": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ApprovalView"
+          },
+          "type": "object"
+        },
+        "attachments": {
+          "additionalProperties": {
+            "$ref": "#/$defs/AttachmentMeta"
+          },
+          "type": "object"
+        },
+        "board": {
+          "$ref": "#/$defs/BoardView"
+        },
+        "briefing_requests": {
+          "additionalProperties": {
+            "$ref": "#/$defs/BriefingRequestView"
+          },
+          "type": "object"
+        },
+        "briefing_sharing": {
+          "$ref": "#/$defs/BriefingSharing",
+          "default": "ask"
+        },
+        "briefings_imported": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/BriefingImportView"
+          },
+          "type": "array"
+        },
+        "chat": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ChatEntry"
+          },
+          "type": "array"
+        },
+        "chat_mode": {
+          "$ref": "#/$defs/ChatMode",
+          "default": "all"
+        },
+        "commands": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/PluginCommandView"
+          },
+          "type": "array"
+        },
+        "context": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ContextView"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "delegations": {
+          "additionalProperties": {
+            "$ref": "#/$defs/DelegationView"
+          },
+          "type": "object"
+        },
+        "fast_agent": {
+          "default": "",
+          "type": "string"
+        },
+        "guest_agent": {
+          "$ref": "#/$defs/GuestAgent",
+          "default": "host"
+        },
+        "helpers": {
+          "additionalProperties": {
+            "$ref": "#/$defs/HelperView"
+          },
+          "type": "object"
+        },
+        "join_requests": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JoinRequestView"
+          },
+          "type": "object"
+        },
+        "last_seq": {
+          "default": 0,
+          "type": "integer"
+        },
+        "loaded_tools": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "mcp": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/McpServerView"
+          },
+          "type": "array"
+        },
+        "participants": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Participant"
+          },
+          "type": "object"
+        },
+        "peer_requests": {
+          "additionalProperties": {
+            "$ref": "#/$defs/PeerRequestView"
+          },
+          "type": "object"
+        },
+        "permission_mode": {
+          "$ref": "#/$defs/PermissionMode",
+          "default": "default"
+        },
+        "plugin_lines": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/PluginLine"
+          },
+          "type": "array"
+        },
+        "plugins": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/PluginView"
+          },
+          "type": "array"
+        },
+        "policy": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/PolicyRuleView"
+          },
+          "type": "array"
+        },
+        "preview": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PreviewView"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "prompt_mode": {
+          "$ref": "#/$defs/PromptMode",
+          "default": "open"
+        },
+        "proposals": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ProposalView"
+          },
+          "type": "object"
+        },
+        "questions": {
+          "additionalProperties": {
+            "$ref": "#/$defs/QuestionView"
+          },
+          "type": "object"
+        },
+        "queue": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/QueuedPrompt"
+          },
+          "type": "array"
+        },
+        "run": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RunView"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "skills": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/SkillView"
+          },
+          "type": "array"
+        },
+        "summary": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "transcript": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/TranscriptEntry"
+          },
+          "type": "array"
+        },
+        "usage": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/UsageLine"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "preview",
+        "last_seq",
+        "prompt_mode",
+        "guest_agent",
+        "chat_mode",
+        "permission_mode",
+        "admission",
+        "join_requests",
+        "access_requests",
+        "briefing_sharing",
+        "briefing_requests",
+        "briefings_imported",
+        "participants",
+        "proposals",
+        "approvals",
+        "questions",
+        "helpers",
+        "delegations",
+        "peer_requests",
+        "attachments",
+        "policy",
+        "skills",
+        "context",
+        "mcp",
+        "usage",
+        "agents",
+        "loaded_tools",
+        "plugins",
+        "commands",
+        "plugin_lines",
+        "queue",
+        "agent",
+        "fast_agent",
+        "summary",
+        "run",
+        "transcript",
+        "chat",
+        "board"
+      ],
+      "type": "object"
+    },
+    "SessionSwitch": {
+      "description": "The host's client is asked to leave this session for another one it keeps, by a plugin.",
+      "properties": {
+        "room": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "type": {
+          "const": "session.switch",
+          "default": "session.switch",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "room",
+        "title"
+      ],
+      "type": "object"
+    },
+    "SessionWelcome": {
+      "properties": {
+        "agent": {
+          "default": "",
+          "type": "string"
+        },
+        "base_policy": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/PolicyRuleView"
+          },
+          "type": "array"
+        },
+        "participant": {
+          "$ref": "#/$defs/Participant"
+        },
+        "room": {
+          "type": "string"
+        },
+        "token": {
+          "type": "string"
+        },
+        "type": {
+          "const": "session.welcome",
+          "default": "session.welcome",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "room",
+        "token",
+        "participant",
+        "base_policy",
+        "agent"
+      ],
+      "type": "object"
+    },
+    "SkillHit": {
+      "properties": {
+        "installs": {
+          "default": 0,
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "package": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "package",
+        "name",
+        "installs"
+      ],
+      "type": "object"
+    },
+    "SkillScope": {
+      "enum": [
+        "project",
+        "global"
+      ],
+      "type": "string"
+    },
+    "SkillView": {
+      "properties": {
+        "builtin": {
+          "default": false,
+          "type": "boolean"
+        },
+        "description": {
+          "type": "string"
+        },
+        "hidden": {
+          "default": false,
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "scope": {
+          "$ref": "#/$defs/SkillScope"
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "scope",
+        "builtin",
+        "hidden"
+      ],
+      "type": "object"
+    },
+    "SkillsChanged": {
+      "properties": {
+        "added": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "removed": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "skills": {
+          "items": {
+            "$ref": "#/$defs/SkillView"
+          },
+          "type": "array"
+        },
+        "type": {
+          "const": "skills.changed",
+          "default": "skills.changed",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "skills",
+        "added",
+        "removed"
+      ],
+      "type": "object"
+    },
+    "SkillsFound": {
+      "properties": {
+        "hits": {
+          "items": {
+            "$ref": "#/$defs/SkillHit"
+          },
+          "type": "array"
+        },
+        "query": {
+          "type": "string"
+        },
+        "type": {
+          "const": "skills.found",
+          "default": "skills.found",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "query",
+        "hits"
+      ],
+      "type": "object"
+    },
+    "Span": {
+      "description": "One thing a run did: a model call, a tool call, a wait for approval, a sub-agent.\n\nSpans of a run form a tree through `parent_id`. `usage` is what the span itself spent, not\nits children; a client adds the children up.",
+      "properties": {
+        "actor_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "chars": {
+          "default": 0,
+          "type": "integer"
+        },
+        "context_tokens": {
+          "default": 0,
+          "type": "integer"
+        },
+        "detail": {
+          "default": "",
+          "type": "string"
+        },
+        "ended_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "error": {
+          "default": "",
+          "type": "string"
+        },
+        "first_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "id": {
+          "type": "string"
+        },
+        "input": {
+          "default": "",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/SpanKind"
+        },
+        "model": {
+          "default": "",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "output": {
+          "default": "",
+          "type": "string"
+        },
+        "parent_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "run_id": {
+          "default": "",
+          "type": "string"
+        },
+        "started_ms": {
+          "type": "integer"
+        },
+        "status": {
+          "$ref": "#/$defs/SpanStatus",
+          "default": "running"
+        },
+        "usage": {
+          "$ref": "#/$defs/Usage",
+          "default": {
+            "cache_read_tokens": 0,
+            "cache_write_tokens": 0,
+            "input_tokens": 0,
+            "output_tokens": 0
+          }
+        }
+      },
+      "required": [
+        "id",
+        "parent_id",
+        "run_id",
+        "kind",
+        "name",
+        "detail",
+        "model",
+        "actor_id",
+        "started_ms",
+        "ended_ms",
+        "status",
+        "usage",
+        "context_tokens",
+        "first_ms",
+        "chars",
+        "error",
+        "input",
+        "output"
+      ],
+      "type": "object"
+    },
+    "SpanKind": {
+      "enum": [
+        "run",
+        "llm",
+        "tool",
+        "approval",
+        "agent"
+      ],
+      "type": "string"
+    },
+    "SpanStatus": {
+      "enum": [
+        "running",
+        "ok",
+        "error",
+        "denied",
+        "cancelled"
+      ],
+      "type": "string"
+    },
+    "TextSelection": {
+      "description": "Text someone has selected, as offsets into the text of one item on screen.\n\nThe anchor names the item (a feed entry or a canvas document); every client lays\nout the same items, so the offsets point at the same words for everyone.",
+      "properties": {
+        "anchor": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "end": {
+          "maximum": 1000000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "start": {
+          "maximum": 1000000,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "anchor",
+        "start",
+        "end"
+      ],
+      "type": "object"
+    },
+    "ToolCallView": {
+      "properties": {
+        "args": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "risk": {
+          "$ref": "#/$defs/ToolRisk"
+        },
+        "subject": {
+          "default": "",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "risk",
+        "subject",
+        "args"
+      ],
+      "type": "object"
+    },
+    "ToolEnded": {
+      "properties": {
+        "call_id": {
+          "type": "string"
+        },
+        "diff": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "output": {
+          "type": "string"
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "type": {
+          "const": "tool.ended",
+          "default": "tool.ended",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "run_id",
+        "call_id",
+        "ok",
+        "output",
+        "diff"
+      ],
+      "type": "object"
+    },
+    "ToolOutput": {
+      "properties": {
+        "call_id": {
+          "type": "string"
+        },
+        "chunk": {
+          "type": "string"
+        },
+        "type": {
+          "const": "tool.output",
+          "default": "tool.output",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "call_id",
+        "chunk"
+      ],
+      "type": "object"
+    },
+    "ToolRisk": {
+      "enum": [
+        "read",
+        "write",
+        "exec"
+      ],
+      "type": "string"
+    },
+    "ToolStarted": {
+      "properties": {
+        "call": {
+          "$ref": "#/$defs/ToolCallView"
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "type": {
+          "const": "tool.started",
+          "default": "tool.started",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "run_id",
+        "call"
+      ],
+      "type": "object"
+    },
+    "ToolsLoaded": {
+      "properties": {
+        "tools": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "type": {
+          "const": "tools.loaded",
+          "default": "tools.loaded",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "tools"
+      ],
+      "type": "object"
+    },
+    "TraceFound": {
+      "description": "The answer to `trace.get`: the spans asked for, and the newest runs to choose from.",
+      "properties": {
+        "run_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "runs": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Span"
+          },
+          "type": "array"
+        },
+        "spans": {
+          "items": {
+            "$ref": "#/$defs/Span"
+          },
+          "type": "array"
+        },
+        "type": {
+          "const": "trace.found",
+          "default": "trace.found",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "run_id",
+        "spans",
+        "runs"
+      ],
+      "type": "object"
+    },
+    "TranscriptEntry": {
+      "properties": {
+        "author_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "display": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/EntryKind"
+        },
+        "ok": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "output": {
+          "default": "",
+          "type": "string"
+        },
+        "text": {
+          "default": "",
+          "type": "string"
+        },
+        "tool": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ToolCallView"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "via": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "author_id",
+        "text",
+        "tool",
+        "ok",
+        "output",
+        "via",
+        "display"
+      ],
+      "type": "object"
+    },
+    "Usage": {
+      "properties": {
+        "cache_read_tokens": {
+          "default": 0,
+          "type": "integer"
+        },
+        "cache_write_tokens": {
+          "default": 0,
+          "type": "integer"
+        },
+        "input_tokens": {
+          "default": 0,
+          "type": "integer"
+        },
+        "output_tokens": {
+          "default": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "input_tokens",
+        "output_tokens",
+        "cache_read_tokens",
+        "cache_write_tokens"
+      ],
+      "type": "object"
+    },
+    "UsageLine": {
+      "properties": {
+        "agent": {
+          "default": "",
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string"
+        },
+        "usage": {
+          "$ref": "#/$defs/Usage",
+          "default": {
+            "cache_read_tokens": 0,
+            "cache_write_tokens": 0,
+            "input_tokens": 0,
+            "output_tokens": 0
+          }
+        },
+        "uses": {
+          "default": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "role",
+        "model",
+        "agent",
+        "uses",
+        "usage"
+      ],
+      "type": "object"
+    },
+    "UsageRecorded": {
+      "properties": {
+        "lines": {
+          "items": {
+            "$ref": "#/$defs/UsageLine"
+          },
+          "type": "array"
+        },
+        "type": {
+          "const": "usage.recorded",
+          "default": "usage.recorded",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "lines"
+      ],
+      "type": "object"
+    }
+  },
+  "properties": {
+    "envelope": {
+      "$ref": "#/$defs/Envelope"
+    },
+    "event": {
+      "discriminator": {
+        "mapping": {
+          "access.requested": "#/$defs/AccessRequested",
+          "access.resolved": "#/$defs/AccessResolved",
+          "agent.changed": "#/$defs/AgentChanged",
+          "agents.changed": "#/$defs/AgentsChanged",
+          "approval.requested": "#/$defs/ApprovalRequested",
+          "approval.resolved": "#/$defs/ApprovalResolved",
+          "attachment.added": "#/$defs/AttachmentAdded",
+          "attachment.data": "#/$defs/AttachmentData",
+          "board.cleared": "#/$defs/BoardCleared",
+          "board.erased": "#/$defs/BoardErased",
+          "board.moved": "#/$defs/BoardMoved",
+          "board.opened": "#/$defs/BoardOpened",
+          "board.stroked": "#/$defs/BoardStroked",
+          "briefing.delivered": "#/$defs/BriefingDelivered",
+          "briefing.imported": "#/$defs/BriefingImported",
+          "briefing.requested": "#/$defs/BriefingRequested",
+          "briefing.resolved": "#/$defs/BriefingResolved",
+          "briefing.sharing_changed": "#/$defs/BriefingSharingChanged",
+          "chat.posted": "#/$defs/ChatPosted",
+          "command.invoked": "#/$defs/CommandInvoked",
+          "command.replied": "#/$defs/CommandReplied",
+          "context.compacted": "#/$defs/ContextCompacted",
+          "context.compacting": "#/$defs/ContextCompacting",
+          "context.usage": "#/$defs/ContextUsage",
+          "delegation.accepted": "#/$defs/DelegationAccepted",
+          "delegation.finished": "#/$defs/DelegationFinished",
+          "delegation.requested": "#/$defs/DelegationRequested",
+          "error": "#/$defs/ErrorRaised",
+          "helper.changed": "#/$defs/HelperChanged",
+          "import.link": "#/$defs/ImportLinkShown",
+          "invite.created": "#/$defs/InviteCreated",
+          "join.requested": "#/$defs/JoinRequested",
+          "join.resolved": "#/$defs/JoinResolved",
+          "link.admission_changed": "#/$defs/AdmissionChanged",
+          "mcp.changed": "#/$defs/McpChanged",
+          "message.delta": "#/$defs/MessageDelta",
+          "message.ended": "#/$defs/MessageEnded",
+          "message.started": "#/$defs/MessageStarted",
+          "participant.cursor": "#/$defs/ParticipantCursor",
+          "participant.joined": "#/$defs/ParticipantJoined",
+          "participant.left": "#/$defs/ParticipantLeft",
+          "participant.revoked": "#/$defs/ParticipantRevoked",
+          "participant.role_changed": "#/$defs/ParticipantRoleChanged",
+          "participant.selected": "#/$defs/ParticipantSelected",
+          "participant.typing": "#/$defs/ParticipantTyping",
+          "peer.answered": "#/$defs/PeerAnswered",
+          "peer.asked": "#/$defs/PeerAsked",
+          "peer.resolved": "#/$defs/PeerResolved",
+          "plugin.asked": "#/$defs/PluginAsked",
+          "plugin.context": "#/$defs/PluginContextAdded",
+          "plugin.line": "#/$defs/PluginLineSet",
+          "plugin.notified": "#/$defs/PluginNotified",
+          "plugin.shown": "#/$defs/PluginShown",
+          "plugins.changed": "#/$defs/PluginsChanged",
+          "policy.rule_added": "#/$defs/PolicyRuleAdded",
+          "policy.rule_removed": "#/$defs/PolicyRuleRemoved",
+          "preview.changed": "#/$defs/PreviewChanged",
+          "preview.opened": "#/$defs/PreviewOpened",
+          "prompt.accepted": "#/$defs/PromptAccepted",
+          "prompt.dequeued": "#/$defs/PromptDequeued",
+          "proposal.approved": "#/$defs/ProposalApproved",
+          "proposal.created": "#/$defs/ProposalCreated",
+          "proposal.rejected": "#/$defs/ProposalRejected",
+          "question.answered": "#/$defs/QuestionAnswered",
+          "question.asked": "#/$defs/QuestionAsked",
+          "run.ended": "#/$defs/RunEnded",
+          "run.started": "#/$defs/RunStarted",
+          "session.chat_mode_changed": "#/$defs/ChatModeChanged",
+          "session.forked": "#/$defs/SessionForked",
+          "session.guest_agent_changed": "#/$defs/GuestAgentChanged",
+          "session.pending": "#/$defs/JoinPending",
+          "session.permission_mode_changed": "#/$defs/PermissionModeChanged",
+          "session.prompt_mode_changed": "#/$defs/PromptModeChanged",
+          "session.refused": "#/$defs/JoinRefused",
+          "session.snapshot": "#/$defs/SessionSnapshot",
+          "session.switch": "#/$defs/SessionSwitch",
+          "session.welcome": "#/$defs/SessionWelcome",
+          "skills.changed": "#/$defs/SkillsChanged",
+          "skills.found": "#/$defs/SkillsFound",
+          "tool.ended": "#/$defs/ToolEnded",
+          "tool.output": "#/$defs/ToolOutput",
+          "tool.started": "#/$defs/ToolStarted",
+          "tools.loaded": "#/$defs/ToolsLoaded",
+          "trace.found": "#/$defs/TraceFound",
+          "usage.recorded": "#/$defs/UsageRecorded"
+        },
+        "propertyName": "type"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ParticipantJoined"
+        },
+        {
+          "$ref": "#/$defs/ParticipantLeft"
+        },
+        {
+          "$ref": "#/$defs/ParticipantRoleChanged"
+        },
+        {
+          "$ref": "#/$defs/ParticipantRevoked"
+        },
+        {
+          "$ref": "#/$defs/PromptModeChanged"
+        },
+        {
+          "$ref": "#/$defs/GuestAgentChanged"
+        },
+        {
+          "$ref": "#/$defs/PermissionModeChanged"
+        },
+        {
+          "$ref": "#/$defs/ChatModeChanged"
+        },
+        {
+          "$ref": "#/$defs/SkillsChanged"
+        },
+        {
+          "$ref": "#/$defs/SkillsFound"
+        },
+        {
+          "$ref": "#/$defs/TraceFound"
+        },
+        {
+          "$ref": "#/$defs/AgentChanged"
+        },
+        {
+          "$ref": "#/$defs/AdmissionChanged"
+        },
+        {
+          "$ref": "#/$defs/JoinRequested"
+        },
+        {
+          "$ref": "#/$defs/JoinResolved"
+        },
+        {
+          "$ref": "#/$defs/AccessRequested"
+        },
+        {
+          "$ref": "#/$defs/AccessResolved"
+        },
+        {
+          "$ref": "#/$defs/BriefingRequested"
+        },
+        {
+          "$ref": "#/$defs/BriefingResolved"
+        },
+        {
+          "$ref": "#/$defs/BriefingDelivered"
+        },
+        {
+          "$ref": "#/$defs/BriefingSharingChanged"
+        },
+        {
+          "$ref": "#/$defs/BriefingImported"
+        },
+        {
+          "$ref": "#/$defs/JoinPending"
+        },
+        {
+          "$ref": "#/$defs/JoinRefused"
+        },
+        {
+          "$ref": "#/$defs/PromptDequeued"
+        },
+        {
+          "$ref": "#/$defs/ParticipantTyping"
+        },
+        {
+          "$ref": "#/$defs/ParticipantSelected"
+        },
+        {
+          "$ref": "#/$defs/ParticipantCursor"
+        },
+        {
+          "$ref": "#/$defs/BoardOpened"
+        },
+        {
+          "$ref": "#/$defs/BoardStroked"
+        },
+        {
+          "$ref": "#/$defs/BoardMoved"
+        },
+        {
+          "$ref": "#/$defs/AttachmentData"
+        },
+        {
+          "$ref": "#/$defs/PreviewChanged"
+        },
+        {
+          "$ref": "#/$defs/PreviewOpened"
+        },
+        {
+          "$ref": "#/$defs/PluginShown"
+        },
+        {
+          "$ref": "#/$defs/PluginAsked"
+        },
+        {
+          "$ref": "#/$defs/PluginNotified"
+        },
+        {
+          "$ref": "#/$defs/BoardErased"
+        },
+        {
+          "$ref": "#/$defs/BoardCleared"
+        },
+        {
+          "$ref": "#/$defs/ChatPosted"
+        },
+        {
+          "$ref": "#/$defs/ProposalCreated"
+        },
+        {
+          "$ref": "#/$defs/ProposalApproved"
+        },
+        {
+          "$ref": "#/$defs/ProposalRejected"
+        },
+        {
+          "$ref": "#/$defs/PromptAccepted"
+        },
+        {
+          "$ref": "#/$defs/RunStarted"
+        },
+        {
+          "$ref": "#/$defs/RunEnded"
+        },
+        {
+          "$ref": "#/$defs/MessageStarted"
+        },
+        {
+          "$ref": "#/$defs/MessageDelta"
+        },
+        {
+          "$ref": "#/$defs/MessageEnded"
+        },
+        {
+          "$ref": "#/$defs/ContextCompacting"
+        },
+        {
+          "$ref": "#/$defs/SessionForked"
+        },
+        {
+          "$ref": "#/$defs/SessionSwitch"
+        },
+        {
+          "$ref": "#/$defs/ContextCompacted"
+        },
+        {
+          "$ref": "#/$defs/ContextUsage"
+        },
+        {
+          "$ref": "#/$defs/McpChanged"
+        },
+        {
+          "$ref": "#/$defs/UsageRecorded"
+        },
+        {
+          "$ref": "#/$defs/AgentsChanged"
+        },
+        {
+          "$ref": "#/$defs/ToolsLoaded"
+        },
+        {
+          "$ref": "#/$defs/PluginsChanged"
+        },
+        {
+          "$ref": "#/$defs/CommandInvoked"
+        },
+        {
+          "$ref": "#/$defs/CommandReplied"
+        },
+        {
+          "$ref": "#/$defs/PluginLineSet"
+        },
+        {
+          "$ref": "#/$defs/PluginContextAdded"
+        },
+        {
+          "$ref": "#/$defs/ToolStarted"
+        },
+        {
+          "$ref": "#/$defs/ToolOutput"
+        },
+        {
+          "$ref": "#/$defs/ToolEnded"
+        },
+        {
+          "$ref": "#/$defs/ApprovalRequested"
+        },
+        {
+          "$ref": "#/$defs/ApprovalResolved"
+        },
+        {
+          "$ref": "#/$defs/QuestionAsked"
+        },
+        {
+          "$ref": "#/$defs/QuestionAnswered"
+        },
+        {
+          "$ref": "#/$defs/HelperChanged"
+        },
+        {
+          "$ref": "#/$defs/DelegationRequested"
+        },
+        {
+          "$ref": "#/$defs/DelegationAccepted"
+        },
+        {
+          "$ref": "#/$defs/DelegationFinished"
+        },
+        {
+          "$ref": "#/$defs/PeerAsked"
+        },
+        {
+          "$ref": "#/$defs/PeerResolved"
+        },
+        {
+          "$ref": "#/$defs/PeerAnswered"
+        },
+        {
+          "$ref": "#/$defs/PolicyRuleAdded"
+        },
+        {
+          "$ref": "#/$defs/PolicyRuleRemoved"
+        },
+        {
+          "$ref": "#/$defs/AttachmentAdded"
+        },
+        {
+          "$ref": "#/$defs/SessionWelcome"
+        },
+        {
+          "$ref": "#/$defs/SessionSnapshot"
+        },
+        {
+          "$ref": "#/$defs/InviteCreated"
+        },
+        {
+          "$ref": "#/$defs/ImportLinkShown"
+        },
+        {
+          "$ref": "#/$defs/ErrorRaised"
+        }
+      ]
+    },
+    "record": {
+      "$ref": "#/$defs/EventRecord"
+    }
+  },
+  "required": [
+    "envelope",
+    "event",
+    "record"
+  ],
+  "type": "object"
+}

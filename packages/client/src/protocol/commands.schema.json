@@ -1,0 +1,2111 @@
+{
+  "$defs": {
+    "AccessDecide": {
+      "properties": {
+        "decision": {
+          "enum": [
+            "allow",
+            "deny"
+          ],
+          "type": "string"
+        },
+        "participant_id": {
+          "type": "string"
+        },
+        "type": {
+          "const": "access.decide",
+          "default": "access.decide",
+          "type": "string"
+        }
+      },
+      "required": [
+        "participant_id",
+        "decision"
+      ],
+      "type": "object"
+    },
+    "AccessRequest": {
+      "properties": {
+        "note": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "type": {
+          "const": "access.request",
+          "default": "access.request",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "AdmissionMode": {
+      "enum": [
+        "approve",
+        "open"
+      ],
+      "type": "string"
+    },
+    "AdmissionSet": {
+      "properties": {
+        "mode": {
+          "$ref": "#/$defs/AdmissionMode"
+        },
+        "type": {
+          "const": "link.set_admission",
+          "default": "link.set_admission",
+          "type": "string"
+        }
+      },
+      "required": [
+        "mode"
+      ],
+      "type": "object"
+    },
+    "AgentsCreate": {
+      "properties": {
+        "description": {
+          "maxLength": 300,
+          "minLength": 1,
+          "type": "string"
+        },
+        "model": {
+          "default": "fast",
+          "enum": [
+            "fast",
+            "main"
+          ],
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
+        "prompt": {
+          "maxLength": 8000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "scope": {
+          "$ref": "#/$defs/SkillScope",
+          "default": "project"
+        },
+        "tools": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "type": {
+          "const": "agents.create",
+          "default": "agents.create",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "prompt"
+      ],
+      "type": "object"
+    },
+    "AgentsRemove": {
+      "properties": {
+        "name": {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
+        "type": {
+          "const": "agents.remove",
+          "default": "agents.remove",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "AgentsToggle": {
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "name": {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
+        "type": {
+          "const": "agents.toggle",
+          "default": "agents.toggle",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "enabled"
+      ],
+      "type": "object"
+    },
+    "ApprovalDecision": {
+      "enum": [
+        "once",
+        "always",
+        "reject",
+        "block",
+        "read",
+        "write"
+      ],
+      "type": "string"
+    },
+    "ApprovalRespond": {
+      "properties": {
+        "approval_id": {
+          "type": "string"
+        },
+        "decision": {
+          "$ref": "#/$defs/ApprovalDecision"
+        },
+        "type": {
+          "const": "approval.respond",
+          "default": "approval.respond",
+          "type": "string"
+        }
+      },
+      "required": [
+        "approval_id",
+        "decision"
+      ],
+      "type": "object"
+    },
+    "AttachmentFetch": {
+      "description": "Asks for the picture of an image on the board; only those are handed out.",
+      "properties": {
+        "attachment_id": {
+          "maxLength": 64,
+          "type": "string"
+        },
+        "type": {
+          "const": "attachment.fetch",
+          "default": "attachment.fetch",
+          "type": "string"
+        }
+      },
+      "required": [
+        "attachment_id"
+      ],
+      "type": "object"
+    },
+    "BoardClear": {
+      "description": "Clears the board; with mine, only the sender's own marks, which anyone who draws may do.",
+      "properties": {
+        "mine": {
+          "default": false,
+          "type": "boolean"
+        },
+        "type": {
+          "const": "board.clear",
+          "default": "board.clear",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "BoardCursor": {
+      "description": "Where someone points on the board or the site preview; with ink, the pen draws.",
+      "properties": {
+        "color": {
+          "anyOf": [
+            {
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "ink": {
+          "default": false,
+          "type": "boolean"
+        },
+        "surface": {
+          "$ref": "#/$defs/CursorSurface",
+          "default": "board"
+        },
+        "width": {
+          "anyOf": [
+            {
+              "maximum": 40,
+              "minimum": 0.5,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "x": {
+          "maximum": 20,
+          "minimum": -20,
+          "type": "number"
+        },
+        "y": {
+          "maximum": 20,
+          "minimum": -20,
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "type": "object"
+    },
+    "BoardDraw": {
+      "properties": {
+        "color": {
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "type": "string"
+        },
+        "image": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "kind": {
+          "$ref": "#/$defs/BoardShape",
+          "default": "pen"
+        },
+        "points": {
+          "items": {
+            "maximum": 20,
+            "minimum": -20,
+            "type": "number"
+          },
+          "maxItems": 4000,
+          "minItems": 2,
+          "type": "array"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "type": {
+          "const": "board.draw",
+          "default": "board.draw",
+          "type": "string"
+        },
+        "width": {
+          "maximum": 40,
+          "minimum": 0.5,
+          "type": "number"
+        }
+      },
+      "required": [
+        "color",
+        "width",
+        "points"
+      ],
+      "type": "object"
+    },
+    "BoardErase": {
+      "properties": {
+        "stroke_id": {
+          "type": "string"
+        },
+        "type": {
+          "const": "board.erase",
+          "default": "board.erase",
+          "type": "string"
+        }
+      },
+      "required": [
+        "stroke_id"
+      ],
+      "type": "object"
+    },
+    "BoardMove": {
+      "description": "Moves or resizes a mark: its points, the same kind and count as before.",
+      "properties": {
+        "points": {
+          "items": {
+            "maximum": 20,
+            "minimum": -20,
+            "type": "number"
+          },
+          "maxItems": 4000,
+          "minItems": 2,
+          "type": "array"
+        },
+        "stroke_id": {
+          "type": "string"
+        },
+        "type": {
+          "const": "board.move",
+          "default": "board.move",
+          "type": "string"
+        }
+      },
+      "required": [
+        "stroke_id",
+        "points"
+      ],
+      "type": "object"
+    },
+    "BoardOpen": {
+      "properties": {
+        "open": {
+          "type": "boolean"
+        },
+        "type": {
+          "const": "board.open",
+          "default": "board.open",
+          "type": "string"
+        }
+      },
+      "required": [
+        "open"
+      ],
+      "type": "object"
+    },
+    "BoardShape": {
+      "enum": [
+        "pen",
+        "line",
+        "arrow",
+        "rect",
+        "ellipse",
+        "text",
+        "image",
+        "erase"
+      ],
+      "type": "string"
+    },
+    "BriefingDecide": {
+      "properties": {
+        "decision": {
+          "enum": [
+            "allow",
+            "deny"
+          ],
+          "type": "string"
+        },
+        "request_id": {
+          "type": "string"
+        },
+        "type": {
+          "const": "briefing.decide",
+          "default": "briefing.decide",
+          "type": "string"
+        }
+      },
+      "required": [
+        "request_id",
+        "decision"
+      ],
+      "type": "object"
+    },
+    "BriefingImport": {
+      "properties": {
+        "as_of_seq": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "source": {
+          "pattern": "^\\w[\\w .@#-]{0,79}$",
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 20000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "type": {
+          "const": "briefing.import",
+          "default": "briefing.import",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "text"
+      ],
+      "type": "object"
+    },
+    "BriefingRequest": {
+      "properties": {
+        "focus": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "type": {
+          "const": "briefing.request",
+          "default": "briefing.request",
+          "type": "string"
+        },
+        "update": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "BriefingSharing": {
+      "enum": [
+        "off",
+        "ask",
+        "team"
+      ],
+      "type": "string"
+    },
+    "BriefingSharingSet": {
+      "properties": {
+        "mode": {
+          "$ref": "#/$defs/BriefingSharing"
+        },
+        "type": {
+          "const": "session.set_briefing_sharing",
+          "default": "session.set_briefing_sharing",
+          "type": "string"
+        }
+      },
+      "required": [
+        "mode"
+      ],
+      "type": "object"
+    },
+    "ChatMode": {
+      "description": "Which messages the agent answers. mention: only those that tag @plrl, it reads the rest of\nthe room's chat as context; all: every message, /team writes to people only.",
+      "enum": [
+        "mention",
+        "all"
+      ],
+      "type": "string"
+    },
+    "ChatModeSet": {
+      "properties": {
+        "mode": {
+          "$ref": "#/$defs/ChatMode"
+        },
+        "type": {
+          "const": "session.set_chat_mode",
+          "default": "session.set_chat_mode",
+          "type": "string"
+        }
+      },
+      "required": [
+        "mode"
+      ],
+      "type": "object"
+    },
+    "ChatSend": {
+      "properties": {
+        "mentions": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "text": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "to": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "type": {
+          "const": "chat.send",
+          "default": "chat.send",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "type": "object"
+    },
+    "ClientInfo": {
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "version"
+      ],
+      "type": "object"
+    },
+    "CommandRun": {
+      "properties": {
+        "args": {
+          "default": "",
+          "maxLength": 32000,
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 32,
+          "minLength": 1,
+          "type": "string"
+        },
+        "type": {
+          "const": "command.run",
+          "default": "command.run",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "ContextCompact": {
+      "properties": {
+        "type": {
+          "const": "context.compact",
+          "default": "context.compact",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "CursorSet": {
+      "properties": {
+        "cursor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BoardCursor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "type": {
+          "const": "presence.cursor",
+          "default": "presence.cursor",
+          "type": "string"
+        }
+      },
+      "required": [
+        "cursor"
+      ],
+      "type": "object"
+    },
+    "CursorSurface": {
+      "enum": [
+        "board",
+        "preview"
+      ],
+      "type": "string"
+    },
+    "DelegationAccept": {
+      "properties": {
+        "delegation_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
+        "type": {
+          "const": "delegation.accept",
+          "default": "delegation.accept",
+          "type": "string"
+        }
+      },
+      "required": [
+        "delegation_id"
+      ],
+      "type": "object"
+    },
+    "DelegationFinish": {
+      "description": "The lent agent's report, or why there is none; declined when the person said no.",
+      "properties": {
+        "declined": {
+          "default": false,
+          "type": "boolean"
+        },
+        "delegation_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "report": {
+          "anyOf": [
+            {
+              "maxLength": 60000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "type": {
+          "const": "delegation.finish",
+          "default": "delegation.finish",
+          "type": "string"
+        }
+      },
+      "required": [
+        "delegation_id"
+      ],
+      "type": "object"
+    },
+    "DelegationProgress": {
+      "description": "A line of what the lent agent is doing; shown live and not kept.",
+      "properties": {
+        "delegation_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
+        "line": {
+          "maxLength": 300,
+          "type": "string"
+        },
+        "type": {
+          "const": "delegation.progress",
+          "default": "delegation.progress",
+          "type": "string"
+        }
+      },
+      "required": [
+        "delegation_id",
+        "line"
+      ],
+      "type": "object"
+    },
+    "Delivery": {
+      "enum": [
+        "now",
+        "steer",
+        "follow_up"
+      ],
+      "type": "string"
+    },
+    "FileAttach": {
+      "properties": {
+        "content_b64": {
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 255,
+          "minLength": 1,
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "type": {
+          "const": "file.attach",
+          "default": "file.attach",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "content_b64",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "GuestAgent": {
+      "description": "Whose AI answers a guest's prompt: the host's agent, or the agent the guest lends.",
+      "enum": [
+        "host",
+        "own"
+      ],
+      "type": "string"
+    },
+    "GuestAgentSet": {
+      "properties": {
+        "mode": {
+          "$ref": "#/$defs/GuestAgent"
+        },
+        "type": {
+          "const": "session.set_guest_agent",
+          "default": "session.set_guest_agent",
+          "type": "string"
+        }
+      },
+      "required": [
+        "mode"
+      ],
+      "type": "object"
+    },
+    "HelperSet": {
+      "description": "Lends this person's agent to the room's agent, or stops lending it (agent None).",
+      "properties": {
+        "agent": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "type": {
+          "const": "helper.set",
+          "default": "helper.set",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "HistoryGet": {
+      "properties": {
+        "before_seq": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "limit": {
+          "default": 100,
+          "maximum": 500,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "type": {
+          "const": "history.get",
+          "default": "history.get",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "ImportLink": {
+      "description": "Ask for the address a chat service sends its chats to.",
+      "properties": {
+        "type": {
+          "const": "import.link",
+          "default": "import.link",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "InviteCreate": {
+      "properties": {
+        "reusable": {
+          "default": false,
+          "type": "boolean"
+        },
+        "role": {
+          "$ref": "#/$defs/Role",
+          "default": "participant"
+        },
+        "ttl_s": {
+          "default": 3600,
+          "maximum": 86400,
+          "minimum": 60,
+          "type": "integer"
+        },
+        "type": {
+          "const": "invite.create",
+          "default": "invite.create",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "JoinDecide": {
+      "properties": {
+        "decision": {
+          "enum": [
+            "allow",
+            "viewer",
+            "deny"
+          ],
+          "type": "string"
+        },
+        "request_id": {
+          "type": "string"
+        },
+        "type": {
+          "const": "join.decide",
+          "default": "join.decide",
+          "type": "string"
+        }
+      },
+      "required": [
+        "request_id",
+        "decision"
+      ],
+      "type": "object"
+    },
+    "LinkRevoke": {
+      "properties": {
+        "type": {
+          "const": "link.revoke",
+          "default": "link.revoke",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "McpAdd": {
+      "properties": {
+        "args": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "command": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "env": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "headers": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "name": {
+          "maxLength": 32,
+          "minLength": 1,
+          "type": "string"
+        },
+        "scope": {
+          "$ref": "#/$defs/SkillScope",
+          "default": "project"
+        },
+        "type": {
+          "const": "mcp.add",
+          "default": "mcp.add",
+          "type": "string"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "McpImport": {
+      "properties": {
+        "type": {
+          "const": "mcp.import",
+          "default": "mcp.import",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "McpRemove": {
+      "properties": {
+        "name": {
+          "maxLength": 32,
+          "minLength": 1,
+          "type": "string"
+        },
+        "type": {
+          "const": "mcp.remove",
+          "default": "mcp.remove",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "McpRestart": {
+      "properties": {
+        "name": {
+          "maxLength": 32,
+          "minLength": 1,
+          "type": "string"
+        },
+        "type": {
+          "const": "mcp.restart",
+          "default": "mcp.restart",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "McpToggle": {
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "name": {
+          "maxLength": 32,
+          "minLength": 1,
+          "type": "string"
+        },
+        "type": {
+          "const": "mcp.toggle",
+          "default": "mcp.toggle",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "enabled"
+      ],
+      "type": "object"
+    },
+    "ParticipantRevoke": {
+      "properties": {
+        "participant_id": {
+          "type": "string"
+        },
+        "type": {
+          "const": "participant.revoke",
+          "default": "participant.revoke",
+          "type": "string"
+        }
+      },
+      "required": [
+        "participant_id"
+      ],
+      "type": "object"
+    },
+    "ParticipantSetRole": {
+      "properties": {
+        "participant_id": {
+          "type": "string"
+        },
+        "role": {
+          "$ref": "#/$defs/Role"
+        },
+        "type": {
+          "const": "participant.set_role",
+          "default": "participant.set_role",
+          "type": "string"
+        }
+      },
+      "required": [
+        "participant_id",
+        "role"
+      ],
+      "type": "object"
+    },
+    "PeerAsk": {
+      "description": "Sent by another session of the team: a question or task for this session's agent.",
+      "properties": {
+        "from_repo": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "text": {
+          "maxLength": 8000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "type": {
+          "const": "peer.ask",
+          "default": "peer.ask",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "type": "object"
+    },
+    "PeerDecide": {
+      "properties": {
+        "allow": {
+          "type": "boolean"
+        },
+        "request_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
+        "type": {
+          "const": "peer.decide",
+          "default": "peer.decide",
+          "type": "string"
+        }
+      },
+      "required": [
+        "request_id",
+        "allow"
+      ],
+      "type": "object"
+    },
+    "PermissionMode": {
+      "enum": [
+        "default",
+        "accept_edits",
+        "plan",
+        "auto",
+        "danger"
+      ],
+      "type": "string"
+    },
+    "PermissionModeSet": {
+      "properties": {
+        "mode": {
+          "$ref": "#/$defs/PermissionMode"
+        },
+        "type": {
+          "const": "session.set_permission_mode",
+          "default": "session.set_permission_mode",
+          "type": "string"
+        }
+      },
+      "required": [
+        "mode"
+      ],
+      "type": "object"
+    },
+    "PluginAnswer": {
+      "description": "The answer to a plugin's question; no value means the person closed it.",
+      "properties": {
+        "ask_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
+        "type": {
+          "const": "plugin.answer",
+          "default": "plugin.answer",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "maxLength": 4000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "ask_id"
+      ],
+      "type": "object"
+    },
+    "PluginsCreate": {
+      "properties": {
+        "name": {
+          "maxLength": 32,
+          "minLength": 1,
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "type": "string"
+        },
+        "type": {
+          "const": "plugins.create",
+          "default": "plugins.create",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "PluginsReload": {
+      "properties": {
+        "type": {
+          "const": "plugins.reload",
+          "default": "plugins.reload",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "PluginsRemove": {
+      "properties": {
+        "name": {
+          "maxLength": 32,
+          "minLength": 1,
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "type": "string"
+        },
+        "type": {
+          "const": "plugins.remove",
+          "default": "plugins.remove",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "PolicyAction": {
+      "enum": [
+        "allow",
+        "ask",
+        "deny"
+      ],
+      "type": "string"
+    },
+    "PolicyAdd": {
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/PolicyAction"
+        },
+        "pattern": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "tool": {
+          "maxLength": 40,
+          "minLength": 1,
+          "type": "string"
+        },
+        "type": {
+          "const": "policy.add",
+          "default": "policy.add",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tool",
+        "pattern",
+        "action"
+      ],
+      "type": "object"
+    },
+    "PolicyRemove": {
+      "properties": {
+        "rule_id": {
+          "type": "string"
+        },
+        "type": {
+          "const": "policy.remove",
+          "default": "policy.remove",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule_id"
+      ],
+      "type": "object"
+    },
+    "PreviewOpen": {
+      "description": "Asks for this participant's own link to the shared server, answered with `preview.opened`.",
+      "properties": {
+        "preview_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
+        "type": {
+          "const": "preview.open",
+          "default": "preview.open",
+          "type": "string"
+        }
+      },
+      "required": [
+        "preview_id"
+      ],
+      "type": "object"
+    },
+    "PreviewSet": {
+      "description": "The host explicitly shares one loopback HTTP server; None disables it.",
+      "properties": {
+        "port": {
+          "anyOf": [
+            {
+              "maximum": 65535,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "title": {
+          "default": "Local preview",
+          "maxLength": 80,
+          "minLength": 1,
+          "type": "string"
+        },
+        "type": {
+          "const": "preview.set",
+          "default": "preview.set",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "PromptMode": {
+      "enum": [
+        "open",
+        "review"
+      ],
+      "type": "string"
+    },
+    "PromptModeSet": {
+      "properties": {
+        "mode": {
+          "$ref": "#/$defs/PromptMode"
+        },
+        "type": {
+          "const": "session.set_prompt_mode",
+          "default": "session.set_prompt_mode",
+          "type": "string"
+        }
+      },
+      "required": [
+        "mode"
+      ],
+      "type": "object"
+    },
+    "PromptSubmit": {
+      "properties": {
+        "attachments": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "delivery": {
+          "$ref": "#/$defs/Delivery",
+          "default": "now"
+        },
+        "text": {
+          "maxLength": 32000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "type": {
+          "const": "prompt.submit",
+          "default": "prompt.submit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "type": "object"
+    },
+    "ProposalDecide": {
+      "properties": {
+        "decision": {
+          "$ref": "#/$defs/ProposalDecision"
+        },
+        "edited_text": {
+          "anyOf": [
+            {
+              "maxLength": 32000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "proposal_id": {
+          "type": "string"
+        },
+        "type": {
+          "const": "proposal.decide",
+          "default": "proposal.decide",
+          "type": "string"
+        }
+      },
+      "required": [
+        "proposal_id",
+        "decision"
+      ],
+      "type": "object"
+    },
+    "ProposalDecision": {
+      "enum": [
+        "approve",
+        "reject"
+      ],
+      "type": "string"
+    },
+    "QuestionAnswer": {
+      "description": "Answers the agent's question, one answer per item; no answers skips it.",
+      "properties": {
+        "answers": {
+          "anyOf": [
+            {
+              "items": {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              "maxItems": 4,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "question_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
+        "type": {
+          "const": "question.answer",
+          "default": "question.answer",
+          "type": "string"
+        }
+      },
+      "required": [
+        "question_id"
+      ],
+      "type": "object"
+    },
+    "QueueCancel": {
+      "properties": {
+        "prompt_id": {
+          "type": "string"
+        },
+        "type": {
+          "const": "queue.cancel",
+          "default": "queue.cancel",
+          "type": "string"
+        }
+      },
+      "required": [
+        "prompt_id"
+      ],
+      "type": "object"
+    },
+    "Role": {
+      "enum": [
+        "host",
+        "participant",
+        "viewer"
+      ],
+      "type": "string"
+    },
+    "RunAbort": {
+      "properties": {
+        "type": {
+          "const": "run.abort",
+          "default": "run.abort",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "SelectionSet": {
+      "properties": {
+        "selection": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextSelection"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "type": {
+          "const": "presence.select",
+          "default": "presence.select",
+          "type": "string"
+        }
+      },
+      "required": [
+        "selection"
+      ],
+      "type": "object"
+    },
+    "SessionFork": {
+      "description": "Copy this session into a new one: all of it, or what came before one prompt.",
+      "properties": {
+        "before_prompt_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "title": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "type": {
+          "const": "session.fork",
+          "default": "session.fork",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "SessionHello": {
+      "properties": {
+        "client": {
+          "$ref": "#/$defs/ClientInfo"
+        },
+        "invite": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "join": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "name": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "since": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "team": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TeamProof"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "token": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "type": {
+          "const": "session.hello",
+          "default": "session.hello",
+          "type": "string"
+        }
+      },
+      "required": [
+        "client"
+      ],
+      "type": "object"
+    },
+    "SkillScope": {
+      "enum": [
+        "project",
+        "global"
+      ],
+      "type": "string"
+    },
+    "SkillsInstall": {
+      "properties": {
+        "package": {
+          "maxLength": 200,
+          "minLength": 3,
+          "type": "string"
+        },
+        "scope": {
+          "$ref": "#/$defs/SkillScope",
+          "default": "project"
+        },
+        "type": {
+          "const": "skills.install",
+          "default": "skills.install",
+          "type": "string"
+        }
+      },
+      "required": [
+        "package"
+      ],
+      "type": "object"
+    },
+    "SkillsRemove": {
+      "properties": {
+        "name": {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
+        "type": {
+          "const": "skills.remove",
+          "default": "skills.remove",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "SkillsSearch": {
+      "properties": {
+        "query": {
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string"
+        },
+        "type": {
+          "const": "skills.search",
+          "default": "skills.search",
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    },
+    "TeamProof": {
+      "properties": {
+        "certificate": {
+          "maxLength": 2048,
+          "minLength": 1,
+          "type": "string"
+        },
+        "nonce": {
+          "maxLength": 64,
+          "minLength": 8,
+          "type": "string"
+        },
+        "proof": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "ts": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "url": {
+          "maxLength": 300,
+          "minLength": 8,
+          "type": "string"
+        }
+      },
+      "required": [
+        "certificate",
+        "url",
+        "ts",
+        "nonce",
+        "proof"
+      ],
+      "type": "object"
+    },
+    "TextSelection": {
+      "description": "Text someone has selected, as offsets into the text of one item on screen.\n\nThe anchor names the item (a feed entry or a canvas document); every client lays\nout the same items, so the offsets point at the same words for everyone.",
+      "properties": {
+        "anchor": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "end": {
+          "maximum": 1000000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "start": {
+          "maximum": 1000000,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "anchor",
+        "start",
+        "end"
+      ],
+      "type": "object"
+    },
+    "TraceGet": {
+      "description": "Ask for what a run did, as spans. Without a run, the latest one; `everything` asks for\nthe spans of every run instead, for a picture of the whole session.",
+      "properties": {
+        "everything": {
+          "default": false,
+          "type": "boolean"
+        },
+        "run_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "type": {
+          "const": "trace.get",
+          "default": "trace.get",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "TypingSet": {
+      "properties": {
+        "type": {
+          "const": "presence.typing",
+          "default": "presence.typing",
+          "type": "string"
+        },
+        "typing": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "typing"
+      ],
+      "type": "object"
+    }
+  },
+  "properties": {
+    "command": {
+      "discriminator": {
+        "mapping": {
+          "access.decide": "#/$defs/AccessDecide",
+          "access.request": "#/$defs/AccessRequest",
+          "agents.create": "#/$defs/AgentsCreate",
+          "agents.remove": "#/$defs/AgentsRemove",
+          "agents.toggle": "#/$defs/AgentsToggle",
+          "approval.respond": "#/$defs/ApprovalRespond",
+          "attachment.fetch": "#/$defs/AttachmentFetch",
+          "board.clear": "#/$defs/BoardClear",
+          "board.draw": "#/$defs/BoardDraw",
+          "board.erase": "#/$defs/BoardErase",
+          "board.move": "#/$defs/BoardMove",
+          "board.open": "#/$defs/BoardOpen",
+          "briefing.decide": "#/$defs/BriefingDecide",
+          "briefing.import": "#/$defs/BriefingImport",
+          "briefing.request": "#/$defs/BriefingRequest",
+          "chat.send": "#/$defs/ChatSend",
+          "command.run": "#/$defs/CommandRun",
+          "context.compact": "#/$defs/ContextCompact",
+          "delegation.accept": "#/$defs/DelegationAccept",
+          "delegation.finish": "#/$defs/DelegationFinish",
+          "delegation.progress": "#/$defs/DelegationProgress",
+          "file.attach": "#/$defs/FileAttach",
+          "helper.set": "#/$defs/HelperSet",
+          "history.get": "#/$defs/HistoryGet",
+          "import.link": "#/$defs/ImportLink",
+          "invite.create": "#/$defs/InviteCreate",
+          "join.decide": "#/$defs/JoinDecide",
+          "link.revoke": "#/$defs/LinkRevoke",
+          "link.set_admission": "#/$defs/AdmissionSet",
+          "mcp.add": "#/$defs/McpAdd",
+          "mcp.import": "#/$defs/McpImport",
+          "mcp.remove": "#/$defs/McpRemove",
+          "mcp.restart": "#/$defs/McpRestart",
+          "mcp.toggle": "#/$defs/McpToggle",
+          "participant.revoke": "#/$defs/ParticipantRevoke",
+          "participant.set_role": "#/$defs/ParticipantSetRole",
+          "peer.ask": "#/$defs/PeerAsk",
+          "peer.decide": "#/$defs/PeerDecide",
+          "plugin.answer": "#/$defs/PluginAnswer",
+          "plugins.create": "#/$defs/PluginsCreate",
+          "plugins.reload": "#/$defs/PluginsReload",
+          "plugins.remove": "#/$defs/PluginsRemove",
+          "policy.add": "#/$defs/PolicyAdd",
+          "policy.remove": "#/$defs/PolicyRemove",
+          "presence.cursor": "#/$defs/CursorSet",
+          "presence.select": "#/$defs/SelectionSet",
+          "presence.typing": "#/$defs/TypingSet",
+          "preview.open": "#/$defs/PreviewOpen",
+          "preview.set": "#/$defs/PreviewSet",
+          "prompt.submit": "#/$defs/PromptSubmit",
+          "proposal.decide": "#/$defs/ProposalDecide",
+          "question.answer": "#/$defs/QuestionAnswer",
+          "queue.cancel": "#/$defs/QueueCancel",
+          "run.abort": "#/$defs/RunAbort",
+          "session.fork": "#/$defs/SessionFork",
+          "session.hello": "#/$defs/SessionHello",
+          "session.set_briefing_sharing": "#/$defs/BriefingSharingSet",
+          "session.set_chat_mode": "#/$defs/ChatModeSet",
+          "session.set_guest_agent": "#/$defs/GuestAgentSet",
+          "session.set_permission_mode": "#/$defs/PermissionModeSet",
+          "session.set_prompt_mode": "#/$defs/PromptModeSet",
+          "skills.install": "#/$defs/SkillsInstall",
+          "skills.remove": "#/$defs/SkillsRemove",
+          "skills.search": "#/$defs/SkillsSearch",
+          "trace.get": "#/$defs/TraceGet"
+        },
+        "propertyName": "type"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/SessionHello"
+        },
+        {
+          "$ref": "#/$defs/HistoryGet"
+        },
+        {
+          "$ref": "#/$defs/PromptSubmit"
+        },
+        {
+          "$ref": "#/$defs/ChatSend"
+        },
+        {
+          "$ref": "#/$defs/ProposalDecide"
+        },
+        {
+          "$ref": "#/$defs/ApprovalRespond"
+        },
+        {
+          "$ref": "#/$defs/RunAbort"
+        },
+        {
+          "$ref": "#/$defs/InviteCreate"
+        },
+        {
+          "$ref": "#/$defs/ImportLink"
+        },
+        {
+          "$ref": "#/$defs/JoinDecide"
+        },
+        {
+          "$ref": "#/$defs/AccessRequest"
+        },
+        {
+          "$ref": "#/$defs/AccessDecide"
+        },
+        {
+          "$ref": "#/$defs/BriefingRequest"
+        },
+        {
+          "$ref": "#/$defs/BriefingDecide"
+        },
+        {
+          "$ref": "#/$defs/BriefingSharingSet"
+        },
+        {
+          "$ref": "#/$defs/BriefingImport"
+        },
+        {
+          "$ref": "#/$defs/LinkRevoke"
+        },
+        {
+          "$ref": "#/$defs/AdmissionSet"
+        },
+        {
+          "$ref": "#/$defs/ParticipantSetRole"
+        },
+        {
+          "$ref": "#/$defs/ParticipantRevoke"
+        },
+        {
+          "$ref": "#/$defs/ContextCompact"
+        },
+        {
+          "$ref": "#/$defs/SessionFork"
+        },
+        {
+          "$ref": "#/$defs/PromptModeSet"
+        },
+        {
+          "$ref": "#/$defs/GuestAgentSet"
+        },
+        {
+          "$ref": "#/$defs/PermissionModeSet"
+        },
+        {
+          "$ref": "#/$defs/ChatModeSet"
+        },
+        {
+          "$ref": "#/$defs/SkillsSearch"
+        },
+        {
+          "$ref": "#/$defs/TraceGet"
+        },
+        {
+          "$ref": "#/$defs/SkillsInstall"
+        },
+        {
+          "$ref": "#/$defs/SkillsRemove"
+        },
+        {
+          "$ref": "#/$defs/McpAdd"
+        },
+        {
+          "$ref": "#/$defs/McpRemove"
+        },
+        {
+          "$ref": "#/$defs/McpToggle"
+        },
+        {
+          "$ref": "#/$defs/McpRestart"
+        },
+        {
+          "$ref": "#/$defs/McpImport"
+        },
+        {
+          "$ref": "#/$defs/AgentsCreate"
+        },
+        {
+          "$ref": "#/$defs/AgentsRemove"
+        },
+        {
+          "$ref": "#/$defs/AgentsToggle"
+        },
+        {
+          "$ref": "#/$defs/CommandRun"
+        },
+        {
+          "$ref": "#/$defs/PluginsReload"
+        },
+        {
+          "$ref": "#/$defs/PluginsCreate"
+        },
+        {
+          "$ref": "#/$defs/PluginsRemove"
+        },
+        {
+          "$ref": "#/$defs/PluginAnswer"
+        },
+        {
+          "$ref": "#/$defs/QuestionAnswer"
+        },
+        {
+          "$ref": "#/$defs/HelperSet"
+        },
+        {
+          "$ref": "#/$defs/DelegationAccept"
+        },
+        {
+          "$ref": "#/$defs/DelegationProgress"
+        },
+        {
+          "$ref": "#/$defs/DelegationFinish"
+        },
+        {
+          "$ref": "#/$defs/PeerAsk"
+        },
+        {
+          "$ref": "#/$defs/PeerDecide"
+        },
+        {
+          "$ref": "#/$defs/TypingSet"
+        },
+        {
+          "$ref": "#/$defs/SelectionSet"
+        },
+        {
+          "$ref": "#/$defs/CursorSet"
+        },
+        {
+          "$ref": "#/$defs/BoardOpen"
+        },
+        {
+          "$ref": "#/$defs/BoardDraw"
+        },
+        {
+          "$ref": "#/$defs/BoardMove"
+        },
+        {
+          "$ref": "#/$defs/AttachmentFetch"
+        },
+        {
+          "$ref": "#/$defs/PreviewSet"
+        },
+        {
+          "$ref": "#/$defs/PreviewOpen"
+        },
+        {
+          "$ref": "#/$defs/BoardErase"
+        },
+        {
+          "$ref": "#/$defs/BoardClear"
+        },
+        {
+          "$ref": "#/$defs/QueueCancel"
+        },
+        {
+          "$ref": "#/$defs/PolicyAdd"
+        },
+        {
+          "$ref": "#/$defs/PolicyRemove"
+        },
+        {
+          "$ref": "#/$defs/FileAttach"
+        }
+      ]
+    }
+  },
+  "required": [
+    "command"
+  ],
+  "type": "object"
+}

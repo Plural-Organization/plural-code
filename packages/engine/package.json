@@ -1,0 +1,6 @@
+{
+  "name": "@plural/engine",
+  "version": "0.2.31",
+  "private": true,
+  "type": "module"
+}

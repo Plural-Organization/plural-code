@@ -1,13 +1,13 @@
 // Sessions this app hosts: each one is a `plural-host host` process in a project folder, started
 // and configured the way the terminal client does it, so both share the saved model and keys.
 import { userInfo } from "node:os";
-import { planAgent } from "../../tui/src/agent";
-import { loadKeys } from "../../tui/src/credentials";
-import { freePort, startLocalHost, type HostHandle } from "../../tui/src/host-process";
-import { setPresets, toConfig } from "../../tui/src/presets";
-import { listSessions, type SessionInfo } from "../../tui/src/sessions";
-import { loadSettings } from "../../tui/src/settings";
-import { lanAddress, shareLaunch } from "../../tui/src/share";
+import { planAgent } from "../packages/engine/src/agent";
+import { loadKeys } from "../packages/engine/src/credentials";
+import { freePort, startLocalHost, type HostHandle } from "../packages/engine/src/host-process";
+import { setPresets, toConfig } from "../packages/engine/src/presets";
+import { listSessions, type SessionInfo } from "../packages/engine/src/sessions";
+import { loadSettings } from "../packages/engine/src/settings";
+import { lanAddress, shareLaunch } from "../packages/engine/src/share";
 
 export interface Hosted {
   room: string;

@@ -18,7 +18,7 @@ export default defineConfig({
   resolve: {
     alias: {
       "~": fileURLToPath(new URL("./src", import.meta.url)),
-      "@plural/client": fileURLToPath(new URL("../client/src/index.ts", import.meta.url)),
+      "@plural/client": fileURLToPath(new URL("./packages/client/src/index.ts", import.meta.url)),
     },
   },
   server: { port: 5733, strictPort: true },
