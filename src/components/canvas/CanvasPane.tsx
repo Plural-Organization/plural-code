@@ -1,13 +1,15 @@
 // The wide pane beside the chat: the site the host shares, or the board everyone draws on. It
 // sits where T3 Code puts its side views, with an edge to drag it wider.
 import { label, type Command, type FeedItem, type Projection } from "@plural/client";
-import { GlobeIcon, PenToolIcon, XIcon } from "lucide-react";
+import { EllipsisIcon, GlobeIcon, PenToolIcon, XIcon } from "lucide-react";
 import { useMemo } from "react";
 import { t } from "~/i18n";
 import { cn } from "~/lib/utils";
 import { upload } from "~/lib/upload";
 import { ResizeHandle } from "../ResizeHandle";
 import { Button } from "../ui/button";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
+import { Tip } from "../ui/tip";
 import { BoardPane, type Pointer } from "./BoardPane";
 import { PreviewPane } from "./PreviewPane";
 
@@ -61,38 +63,54 @@ export function CanvasPane(props: CanvasPaneProps) {
   };
 
   return (
-    <aside className="relative flex min-w-0 shrink-0 flex-col border-s bg-background" style={{ width: props.width, maxWidth: "70%" }} aria-label={tab === "board" ? t("Board") : t("Preview")}>
+    <aside className="@container/canvas relative flex min-w-[min(18rem,40%)] shrink flex-col border-s bg-background" style={{ width: props.width, maxWidth: "70%" }} aria-label={tab === "board" ? t("Board") : t("Preview")}>
       <ResizeHandle side="right" width={props.width} onWidth={props.onWidth} />
       <header className="drag-region flex h-(--workspace-topbar-height) shrink-0 items-center gap-2 border-b px-2.5">
         <div className="no-drag flex items-center rounded-lg bg-muted/60 p-0.5" role="tablist">
           {tabs.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={tab === item.id}
-              onClick={() => onTab(item.id)}
-              className={cn(
-                "flex h-6 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                tab === item.id && "bg-background text-foreground shadow-xs",
-              )}
-            >
-              <item.icon className="size-3.5" />
-              {item.label}
-              {item.id === "preview" && state.preview ? <span className="size-1.5 rounded-full bg-success" aria-hidden /> : null}
-            </button>
+            <Tip key={item.id} label={item.label}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === item.id}
+                aria-label={item.label}
+                onClick={() => onTab(item.id)}
+                className={cn(
+                  "relative flex h-6 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring @sm/canvas:px-2.5",
+                  tab === item.id && "bg-background text-foreground shadow-xs",
+                )}
+              >
+                <item.icon className="size-3.5" />
+                <span className="hidden @sm/canvas:inline">{item.label}</span>
+                {item.id === "preview" && state.preview ? <span className="size-1.5 rounded-full bg-success" aria-hidden /> : null}
+              </button>
+            </Tip>
           ))}
         </div>
         <span className="grow" />
-        <div className="no-drag flex items-center gap-1">
+        <div className="no-drag flex items-center gap-0.5">
           {tab === "board" && canDraw && state.board.open ? (
-            <Button size="xs" variant="ghost-muted" title={t("Close the board for everyone")} onClick={() => send({ type: "board.open", open: false })}>
-              {t("Close for everyone")}
-            </Button>
+            <>
+              <Button size="xs" variant="ghost-muted" className="hidden @md/canvas:inline-flex" onClick={() => send({ type: "board.open", open: false })}>
+                {t("Close for everyone")}
+              </Button>
+              <Menu>
+                <Tip label={t("More")}>
+                  <MenuTrigger render={<Button size="icon-xs" variant="ghost-muted" className="@md/canvas:hidden" aria-label={t("More")} />}>
+                    <EllipsisIcon />
+                  </MenuTrigger>
+                </Tip>
+                <MenuPopup align="end">
+                  <MenuItem onClick={() => send({ type: "board.open", open: false })}>{t("Close for everyone")}</MenuItem>
+                </MenuPopup>
+              </Menu>
+            </>
           ) : null}
-          <Button size="icon-xs" variant="ghost-muted" title={t("Hide")} aria-label={t("Hide")} onClick={onClose}>
-            <XIcon />
-          </Button>
+          <Tip label={t("Hide")} keys={tab === "board" ? "⌘⇧B" : "⌘⇧P"}>
+            <Button size="icon-xs" variant="ghost-muted" aria-label={t("Hide")} onClick={onClose}>
+              <XIcon />
+            </Button>
+          </Tip>
         </div>
       </header>
       {tab === "preview" ? (

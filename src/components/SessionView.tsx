@@ -15,7 +15,7 @@ import {
   routeOf,
   type JoinLink,
 } from "@plural/client";
-import { DoorOpenIcon, HandHelpingIcon, GitForkIcon, GlobeIcon, PanelRightIcon, PenToolIcon, AppWindowIcon, RotateCcwIcon, Trash2Icon, WifiOffIcon, CheckIcon, ChevronDownIcon, CopyIcon, EllipsisIcon, FolderIcon, LinkIcon, PowerIcon, ShieldIcon, UsersIcon } from "lucide-react";
+import { DoorOpenIcon, HandHelpingIcon, GitForkIcon, GlobeIcon, PanelRightIcon, PenToolIcon, AppWindowIcon, RotateCcwIcon, Trash2Icon, WifiOffIcon, CheckIcon, ChevronDownIcon, CopyIcon, EllipsisIcon, EyeIcon, FolderIcon, LinkIcon, PowerIcon, ShieldIcon, UsersIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { activity as activityOf } from "~/lib/activity";
 import { pluginHints, skillHints } from "~/lib/commands";
@@ -48,6 +48,8 @@ import { useAppearance } from "~/state/appearance";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Spinner } from "./ui/spinner";
+import { Tip } from "./ui/tip";
+import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogPopup, DialogTitle } from "./ui/dialog";
 import { Menu, MenuGroup, MenuGroupLabel, MenuItem, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from "./ui/menu";
 
 export type SessionSource = { kind: "hosted"; hosted: Hosted } | { kind: "joined"; room: string; link: JoinLink };
@@ -306,6 +308,40 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
   };
   const scroller = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
+  const toggleCanvas = (tab: CanvasTab) => {
+    if (canvas === tab) setCanvas(null);
+    else if (tab === "board") openBoard();
+    else setCanvas(tab);
+  };
+  const [revoking, setRevoking] = useState(false);
+  // Matches the header's @xl/chat breakpoint (36rem), for the portaled more menu that container queries cannot reach.
+  const headerRef = useRef<HTMLElement>(null);
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const element = headerRef.current;
+    if (element === null) return;
+    const observer = new ResizeObserver(([entry]) => setNarrow((entry?.borderBoxSize[0]?.inlineSize ?? 1000) < 576));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  // The header's toggles from the keyboard, in the session on screen only (hidden ones stay mounted).
+  const root = useRef<HTMLDivElement>(null);
+  const keys = useRef({ toggleCanvas, showDetails, details, canPreview: state.preview !== null || isHost });
+  keys.current = { toggleCanvas, showDetails, details, canPreview: state.preview !== null || isHost };
+  useEffect(() => {
+    const down = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey || root.current?.offsetParent == null) return;
+      const key = event.key.toLowerCase();
+      const now = keys.current;
+      if (event.shiftKey && key === "b") now.toggleCanvas("board");
+      else if (event.shiftKey && key === "p" && now.canPreview) now.toggleCanvas("preview");
+      else if (!event.shiftKey && key === "i") now.showDetails(now.details === null ? "people" : null);
+      else return;
+      event.preventDefault();
+    };
+    window.addEventListener("keydown", down);
+    return () => window.removeEventListener("keydown", down);
+  }, []);
 
   useEffect(() => {
     if (flash === null) return;
@@ -329,7 +365,7 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
 
   const copy = (text: string, what: string) => {
     void desktop().copy(text);
-    setFlash(`${what} copied`);
+    setFlash(t("{what} copied", { what }));
   };
 
   const route = (text: string) => routeOf(text, state, projection.meId);
@@ -357,10 +393,12 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
   <ModelPicker room={room} agent={state.agent} disabled={!isHost || connection !== "online"} onDone={(text) => setFlash(text)} onSetUp={onOpenSettings} />
               {isHost ? (
                 <Menu>
-                  <MenuTrigger render={<Button size="xs" variant="ghost-muted" />}>
-                    <ShieldIcon />
-                    {PERMISSION_LABELS[state.permission_mode]}
-                  </MenuTrigger>
+                  <Tip label={t("What the agent may do without asking: {mode}", { mode: PERMISSION_LABELS[state.permission_mode] })} side="top">
+                    <MenuTrigger render={<Button size="xs" variant="ghost-muted" className="min-w-0 shrink-[2] max-@xl/composer:w-6 max-@xl/composer:px-0" aria-label={t("Permission mode")} />}>
+                      <ShieldIcon />
+                      <span className="hidden truncate @xl/composer:inline">{PERMISSION_LABELS[state.permission_mode]}</span>
+                    </MenuTrigger>
+                  </Tip>
                   <MenuPopup align="start">
                     <MenuRadioGroup value={state.permission_mode} onValueChange={(value) => send({ type: "session.set_permission_mode", mode: value as typeof state.permission_mode })}>
                       {PERMISSION_MODES.map((mode) => (
@@ -373,8 +411,8 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
                 </Menu>
               ) : null}
               <ChatModeBadge state={state} isHost={isHost} send={send} />
-              {state.queue.length > 0 ? <span>{state.queue.length} queued</span> : null}
-              <div ref={usageAnchor} className="ms-auto flex">
+              {state.queue.length > 0 ? <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-2xs tabular-nums">{t("{count} queued", { count: String(state.queue.length) })}</span> : null}
+              <div ref={usageAnchor} className="ms-auto flex shrink-0">
                 <UsagePopover state={state} meter={meter} isHost={isHost} room={room} budget={budget} onBudget={setBudget} send={send} />
               </div>
             </>
@@ -383,95 +421,131 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
   );
 
   return (
-    <div className="@container relative flex h-full min-h-0">
-      <DropZone className="relative flex min-w-0 flex-1 flex-col" enabled={canAttach} onFiles={attachments.add}>
+    <div ref={root} className="@container relative flex h-full min-h-0">
+      {/* The chat keeps a readable width; the side panes give way before it does. */}
+      <DropZone className="@container/chat relative flex min-w-[min(20rem,100%)] flex-1 flex-col" enabled={canAttach} onFiles={attachments.add}>
       {empty || appearance.behindChats ? <Backdrop strength={empty ? "full" : "quiet"} /> : null}
-      <header className={cn("drag-region relative flex h-(--workspace-topbar-height) shrink-0 items-center gap-2 border-b px-(--workspace-gutter)", empty && "border-transparent")}>
+      <header ref={headerRef} className={cn("drag-region relative flex h-(--workspace-topbar-height) shrink-0 items-center gap-2 border-b px-(--workspace-gutter)", empty && "border-transparent")}>
+        {/* The title keeps its room first: badges, avatars and labels drop out as the column narrows
+            (container queries on the chat column), and the more menu carries what they said. */}
         <div className="no-drag flex min-w-0 flex-1 items-center gap-2">
-          <h1 className="min-w-0 truncate text-sm font-medium text-foreground">{title}</h1>
+          <h1 className="min-w-12 shrink truncate text-sm font-medium text-foreground" title={title}>
+            {title}
+          </h1>
           {family !== null && onOpenSession ? <BranchesMenu family={family} room={room} onOpen={onOpenSession} /> : null}
           {hosted !== null ? (
-            <Badge variant="outline" className="hidden gap-1 sm:inline-flex" render={<button type="button" onClick={() => void desktop().reveal(hosted.folder)} />}>
-              <FolderIcon className="size-3" />
-              {folderName(hosted.folder)}
-            </Badge>
+            <Tip label={t("Show in Finder")}>
+              <Badge variant="outline" className="hidden max-w-40 min-w-0 shrink gap-1 text-muted-foreground @xl/chat:inline-flex" render={<button type="button" onClick={() => void desktop().reveal(hosted.folder)} />}>
+                <FolderIcon className="size-3" />
+                <span className="truncate">{folderName(hosted.folder)}</span>
+              </Badge>
+            </Tip>
           ) : (
-            <Badge variant="outline" className="hidden gap-1.5 sm:inline-flex" title="You joined this session; it runs on the host's computer">
+            <Badge variant="outline" className="hidden max-w-48 min-w-0 shrink gap-1.5 text-muted-foreground @xl/chat:inline-flex" title={t("You joined this session; it runs on the host's computer")}>
               <Avatar name={hostName ?? link.room} className="size-3" />
-              {hostName ? `Hosted by ${hostName}` : "Joined"}
+              <span className="truncate">{hostName ? t("Hosted by {name}", { name: hostName }) : t("Joined")}</span>
             </Badge>
           )}
           {connection !== "online" ? (
-            <Badge variant={connection === "offline" ? "error" : "warning"}>{connection === "offline" ? "Offline" : "Connecting…"}</Badge>
+            <Badge variant={connection === "offline" ? "error" : "warning"} className="gap-1.5">
+              <span className={cn("size-1.5 rounded-full", connection === "offline" ? "bg-destructive" : "bg-warning animate-status-pulse")} aria-hidden />
+              {connection === "offline" ? t("Offline") : t("Connecting…")}
+            </Badge>
           ) : null}
         </div>
-        <div className="no-drag flex shrink-0 items-center gap-1">
+        <div className="no-drag flex shrink-0 items-center gap-0.5">
           {others.length > 0 ? (
-            <div className="me-1 flex -space-x-1.5" title={others.map((person) => `${label(state, person)} (${person.role})`).join("\n")}>
-              {others.slice(0, 5).map((person) => (
+            <button type="button" className="me-1.5 hidden -space-x-1.5 rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none @2xl/chat:flex" title={others.map((person) => `${label(state, person)} (${person.role})`).join("\n")} aria-label={t("People")} onClick={() => showDetails("people")}>
+              {others.slice(0, 4).map((person) => (
                 <Avatar key={person.id} name={label(state, person)} className={cn("ring-2 ring-background", !person.connected && "opacity-40")} />
               ))}
-            </div>
+              {others.length > 4 ? <span className="flex size-5 items-center justify-center rounded-full bg-muted text-3xs text-muted-foreground ring-2 ring-background tabular-nums">+{others.length - 4}</span> : null}
+            </button>
           ) : null}
           {isHost && hosted !== null ? (
             <Menu>
-              <MenuTrigger render={<Button size="sm" variant="outline" />}>
-                <UsersIcon />
-                Invite
-                <ChevronDownIcon className="size-3" />
-              </MenuTrigger>
+              <Tip label={t("Invite people")}>
+                <MenuTrigger render={<Button size="sm" variant="outline" className="me-1 max-@lg/chat:w-7 max-@lg/chat:px-0" aria-label={t("Invite")} />}>
+                  <UsersIcon />
+                  <span className="hidden @lg/chat:inline">{t("Invite")}</span>
+                  <ChevronDownIcon className="hidden size-3 opacity-60 @lg/chat:block" />
+                </MenuTrigger>
+              </Tip>
               <MenuPopup align="end" className="min-w-60">
                 {!hosted.shared ? (
                   <>
-                    <div className="max-w-64 px-2 py-1.5 text-xs text-muted-foreground">This session runs on this computer only, so its invites work here only.</div>
+                    <div className="max-w-64 px-2 py-1.5 text-xs text-muted-foreground">{t("This session runs on this computer only, so its invites work here only.")}</div>
                     <MenuItem onClick={onShare}>
-                      <GlobeIcon /> Share over the internet
+                      <GlobeIcon /> {t("Share over the internet")}
                     </MenuItem>
                     <MenuSeparator />
                   </>
                 ) : null}
                 <MenuGroup>
-                <MenuGroupLabel>Share this session</MenuGroupLabel>
-                <MenuItem onClick={() => send({ type: "invite.create", role: "participant", ttl_s: 3600, reusable: true })}>
-                  <LinkIcon /> Copy an invite link (1 hour)
-                </MenuItem>
-                <MenuItem onClick={() => send({ type: "invite.create", role: "participant", ttl_s: 3600 })}>
-                  <LinkIcon /> Copy a one-use invite
-                </MenuItem>
-                <MenuItem onClick={() => send({ type: "invite.create", role: "viewer", ttl_s: 3600 })}>
-                  <LinkIcon /> Copy a watch-only invite
-                </MenuItem>
-                <MenuItem onClick={() => copy(hosted.guestLink, "Room link")}>
-                  <CopyIcon /> Copy the room link
-                </MenuItem>
+                  <MenuGroupLabel>{t("Share this session")}</MenuGroupLabel>
+                  <MenuItem onClick={() => send({ type: "invite.create", role: "participant", ttl_s: 3600, reusable: true })}>
+                    <LinkIcon /> {t("Copy an invite link (1 hour)")}
+                  </MenuItem>
+                  <MenuItem onClick={() => send({ type: "invite.create", role: "participant", ttl_s: 3600 })}>
+                    <LinkIcon /> {t("Copy a one-use invite")}
+                  </MenuItem>
+                  <MenuItem onClick={() => send({ type: "invite.create", role: "viewer", ttl_s: 3600 })}>
+                    <EyeIcon /> {t("Copy a watch-only invite")}
+                  </MenuItem>
+                  <MenuItem onClick={() => copy(hosted.guestLink, t("Room link"))}>
+                    <CopyIcon /> {t("Copy the room link")}
+                  </MenuItem>
                 </MenuGroup>
                 <MenuSeparator />
-                <MenuItem onClick={() => send({ type: "link.revoke" })}>Revoke the links given out</MenuItem>
+                <MenuItem variant="destructive" onClick={() => setRevoking(true)}>
+                  <LinkIcon /> {t("Revoke the links given out…")}
+                </MenuItem>
               </MenuPopup>
             </Menu>
           ) : null}
-          {state.preview ? (
-            <Button size="sm" variant={canvas === "preview" ? "outline" : "ghost"} title={t("Show the site the host shares")} onClick={() => setCanvas(canvas === "preview" ? null : "preview")}>
-              <AppWindowIcon />
-              {t("Preview")}
-              <span className="size-1.5 rounded-full bg-success" aria-hidden />
-            </Button>
-          ) : isHost ? (
-            <Button size="icon-sm" variant={canvas === "preview" ? "outline" : "ghost"} title={t("Preview a site running on this computer")} aria-label={t("Preview")} onClick={() => setCanvas(canvas === "preview" ? null : "preview")}>
-              <AppWindowIcon />
-            </Button>
+          {state.preview || isHost ? (
+            <Tip label={state.preview ? t("Show the site the host shares") : t("Preview a site running on this computer")} keys="⌘⇧P">
+              <Button size="icon-sm" variant="ghost" className={cn(canvas === "preview" && "bg-accent text-foreground")} aria-label={t("Preview")} aria-pressed={canvas === "preview"} onClick={() => toggleCanvas("preview")}>
+                <AppWindowIcon />
+                {state.preview ? <span className="absolute end-1 top-1 size-1.5 rounded-full bg-success ring-2 ring-background" aria-hidden /> : null}
+              </Button>
+            </Tip>
           ) : null}
-          <Button size="icon-sm" variant={canvas === "board" ? "outline" : "ghost"} title={state.board.open ? t("Board") : t("Open the board")} aria-label={t("Board")} onClick={() => (canvas === "board" ? setCanvas(null) : openBoard())}>
-            <PenToolIcon />
-          </Button>
-          <Button size="icon-sm" variant={details !== null ? "outline" : "ghost"} title="Session details" onClick={() => showDetails(details === null ? "people" : null)}>
-            <PanelRightIcon />
-          </Button>
+          <Tip label={state.board.open ? t("Board") : t("Open the board")} keys="⌘⇧B">
+            <Button size="icon-sm" variant="ghost" className={cn(canvas === "board" && "bg-accent text-foreground")} aria-label={t("Board")} aria-pressed={canvas === "board"} onClick={() => toggleCanvas("board")}>
+              <PenToolIcon />
+            </Button>
+          </Tip>
+          <Tip label={t("Session details")} keys="⌘I">
+            <Button size="icon-sm" variant="ghost" className={cn(details !== null && "bg-accent text-foreground")} aria-label={t("Session details")} aria-pressed={details !== null} onClick={() => showDetails(details === null ? "people" : null)}>
+              <PanelRightIcon />
+            </Button>
+          </Tip>
           <Menu>
-            <MenuTrigger render={<Button size="icon-sm" variant="ghost" />}>
-              <EllipsisIcon />
-            </MenuTrigger>
+            <Tip label={t("More")}>
+              <MenuTrigger render={<Button size="icon-sm" variant="ghost" aria-label={t("More")} />}>
+                <EllipsisIcon />
+              </MenuTrigger>
+            </Tip>
             <MenuPopup align="end" className="min-w-64">
+              {/* What the header drops at narrow widths stays one click away here. */}
+              {narrow ? (
+              <>
+                {hosted !== null ? (
+                  <MenuGroupLabel className="flex items-center gap-1.5 normal-case">
+                    <FolderIcon className="size-3" /> {folderName(hosted.folder)}
+                  </MenuGroupLabel>
+                ) : hostName ? (
+                  <MenuGroupLabel className="normal-case">{t("Hosted by {name}", { name: hostName })}</MenuGroupLabel>
+                ) : null}
+                {others.length > 0 ? (
+                  <MenuItem onClick={() => showDetails("people")}>
+                    <UsersIcon /> {others.length === 1 ? t("1 other person here") : t("{count} other people here", { count: String(others.length) })}
+                  </MenuItem>
+                ) : null}
+                <MenuSeparator />
+              </>
+              ) : null}
               {isHost ? (
                 <>
                   <MenuGroup>
@@ -647,6 +721,10 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
         />
       ) : null}
       {details !== null ? (
+        // Below the wide layout the panel floats over the chat; a click beside it puts it away.
+        <button type="button" tabIndex={-1} aria-hidden className="absolute inset-0 z-20 cursor-default bg-black/25 @4xl:hidden" onClick={() => showDetails(null)} />
+      ) : null}
+      {details !== null ? (
         <DetailsPanel
           tab={details}
           onTab={showDetails}
@@ -663,6 +741,29 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
           hostedRoom={hosted?.room ?? null}
         />
       ) : null}
+      <Dialog open={revoking} onOpenChange={setRevoking}>
+        <DialogPopup className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{t("Revoke the links given out?")}</DialogTitle>
+            <DialogDescription>{t("Invite links and the room link stop working. People already in the session stay; anyone new needs a fresh invite.")}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setRevoking(false)}>
+              {t("Cancel")}
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                send({ type: "link.revoke" });
+                setRevoking(false);
+                setFlash(t("Links revoked"));
+              }}
+            >
+              {t("Revoke links")}
+            </Button>
+          </DialogFooter>
+        </DialogPopup>
+      </Dialog>
     </div>
   );
 }

@@ -27,6 +27,7 @@ import { cn } from "~/lib/utils";
 import { Avatar } from "../chat/Timeline";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
+import { Tip } from "../ui/tip";
 import { Spinner } from "../ui/spinner";
 import { ResizeHandle } from "../ResizeHandle";
 import { CONNECTORS } from "~/lib/connectors";
@@ -74,30 +75,36 @@ export function DetailsPanel(props: DetailsProps) {
   const tabs = hosted === null ? TABS.filter((item) => item.id !== "changes") : TABS;
   const tab = tabs.some((item) => item.id === props.tab) ? props.tab : "people";
   return (
-    <aside className="absolute inset-y-0 end-0 z-30 flex shrink-0 flex-col border-s bg-card shadow-2xl @4xl:relative @4xl:bg-sidebar/40 @4xl:shadow-none" style={{ width: props.width }}>
+    <aside aria-label={t("Session details")} className="absolute inset-y-0 end-0 z-30 flex max-w-[min(22rem,calc(100%-2rem))] min-w-[min(17.5rem,100%)] shrink flex-col border-s bg-card shadow-[0_24px_64px_-24px_rgb(0_0_0/45%)] @4xl:relative @4xl:max-w-[45%] @4xl:bg-sidebar/40 @4xl:shadow-none" style={{ width: props.width }}>
       <ResizeHandle side="right" width={props.width} onWidth={props.onWidth} />
-      <div className="flex shrink-0 gap-0.5 border-b p-1.5">
-        {tabs.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => onTab(item.id)}
-            title={t(item.label)}
-            aria-label={t(item.label)}
-            aria-pressed={tab === item.id}
-            className={cn("flex h-7 flex-1 items-center justify-center rounded-md", tab === item.id ? "bg-foreground text-background" : "text-muted-foreground hover:bg-accent hover:text-foreground")}
-          >
-            <item.icon className="size-3.5" />
-          </button>
-        ))}
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto p-3">
-        <div className="mb-3 flex items-center justify-between px-1">
-          <h2 className="text-sm font-semibold">{t(TABS.find((item) => item.id === tab)?.label ?? "")}</h2>
-          <Button size="icon-xs" variant="ghost" title="Close" onClick={props.onClose}>
+      <div className="drag-region flex h-(--workspace-topbar-height) shrink-0 items-center gap-1 border-b px-2" role="tablist" aria-label={t("Session details")}>
+        <div className="no-drag flex min-w-0 flex-1 items-center gap-0.5">
+          {tabs.map((item) => (
+            <Tip key={item.id} label={t(item.label)}>
+              <button
+                type="button"
+                role="tab"
+                onClick={() => onTab(item.id)}
+                aria-label={t(item.label)}
+                aria-selected={tab === item.id}
+                className={cn(
+                  "flex h-7 min-w-0 flex-1 items-center justify-center rounded-md transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                  tab === item.id ? "bg-accent text-foreground ring-1 ring-foreground/8" : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+                )}
+              >
+                <item.icon className="size-3.5" />
+              </button>
+            </Tip>
+          ))}
+        </div>
+        <Tip label={t("Close")} keys="⌘I">
+          <Button size="icon-xs" variant="ghost-muted" className="no-drag" aria-label={t("Close")} onClick={props.onClose}>
             <XIcon />
           </Button>
-        </div>
+        </Tip>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto p-3">
+        <h2 className="mb-3 px-1 text-sm font-semibold">{t(TABS.find((item) => item.id === tab)?.label ?? "")}</h2>
         {tab === "people" ? <People {...props} /> : null}
         {tab === "changes" && hosted !== null ? <ChangesTab key={hosted} room={hosted} items={props.items} /> : null}
         {tab === "skills" ? <Skills {...props} /> : null}

@@ -396,7 +396,7 @@ export function App() {
           const guest = entry === undefined ? joinedList.find((item) => item.room === room) : undefined;
           if (guest !== undefined) {
             return (
-              <div key={room} className={active === room ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+              <div key={room} className={active === room && !mission ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
                 <ErrorBoundary>
                   <SessionView
                     source={{ kind: "joined", room, link: connectLink(guest) }}
@@ -419,7 +419,8 @@ export function App() {
             );
           }
           if (entry === undefined) return null;
-          const shown = active === room;
+          // Mission control covers the session; hide it so its side panels do not show through.
+          const shown = active === room && !mission;
           return (
             <div key={room} className={shown ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
               <ErrorBoundary>
