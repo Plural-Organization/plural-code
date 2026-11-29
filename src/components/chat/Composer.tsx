@@ -10,6 +10,7 @@ import { useVoice } from "~/session/useVoice";
 import { suggestions, type CommandHint } from "~/lib/commands";
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
+import { Tip } from "../ui/tip";
 import { AttachmentTray } from "./AttachmentTray";
 import { ComposerSurface } from "./ComposerSurface";
 import { VoiceStrip } from "./VoiceStrip";
@@ -82,6 +83,26 @@ export function Composer({ role, people, commands, placeholder, disabled, runnin
     // A scrollbar only once the text outgrows the box, not for a line or two.
     element.style.overflowY = element.scrollHeight > MAX_HEIGHT ? "auto" : "hidden";
   }, [value]);
+
+  // A placeholder never wraps: when the whole hint does not fit on one line, its first part does.
+  const [fits, setFits] = useState(true);
+  useEffect(() => {
+    const element = area.current;
+    if (element === null) return;
+    const measure = document.createElement("canvas").getContext("2d");
+    const check = () => {
+      if (measure === null) return;
+      const style = getComputedStyle(element);
+      measure.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      const room = element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      setFits(measure.measureText(disabled ?? placeholder).width <= room);
+    };
+    check();
+    const observer = new ResizeObserver(check);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [placeholder, disabled]);
+  const shownPlaceholder = fits ? (disabled ?? placeholder) : (disabled ?? placeholder).split(" · ")[0]!;
 
   useEffect(() => setPick(0), [hints.length]);
   // Arrow keys can walk past the menu's visible rows; keep the picked one on screen.
@@ -194,7 +215,7 @@ export function Composer({ role, people, commands, placeholder, disabled, runnin
   };
 
   return (
-    <div className="relative mx-auto w-full max-w-(--chat-content-max-width) px-(--workspace-gutter) pb-3">
+    <div className="@container/composer relative mx-auto w-full max-w-(--chat-content-max-width) px-(--workspace-gutter) pb-3">
       <ComposerSurface.Shell>
         {banner}
         {menuOpen ? (
@@ -231,7 +252,7 @@ export function Composer({ role, people, commands, placeholder, disabled, runnin
                 rows={1}
                 value={value}
                 disabled={disabled !== null}
-                placeholder={disabled ?? placeholder}
+                placeholder={shownPlaceholder}
                 role="combobox"
                 aria-autocomplete="list"
                 aria-haspopup="listbox"
@@ -246,9 +267,9 @@ export function Composer({ role, people, commands, placeholder, disabled, runnin
                 onKeyDown={onKeyDown}
                 onPaste={onPaste}
                 hidden={voice.phase === "starting" || voice.phase === "recording" || voice.phase === "transcribing"}
-                className="max-h-60 min-h-12 w-full resize-none overflow-y-hidden bg-transparent px-4 pt-3.5 pb-1.5 text-sm leading-relaxed text-foreground outline-none placeholder:text-placeholder disabled:cursor-not-allowed"
+                className="max-h-60 min-h-12 w-full resize-none overflow-y-hidden bg-transparent px-4 pt-3.5 pb-1.5 text-sm leading-relaxed text-foreground outline-none placeholder:truncate placeholder:text-placeholder disabled:cursor-not-allowed"
               />
-              <div className="flex items-center gap-1 px-2 pb-2">
+              <div className="flex items-center gap-0.5 px-2 pb-2">
                 {attachments ? (
                   <>
                     <input
@@ -261,40 +282,46 @@ export function Composer({ role, people, commands, placeholder, disabled, runnin
                         event.target.value = "";
                       }}
                     />
-                    <Button size="icon-xs" variant="ghost-muted" className="rounded-full before:rounded-full" disabled={disabled !== null} onClick={() => picker.current?.click()} aria-label={t("Attach files")} title={t("Attach files or images (or drop them here)")}>
-                      <PaperclipIcon />
-                    </Button>
+                    <Tip label={t("Attach files or images (or drop them here)")} side="top">
+                      <Button size="icon-xs" variant="ghost-muted" className="shrink-0 rounded-full before:rounded-full" disabled={disabled !== null} onClick={() => picker.current?.click()} aria-label={t("Attach files")}>
+                        <PaperclipIcon />
+                      </Button>
+                    </Tip>
                   </>
                 ) : null}
-                <div className="flex min-w-0 flex-1 items-center gap-1 text-xs text-muted-foreground">{footer}</div>
-                <Button
-                  size="icon-xs"
-                  variant="ghost-muted"
-                  className={cn("rounded-full before:rounded-full", voice.phase === "recording" && "bg-destructive/12 text-destructive-foreground")}
-                  disabled={disabled !== null || voice.phase === "transcribing"}
-                  onClick={voice.toggle}
-                  aria-pressed={voice.phase === "recording"}
-                  aria-label={voice.phase === "recording" ? t("Stop and transcribe") : t("Talk")}
-                  title={voice.phase === "recording" ? t("Stop and transcribe") : t("Talk (⌘⇧V, or hold ⌥)")}
-                >
-                  <MicIcon />
-                </Button>
-                {running && canStop ? (
-                  <Button size="icon-sm" variant="outline" className="rounded-full before:rounded-full" onClick={onStop} aria-label="Stop the run" title="Stop the run (Esc)">
-                    <SquareIcon className="size-3 fill-current" />
+                <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden text-xs text-muted-foreground">{footer}</div>
+                <Tip label={voice.phase === "recording" ? t("Stop and transcribe") : t("Talk, or hold ⌥")} keys={voice.phase === "recording" ? null : "⌘⇧V"} side="top">
+                  <Button
+                    size="icon-xs"
+                    variant="ghost-muted"
+                    className={cn("shrink-0 rounded-full before:rounded-full", voice.phase === "recording" && "bg-destructive/12 text-destructive-foreground")}
+                    disabled={disabled !== null || voice.phase === "transcribing"}
+                    onClick={voice.toggle}
+                    aria-pressed={voice.phase === "recording"}
+                    aria-label={voice.phase === "recording" ? t("Stop and transcribe") : t("Talk")}
+                  >
+                    <MicIcon />
                   </Button>
+                </Tip>
+                {running && canStop ? (
+                  <Tip label={t("Stop the run")} keys="Esc" side="top">
+                    <Button size="icon-sm" variant="outline" className="shrink-0 rounded-full before:rounded-full" onClick={onStop} aria-label={t("Stop the run")}>
+                      <SquareIcon className="size-3 fill-current" />
+                    </Button>
+                  </Tip>
                 ) : null}
-                <Button
-                  size="icon-sm"
-                  variant={canSend ? "default" : "secondary"}
-                  className="rounded-full before:rounded-full disabled:opacity-100 disabled:text-muted-foreground"
-                  disabled={!canSend}
-                  onClick={submit}
-                  aria-label={t("Send")}
-                  title={filesBusy ? t("Waiting for the files to upload") : preferences().send === "enter" ? t("Send (Enter)") : t("Send (⌘Enter)")}
-                >
-                  <ArrowUpIcon />
-                </Button>
+                <Tip label={filesBusy ? t("Waiting for the files to upload") : t("Send")} keys={filesBusy ? null : preferences().send === "enter" ? "↵" : "⌘↵"} side="top">
+                  <Button
+                    size="icon-sm"
+                    variant={canSend ? "default" : "secondary"}
+                    className="ms-0.5 shrink-0 rounded-full before:rounded-full disabled:opacity-100 disabled:text-muted-foreground"
+                    disabled={!canSend}
+                    onClick={submit}
+                    aria-label={t("Send")}
+                  >
+                    <ArrowUpIcon />
+                  </Button>
+                </Tip>
               </div>
             </div>
           </ComposerSurface.Main>

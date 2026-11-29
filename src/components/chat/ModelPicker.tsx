@@ -2,7 +2,9 @@
 // its mark, and their models one level in. A choice applies to the running session at once.
 import { CheckIcon, ChevronDownIcon, Settings2Icon } from "lucide-react";
 import { useState } from "react";
+import { t } from "~/i18n";
 import { cn } from "~/lib/utils";
+import { Tip } from "../ui/tip";
 import { desktop, type Preset } from "~/platform";
 import { useSetupContext } from "~/state/context";
 import { ProviderLogo } from "../ProviderLogo";
@@ -32,7 +34,7 @@ export function ModelPicker({ room, agent, disabled, onDone, onSetUp }: { room: 
     setBusy(true);
     try {
       const result = await desktop().configure(room, preset.id, model);
-      onDone(result.ok ? `Now ${preset.label}${model ? ` · ${model}` : ""}` : `Could not switch: ${result.error ?? "unknown error"}`);
+      onDone(result.ok ? t("Now {model}", { model: `${preset.label}${model ? ` · ${model}` : ""}` }) : t("Could not switch: {error}", { error: result.error ?? t("unknown error") }));
     } finally {
       setBusy(false);
     }
@@ -40,22 +42,25 @@ export function ModelPicker({ room, agent, disabled, onDone, onSetUp }: { room: 
 
   return (
     <Menu>
-      <MenuTrigger
-        disabled={disabled || busy}
-        className="inline-flex h-7 max-w-64 min-w-0 items-center gap-1.5 rounded-lg px-1.5 text-xs text-foreground/85 transition hover:bg-accent disabled:opacity-60"
-        title="Switch the model for this session"
-      >
-        {busy ? <Spinner size="xs" /> : current ? <ProviderLogo id={current.id} label={current.label} size={18} /> : null}
-        <span className="truncate">{now.model || now.label || "Pick a model"}</span>
-        <ChevronDownIcon className="size-3 shrink-0 text-muted-foreground" />
-      </MenuTrigger>
+      <Tip label={disabled ? t("{agent}. The host picks the model.", { agent: agent || t("No agent yet") }) : t("Switch the model for this session")} side="top">
+        <MenuTrigger
+          disabled={disabled || busy}
+          className="inline-flex h-6 max-w-52 min-w-[5.5rem] shrink items-center gap-1.5 rounded-md px-1.5 text-xs text-foreground/85 transition-colors duration-150 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:hover:bg-transparent data-popup-open:bg-accent"
+        >
+          {busy ? <Spinner size="xs" /> : current ? <ProviderLogo id={current.id} label={current.label} size={16} /> : null}
+          <span className="hidden min-w-0 truncate @md/composer:inline">{now.model || now.label || t("Pick a model")}</span>
+          {/* A narrow composer drops the vendor prefix: "opus-5-5" still says which model. */}
+          <span className="min-w-0 truncate @md/composer:hidden">{now.model ? now.model.replace(/^(claude|gpt|gemini)-/, "") : now.label || t("Pick a model")}</span>
+          {disabled ? null : <ChevronDownIcon className="hidden size-3 shrink-0 text-muted-foreground @md/composer:block" />}
+        </MenuTrigger>
+      </Tip>
       <MenuPopup align="start" side="top" className="max-h-96 min-w-64">
         {GROUPS.map((group) => {
           const list = presets.filter(group.of);
           if (list.length === 0) return null;
           return (
             <MenuGroup key={group.id}>
-              <MenuGroupLabel>{group.label}</MenuGroupLabel>
+              <MenuGroupLabel>{t(group.label)}</MenuGroupLabel>
               {list.map((preset) =>
                 preset.models.length > 1 ? (
                   <MenuSub key={preset.id}>
@@ -86,7 +91,7 @@ export function ModelPicker({ room, agent, disabled, onDone, onSetUp }: { room: 
         })}
         <MenuSeparator />
         <MenuItem onClick={onSetUp}>
-          <Settings2Icon /> Set up more providers…
+          <Settings2Icon /> {t("Set up more providers…")}
         </MenuItem>
       </MenuPopup>
     </Menu>

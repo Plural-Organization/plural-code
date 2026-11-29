@@ -75,7 +75,16 @@ export function UsagePopover({ state, meter, isHost, room, budget, onBudget, sen
         aria-label={t("Usage and context")}
       >
         {meter ? <ContextRing share={meter.percent / 100} level={meter.level} /> : null}
-        {meter ? `${meter.percent}%` : totals.anyPriced && !plan ? `~${dollars(totals.cost)}` : t("{tokens} tokens", { tokens: shortTokens(totals.sum.input_tokens + totals.sum.output_tokens + totals.sum.cache_read_tokens + totals.sum.cache_write_tokens) })}
+        {meter ? (
+          `${meter.percent}%`
+        ) : totals.anyPriced && !plan ? (
+          `~${dollars(totals.cost)}`
+        ) : (
+          <>
+            <span className="hidden @lg/composer:inline">{t("{tokens} tokens", { tokens: shortTokens(totals.sum.input_tokens + totals.sum.output_tokens + totals.sum.cache_read_tokens + totals.sum.cache_write_tokens) })}</span>
+            <span className="@lg/composer:hidden">{shortTokens(totals.sum.input_tokens + totals.sum.output_tokens + totals.sum.cache_read_tokens + totals.sum.cache_write_tokens)}</span>
+          </>
+        )}
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner side="top" align="end" sideOffset={8} className="z-[130]">
