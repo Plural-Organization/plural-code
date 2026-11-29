@@ -1,6 +1,7 @@
 // What waits for an answer, attached above the composer the way T3 Code shows a pending approval
 // (https://github.com/pingdotgg/t3code, MIT License): the agent's tool calls and folder requests,
 // people knocking, guests asking for the right to write, prompts to review, a plugin's question.
+import { t } from "~/i18n";
 import { approvalChoices, inboxRequests, questionsFor, participantName, type ApprovalDecision, type ApprovalView, type Command, type InboxRequest, type PluginAsked, type SessionState } from "@plural/client";
 import { DoorOpenIcon, NetworkIcon, FileQuestionIcon, FolderOpenIcon, HandIcon, MessageSquareQuoteIcon, ShieldAlertIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
@@ -68,7 +69,7 @@ function Approval({ approval, state, now, send }: { approval: ApprovalView; stat
         actions={actions}
       >
         <pre className="max-h-24 overflow-auto rounded-lg bg-code px-2 py-1 font-mono text-xs">{folder.folder}</pre>
-        {folder.broad ? <p className="text-xs text-destructive-foreground">This is your whole disk or home folder, not a project.</p> : null}
+        {folder.broad ? <p className="text-xs text-destructive-foreground">{t("This is your whole disk or home folder, not a project.")}</p> : null}
       </Card>
     );
   }
@@ -109,9 +110,9 @@ function Request({ request, state, now, send }: { request: InboxRequest; state: 
           detail={`from ${request.request.client}`}
           actions={
             <>
-              <Button size="xs" onClick={() => send({ type: "join.decide", request_id: request.id, decision: "allow" })}>Let in</Button>
-              <Button size="xs" variant="outline" onClick={() => send({ type: "join.decide", request_id: request.id, decision: "viewer" })}>Watch only</Button>
-              <Button size="xs" variant="outline" onClick={() => send({ type: "join.decide", request_id: request.id, decision: "deny" })}>Deny</Button>
+              <Button size="xs" onClick={() => send({ type: "join.decide", request_id: request.id, decision: "allow" })}>{t("Let in")}</Button>
+              <Button size="xs" variant="outline" onClick={() => send({ type: "join.decide", request_id: request.id, decision: "viewer" })}>{t("Watch only")}</Button>
+              <Button size="xs" variant="outline" onClick={() => send({ type: "join.decide", request_id: request.id, decision: "deny" })}>{t("Deny")}</Button>
             </>
           }
         />
@@ -128,8 +129,8 @@ function Request({ request, state, now, send }: { request: InboxRequest; state: 
           detail={request.request.note ?? undefined}
           actions={
             <>
-              <Button size="xs" onClick={() => send({ type: "access.decide", participant_id: request.request.participant_id, decision: "allow" })}>Allow</Button>
-              <Button size="xs" variant="outline" onClick={() => send({ type: "access.decide", participant_id: request.request.participant_id, decision: "deny" })}>Deny</Button>
+              <Button size="xs" onClick={() => send({ type: "access.decide", participant_id: request.request.participant_id, decision: "allow" })}>{t("Allow")}</Button>
+              <Button size="xs" variant="outline" onClick={() => send({ type: "access.decide", participant_id: request.request.participant_id, decision: "deny" })}>{t("Deny")}</Button>
             </>
           }
         />
@@ -146,8 +147,8 @@ function Request({ request, state, now, send }: { request: InboxRequest; state: 
           detail="It runs here under this session's rules, and the answer goes back to them."
           actions={
             <>
-              <Button size="xs" onClick={() => send({ type: "peer.decide", request_id: request.id, allow: true })}>Let it in</Button>
-              <Button size="xs" variant="outline" onClick={() => send({ type: "peer.decide", request_id: request.id, allow: false })}>Not now</Button>
+              <Button size="xs" onClick={() => send({ type: "peer.decide", request_id: request.id, allow: true })}>{t("Let it in")}</Button>
+              <Button size="xs" variant="outline" onClick={() => send({ type: "peer.decide", request_id: request.id, allow: false })}>{t("Not now")}</Button>
             </>
           }
         >
@@ -166,8 +167,8 @@ function Request({ request, state, now, send }: { request: InboxRequest; state: 
           detail={request.request.focus ?? undefined}
           actions={
             <>
-              <Button size="xs" onClick={() => send({ type: "briefing.decide", request_id: request.id, decision: "allow" })}>Share</Button>
-              <Button size="xs" variant="outline" onClick={() => send({ type: "briefing.decide", request_id: request.id, decision: "deny" })}>Decline</Button>
+              <Button size="xs" onClick={() => send({ type: "briefing.decide", request_id: request.id, decision: "allow" })}>{t("Share")}</Button>
+              <Button size="xs" variant="outline" onClick={() => send({ type: "briefing.decide", request_id: request.id, decision: "deny" })}>{t("Decline")}</Button>
             </>
           }
         />

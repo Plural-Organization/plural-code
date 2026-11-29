@@ -164,17 +164,17 @@ function People({ projection, isHost, send }: DetailsProps) {
           title={
             <>
               {label(state, person)}
-              {person.id === projection.meId ? <span className="text-muted-foreground"> (you)</span> : null}
+              {person.id === projection.meId ? <span className="text-muted-foreground"> {t("(you)")}</span> : null}
             </>
           }
-          detail={`${person.role}${person.connected ? "" : " · offline"}${state.helpers?.[person.id] ? ` · lends their ${state.helpers[person.id]!.agent}` : ""}`}
+          detail={[t(person.role), person.connected ? null : t("offline"), state.helpers?.[person.id] ? t("lends their {agent}", { agent: state.helpers[person.id]!.agent }) : null].filter(Boolean).join(" · ")}
           actions={
             isHost && person.role !== "host" ? (
               <>
                 <Button size="xs" variant="ghost-muted" onClick={() => send({ type: "participant.set_role", participant_id: person.id, role: person.role === "viewer" ? "participant" : "viewer" })}>
-                  {person.role === "viewer" ? "Let write" : "Watch only"}
+                  {person.role === "viewer" ? t("Let write") : t("Watch only")}
                 </Button>
-                <Button size="icon-xs" variant="ghost-destructive" title="Remove" onClick={() => send({ type: "participant.revoke", participant_id: person.id })}>
+                <Button size="icon-xs" variant="ghost-destructive" title={t("Remove")} onClick={() => send({ type: "participant.revoke", participant_id: person.id })}>
                   <Trash2Icon />
                 </Button>
               </>
