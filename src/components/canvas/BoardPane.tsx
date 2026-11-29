@@ -24,10 +24,14 @@ import {
   BACKGROUND,
   colorFor,
 } from "~/lib/board";
-import { MinusIcon, PlusIcon, SendIcon, Undo2Icon } from "lucide-react";
+import { Popover } from "@base-ui/react/popover";
+import { BrushCleaningIcon, ChevronDownIcon, MinusIcon, PlusIcon, SendIcon, Undo2Icon } from "lucide-react";
 import { t } from "~/i18n";
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
+import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogPopup, DialogTitle } from "../ui/dialog";
+import { Menu, MenuItem, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuShortcut, MenuTrigger } from "../ui/menu";
+import { Tip } from "../ui/tip";
 
 // The relay lets a guest send 20 messages a second, so the cursor goes out at most 10 times.
 const CURSOR_MS = 100;
@@ -62,6 +66,53 @@ const ICONS: Record<Tool, string> = {
   eraser: "M16 3l5 5-10 10H6l-3-3L16 3zM6 18h14",
   delete: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
 };
+const TOOL_KEYS: Partial<Record<Tool, string>> = {};
+
+function ToolIcon({ path }: { path: string }) {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0">
+      <path d={path} />
+    </svg>
+  );
+}
+
+/** The pen's color and width: inline on a wide toolbar, in a popover on a narrow one. */
+function PenStyle({ color, width, onColor, onWidth }: { color: string; width: number; onColor: (value: string) => void; onWidth: (value: number) => void }) {
+  return (
+    <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1" role="radiogroup" aria-label={t("Pen color")}>
+        {COLORS.map((value) => (
+          <button
+            key={value}
+            type="button"
+            role="radio"
+            aria-checked={value === color}
+            aria-label={value}
+            className={cn("size-4.5 shrink-0 rounded-full border-2 border-transparent p-0 shadow-[inset_0_0_0_2px_var(--background)] transition-transform duration-150 hover:scale-110 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-reduce:transition-none", value === color && "border-foreground")}
+            style={{ background: value }}
+            onClick={() => onColor(value)}
+          />
+        ))}
+      </div>
+      <div className="flex items-center gap-0.5" role="radiogroup" aria-label={t("Pen width")}>
+        {WIDTHS.map((value) => (
+          <button
+            key={value}
+            type="button"
+            role="radio"
+            aria-checked={value === width}
+            aria-label={t("Width {value}", { value })}
+            className={cn("flex size-6 shrink-0 items-center justify-center rounded-md border border-transparent hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none", value === width && "border-border bg-accent")}
+            onClick={() => onWidth(value)}
+          >
+            <span className="block rounded-full" style={{ width: value + 2, height: value + 2, background: color }} />
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 const PICTURE_ICON = "M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15 9.5a1 1 0 1 0 0-.01";
 
 export interface Pointer {
@@ -740,9 +791,35 @@ export function BoardPane(props: BoardProps) {
 
   const iconButton = (picked: boolean) =>
     cn(
-      "flex size-7 shrink-0 items-center justify-center rounded-md border border-transparent text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+      "flex size-7 shrink-0 items-center justify-center rounded-md border border-transparent text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40",
       picked && "border-border bg-accent text-foreground",
     );
+  const pickTool = (kind: Tool) => {
+    setTool(kind);
+    if (kind !== "select") {
+      setSelected(null);
+    }
+  };
+  // How much of the toolbar fits on one row, from its own width.
+  const bar = useRef<HTMLDivElement>(null);
+  const [barWidth, setBarWidth] = useState(800);
+  useLayoutEffect(() => {
+    const element = bar.current;
+    if (!element) {
+      return;
+    }
+    const observer = new ResizeObserver(([entry]) => setBarWidth(entry?.borderBoxSize[0]?.inlineSize ?? 800));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  const [clearing, setClearing] = useState(false);
+  const allTools = TOOLS.map((item) => item.kind);
+  const inlineTools: Tool[] = barWidth >= 520 ? allTools : barWidth >= 400 ? ["select", "pen", "line", "arrow", "rect", "text", "eraser"] : ["select", "pen", "text"];
+  const menuTools = allTools.filter((kind) => !inlineTools.includes(kind));
+  const inlinePicture = barWidth >= 520;
+  const inlineStyle = barWidth >= 760;
+  const wide = barWidth >= 760;
+  const sendLabel = barWidth >= 440;
 
   return (
     <div
@@ -758,103 +835,150 @@ export function BoardPane(props: BoardProps) {
         }
       }}
     >
-      <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1.5 border-b px-2.5 py-1.5">
+      {/* One row at every width: what does not fit moves into the tools menu and the pen popover. */}
+      <div ref={bar} className="flex h-10 shrink-0 items-center gap-0.5 overflow-hidden border-b px-2" role="toolbar" aria-label={t("Board tools")}>
         {canDraw ? (
           <>
             <div className="flex items-center gap-0.5" role="radiogroup" aria-label={t("Tool")}>
-              {TOOLS.map((item) => (
-                <button
-                  key={item.kind}
-                  type="button"
-                  role="radio"
-                  aria-checked={item.kind === tool}
-                  aria-label={t(item.label)}
-                  title={t(item.label)}
-                  className={iconButton(item.kind === tool)}
-                  onClick={() => {
-                    setTool(item.kind);
-                    if (item.kind !== "select") {
-                      setSelected(null);
-                    }
-                  }}
-                >
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d={ICONS[item.kind]} />
-                  </svg>
-                </button>
+              {TOOLS.filter((item) => inlineTools.includes(item.kind)).map((item) => (
+                <Tip key={item.kind} label={t(item.label)} keys={TOOL_KEYS[item.kind]}>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={item.kind === tool}
+                    aria-label={t(item.label)}
+                    className={iconButton(item.kind === tool)}
+                    onClick={() => pickTool(item.kind)}
+                  >
+                    <ToolIcon path={ICONS[item.kind]} />
+                  </button>
+                </Tip>
               ))}
-              <button type="button" className={iconButton(false)} aria-label={t("Add a picture")} title={t("Add a picture, or paste or drop one")} onClick={() => picker.current?.click()}>
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d={PICTURE_ICON} />
-                </svg>
+            </div>
+            {menuTools.length > 0 || !inlinePicture ? (
+              <Menu>
+                <Tip label={t("More tools")}>
+                  <MenuTrigger render={<button type="button" aria-label={t("More tools")} className={cn(iconButton(menuTools.includes(tool)), "w-auto gap-0.5 px-1")} />}>
+                    <ToolIcon path={ICONS[menuTools.includes(tool) ? tool : (menuTools[0] ?? "rect")]} />
+                    <ChevronDownIcon className="size-3 opacity-60" />
+                  </MenuTrigger>
+                </Tip>
+                <MenuPopup align="start" className="min-w-52">
+                  <MenuRadioGroup value={tool} onValueChange={(value) => pickTool(value as Tool)}>
+                    {TOOLS.filter((item) => menuTools.includes(item.kind)).map((item) => (
+                      <MenuRadioItem key={item.kind} value={item.kind}>
+                        <ToolIcon path={ICONS[item.kind]} />
+                        <span className="flex-1">{t(item.label)}</span>
+                        {TOOL_KEYS[item.kind] ? <MenuShortcut>{TOOL_KEYS[item.kind]}</MenuShortcut> : null}
+                      </MenuRadioItem>
+                    ))}
+                  </MenuRadioGroup>
+                  {!inlinePicture ? (
+                    <>
+                      {menuTools.length > 0 ? <MenuSeparator /> : null}
+                      <MenuItem onClick={() => picker.current?.click()}>
+                        <ToolIcon path={PICTURE_ICON} /> {t("Add a picture")}
+                      </MenuItem>
+                    </>
+                  ) : null}
+                </MenuPopup>
+              </Menu>
+            ) : null}
+            {inlinePicture ? (
+              <Tip label={t("Add a picture, or paste or drop one")}>
+                <button type="button" className={iconButton(false)} aria-label={t("Add a picture")} onClick={() => picker.current?.click()}>
+                  <ToolIcon path={PICTURE_ICON} />
+                </button>
+              </Tip>
+            ) : null}
+            <input
+              ref={picker}
+              type="file"
+              accept={PICTURE_TYPES.join(",")}
+              hidden
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (file) {
+                  void insertPicture(file, file.name);
+                }
+              }}
+            />
+            <span className="mx-1 h-4 w-px shrink-0 bg-border" aria-hidden />
+            {inlineStyle ? (
+              <PenStyle color={color} width={width} onColor={setColor} onWidth={setWidth} />
+            ) : (
+              <Popover.Root>
+                <Tip label={t("Pen color and width")}>
+                  <Popover.Trigger render={<button type="button" aria-label={t("Pen color and width")} className={iconButton(false)} />}>
+                    <span className="block rounded-full ring-2 ring-background ring-offset-1 ring-offset-foreground/20" style={{ width: width + 6, height: width + 6, background: color }} />
+                  </Popover.Trigger>
+                </Tip>
+                <Popover.Portal>
+                  <Popover.Positioner side="bottom" align="start" sideOffset={6} className="z-[130]">
+                    <Popover.Popup className="dropdown-glass origin-(--transform-origin) rounded-xl p-2 shadow-[0_18px_44px_-18px_rgb(0_0_0/60%)] outline-none transition-[opacity,scale] duration-150 data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0">
+                      <PenStyle color={color} width={width} onColor={setColor} onWidth={setWidth} />
+                    </Popover.Popup>
+                  </Popover.Positioner>
+                </Popover.Portal>
+              </Popover.Root>
+            )}
+            <Tip label={t("Undo your last mark")} keys="⌘Z">
+              <button type="button" className={iconButton(false)} onClick={undo} disabled={mine.length === 0} aria-label={t("Undo")}>
+                <Undo2Icon className="size-3.5" />
               </button>
-              <input
-                ref={picker}
-                type="file"
-                accept={PICTURE_TYPES.join(",")}
-                hidden
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  event.target.value = "";
-                  if (file) {
-                    void insertPicture(file, file.name);
-                  }
-                }}
-              />
-            </div>
-            <span className="h-4 w-px bg-border" aria-hidden />
-            <div className="flex items-center gap-1" role="radiogroup" aria-label={t("Pen color")}>
-              {COLORS.map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  role="radio"
-                  aria-checked={value === color}
-                  aria-label={value}
-                  className={cn("size-4.5 rounded-full border-2 border-transparent p-0 shadow-[inset_0_0_0_2px_var(--background)] transition-transform duration-150 hover:scale-110", value === color && "border-foreground")}
-                  style={{ background: value }}
-                  onClick={() => setColor(value)}
-                />
-              ))}
-            </div>
-            <div className="flex items-center gap-0.5" role="radiogroup" aria-label={t("Pen width")}>
-              {WIDTHS.map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  role="radio"
-                  aria-checked={value === width}
-                  aria-label={t("Width {value}", { value })}
-                  className={cn("flex size-6 items-center justify-center rounded-md border border-transparent hover:bg-accent", value === width && "border-border bg-accent")}
-                  onClick={() => setWidth(value)}
-                >
-                  <span className="block rounded-full" style={{ width: value + 2, height: value + 2, background: color }} />
-                </button>
-              ))}
-            </div>
-            <Button size="xs" variant="ghost-muted" onClick={undo} disabled={mine.length === 0} title={t("Take back your last mark (Cmd+Z)")}>
-              <Undo2Icon /> {t("Undo")}
-            </Button>
+            </Tip>
           </>
         ) : (
-          <span className="text-xs text-muted-foreground">{t("Viewers watch the board")}</span>
+          <span className="truncate px-1 text-xs text-muted-foreground">{t("Viewers watch the board")}</span>
         )}
         <span className="grow" />
         {isHost ? (
-          <Button size="xs" variant="ghost-muted" onClick={() => send({ type: "board.clear", mine: false })} disabled={strokes.length === 0}>
-            {t("Clear all")}
-          </Button>
+          <Tip label={t("Clear the board for everyone")}>
+            <Button size="xs" variant="ghost-destructive" className={cn("shrink-0", !wide && "w-6 px-0")} aria-label={t("Clear all")} onClick={() => setClearing(true)} disabled={strokes.length === 0}>
+              <BrushCleaningIcon />
+              {wide ? t("Clear all") : null}
+            </Button>
+          </Tip>
         ) : canDraw ? (
-          <Button size="xs" variant="ghost-muted" onClick={() => send({ type: "board.clear", mine: true })} disabled={mine.length === 0}>
-            {t("Clear mine")}
-          </Button>
+          <Tip label={t("Clear your own marks")}>
+            <Button size="xs" variant="ghost-muted" className={cn("shrink-0", !wide && "w-6 px-0")} aria-label={t("Clear mine")} onClick={() => send({ type: "board.clear", mine: true })} disabled={mine.length === 0}>
+              <BrushCleaningIcon />
+              {wide ? t("Clear mine") : null}
+            </Button>
+          </Tip>
         ) : null}
         {canDraw ? (
-          <Button size="xs" variant="outline" onClick={toAgent} disabled={strokes.length + pending.length === 0}>
-            <SendIcon /> {t("Send to agent")}
-          </Button>
+          <Tip label={t("Send a picture of the board to the agent")}>
+            <Button size="xs" variant="outline" className={cn("ms-1 shrink-0", !sendLabel && "w-7 px-0")} aria-label={t("Send to agent")} onClick={toAgent} disabled={strokes.length + pending.length === 0}>
+              <SendIcon />
+              {sendLabel ? t("Send to agent") : null}
+            </Button>
+          </Tip>
         ) : null}
       </div>
+      <Dialog open={clearing} onOpenChange={setClearing}>
+        <DialogPopup className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{t("Clear the board for everyone?")}</DialogTitle>
+            <DialogDescription>{t("Every mark and picture goes, for everyone in the session. This cannot be undone.")}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setClearing(false)}>
+              {t("Cancel")}
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                send({ type: "board.clear", mine: false });
+                setClearing(false);
+              }}
+            >
+              {t("Clear the board")}
+            </Button>
+          </DialogFooter>
+        </DialogPopup>
+      </Dialog>
       <div
         ref={room}
         className="relative min-h-0 flex-1 overflow-hidden overscroll-contain bg-background"
