@@ -23,6 +23,8 @@ export interface Preferences {
   showTools: boolean;
   /** Who the agent answers in a new session you host: every message, or only ones tagging it. */
   chatMode: ChatMode;
+  /** Holding Option alone in the message box talks; off by default since Option has other jobs. */
+  holdToTalk: boolean;
 }
 
 export const DEFAULTS: Preferences = {
@@ -34,6 +36,7 @@ export const DEFAULTS: Preferences = {
   crewStrip: true,
   showTools: true,
   chatMode: "all",
+  holdToTalk: false,
 };
 
 const KEY = "plural.desktop.preferences";

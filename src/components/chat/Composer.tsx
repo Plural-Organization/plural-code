@@ -1,6 +1,6 @@
 // The prompt box: T3 Code's composer surface (https://github.com/pingdotgg/t3code, MIT License)
 // around Plural's input, with / commands and @ mentions from @plural/client.
-import { preferences } from "~/state/preferences";
+import { preferences, usePreferences } from "~/state/preferences";
 import { mentionCompletions, mentionNote, type Mentionable, type Role } from "@plural/client";
 import { ArrowUpIcon, MicIcon, PaperclipIcon, SquareIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from "react";
@@ -161,12 +161,22 @@ export function Composer({ role, people, commands, placeholder, disabled, runnin
     }
   };
 
-  // ⌘⇧V starts and stops the mic; holding Option alone talks while it is held.
+  // ⌘⇧V starts and stops the mic. Holding Option alone talks while it is held, when the person
+  // turned that on, and only from this box: Option also moves by word, picks characters and
+  // changes clicks, so anything else that happens while it is down cancels the hold.
+  // Hidden sessions stay mounted, so only the composer on screen listens.
+  const root = useRef<HTMLDivElement>(null);
+  const holdToTalk = usePreferences().holdToTalk;
   useEffect(() => {
     let hold: ReturnType<typeof setTimeout> | null = null;
     let holding = false;
+    const onScreen = () => root.current?.offsetParent != null;
+    const disarm = () => {
+      if (hold !== null) clearTimeout(hold);
+      hold = null;
+    };
     const down = (event: globalThis.KeyboardEvent) => {
-      if (disabled !== null) return;
+      if (disabled !== null || !onScreen()) return;
       if (event.key.toLowerCase() === "v" && event.shiftKey && (event.metaKey || event.ctrlKey) && !event.altKey) {
         event.preventDefault();
         voice.toggle();
@@ -177,21 +187,22 @@ export function Composer({ role, people, commands, placeholder, disabled, runnin
         voice.cancel();
         return;
       }
-      if (event.key === "Alt" && !event.repeat && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
+      const inBox = area.current !== null && document.activeElement === area.current;
+      if (holdToTalk && inBox && event.key === "Alt" && !event.repeat && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
+        disarm();
         hold = setTimeout(() => {
+          hold = null;
           holding = true;
           voice.start();
         }, 350);
-      } else if (hold !== null) {
+      } else {
         // Option as part of a shortcut or a special character, not a hold.
-        clearTimeout(hold);
-        hold = null;
+        disarm();
       }
     };
     const up = (event: globalThis.KeyboardEvent) => {
       if (event.key !== "Alt") return;
-      if (hold !== null) clearTimeout(hold);
-      hold = null;
+      disarm();
       if (holding) {
         holding = false;
         voice.stop();
@@ -199,12 +210,18 @@ export function Composer({ role, people, commands, placeholder, disabled, runnin
     };
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
+    window.addEventListener("mousedown", disarm, true);
+    window.addEventListener("wheel", disarm, { capture: true, passive: true });
+    window.addEventListener("blur", disarm);
     return () => {
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
-      if (hold !== null) clearTimeout(hold);
+      window.removeEventListener("mousedown", disarm, true);
+      window.removeEventListener("wheel", disarm, { capture: true });
+      window.removeEventListener("blur", disarm);
+      disarm();
     };
-  }, [disabled, voice.phase]);
+  }, [disabled, voice.phase, holdToTalk]);
 
   const onPaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
     if (attachments === undefined) return;
@@ -215,7 +232,7 @@ export function Composer({ role, people, commands, placeholder, disabled, runnin
   };
 
   return (
-    <div className="@container/composer relative mx-auto w-full max-w-(--chat-content-max-width) px-(--workspace-gutter) pb-3">
+    <div ref={root} className="@container/composer relative mx-auto w-full max-w-(--chat-content-max-width) px-(--workspace-gutter) pb-3">
       <ComposerSurface.Shell>
         {banner}
         {menuOpen ? (
@@ -290,7 +307,7 @@ export function Composer({ role, people, commands, placeholder, disabled, runnin
                   </>
                 ) : null}
                 <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden text-xs text-muted-foreground">{footer}</div>
-                <Tip label={voice.phase === "recording" ? t("Stop and transcribe") : t("Talk, or hold ⌥")} keys={voice.phase === "recording" ? null : "⌘⇧V"} side="top">
+                <Tip label={voice.phase === "recording" ? t("Stop and transcribe") : holdToTalk ? t("Talk, or hold ⌥") : t("Talk")} keys={voice.phase === "recording" ? null : "⌘⇧V"} side="top">
                   <Button
                     size="icon-xs"
                     variant="ghost-muted"

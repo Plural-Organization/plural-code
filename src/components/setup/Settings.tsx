@@ -39,7 +39,7 @@ const GROUPS: { title: string | null; items: Entry[] }[] = [
     items: [
       { id: "general", label: "General", icon: SlidersHorizontalIcon, words: "language язык тіл 语言 русский қазақша 中文 notifications alerts sidebar projects fold confirmations delete" },
       { id: "appearance", label: "Appearance", icon: PaletteIcon, words: "theme dark light accent colour color wallpaper halftone background" },
-      { id: "chat", label: "Chat", icon: MessageSquareIcon, words: "agent answers every message mention @plrl plrl team chat send enter composer crew tools steps timeline" },
+      { id: "chat", label: "Chat", icon: MessageSquareIcon, words: "agent answers every message mention @plrl plrl team chat send enter composer crew tools steps timeline voice mic option hold talk dictate" },
     ],
   },
   {
@@ -158,7 +158,7 @@ export function Settings({ setup, telegram, initial = "general", onClose, onRunS
           <header className="flex h-14 shrink-0 items-center gap-2 border-b px-5">
             <p className="flex min-w-0 flex-1 items-center gap-2 truncate text-sm">
               <span className="text-muted-foreground">{t("Settings")}</span>
-              <span className="text-muted-foreground/60">/</span>
+              <span className="text-muted-foreground" aria-hidden="true">/</span>
               <span className="truncate font-medium">{t(current.label)}</span>
             </p>
             {restore ? (
@@ -169,7 +169,7 @@ export function Settings({ setup, telegram, initial = "general", onClose, onRunS
                 onClick={() => {
                   if (section === "appearance") setAppearance(DEFAULT_APPEARANCE);
                   else if (section === "general") setPreferences({ notify: DEFAULTS.notify, perProject: DEFAULTS.perProject, foldProjects: DEFAULTS.foldProjects, confirmDelete: DEFAULTS.confirmDelete });
-                  else setPreferences({ chatMode: DEFAULTS.chatMode, send: DEFAULTS.send, crewStrip: DEFAULTS.crewStrip, showTools: DEFAULTS.showTools });
+                  else setPreferences({ chatMode: DEFAULTS.chatMode, send: DEFAULTS.send, crewStrip: DEFAULTS.crewStrip, showTools: DEFAULTS.showTools, holdToTalk: DEFAULTS.holdToTalk });
                 }}
               >
                 <RotateCcwIcon /> <span className="hidden sm:inline">{t("Restore defaults")}</span>
@@ -376,6 +376,9 @@ function Chat() {
         </Row>
         <Row title="Sub-agent crew" note="While sub-agents work, show them as little figures above the message box.">
           <Toggle label="Sub-agent crew" on={prefs.crewStrip} onChange={(crewStrip) => setPreferences({ crewStrip })} />
+        </Row>
+        <Row title="Hold ⌥ to talk" note="While the message box has focus, hold Option to dictate and let go to stop. ⌘⇧V starts and stops the mic either way.">
+          <Toggle label="Hold ⌥ to talk" on={prefs.holdToTalk} onChange={(holdToTalk) => setPreferences({ holdToTalk })} />
         </Row>
       </Group>
       <Group title="Timeline">
