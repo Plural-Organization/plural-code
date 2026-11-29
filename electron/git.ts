@@ -3,7 +3,7 @@
 // checked to stay inside that folder. Nothing here pushes, resets hard or cleans.
 import { execFile } from "node:child_process";
 import { existsSync, lstatSync, readFileSync, realpathSync, unlinkSync } from "node:fs";
-import { isAbsolute, relative, resolve, sep } from "node:path";
+import { isAbsolute, relative, resolve, sep, join } from "node:path";
 
 /** Git's empty tree: what a repository without commits is compared against. */
 const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
@@ -54,6 +54,20 @@ function inside(folder: string, path: string): string {
   const full = resolve(root, path);
   const rel = relative(root, full);
   if (rel === "" || rel.startsWith("..") || isAbsolute(rel) || rel.split(sep).includes("..")) throw new Error("that path is not in the project folder");
+  // The text of the path is not enough: a folder on the way may be a link to somewhere else
+  // (the agent can make one), so every folder on the way must be a real folder inside the root.
+  const parts = rel.split(sep);
+  let at = root;
+  for (const part of parts.slice(0, -1)) {
+    at = join(at, part);
+    let stat;
+    try {
+      stat = lstatSync(at);
+    } catch {
+      break; // Not on disk (a deleted file's folder): nothing to follow.
+    }
+    if (stat.isSymbolicLink() || !stat.isDirectory()) throw new Error("that path goes through a link out of the project folder");
+  }
   return rel;
 }
 

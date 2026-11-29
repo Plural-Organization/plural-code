@@ -1,9 +1,9 @@
 // The Plural desktop app: one window over the sessions this computer hosts. The window layout
 // and titlebar follow T3 Code (https://github.com/pingdotgg/t3code, MIT License).
 import { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, nativeTheme, shell } from "electron";
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, writeFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, join, isAbsolute } from "node:path";
 import { Hosts } from "./hosts";
 import { agent, catalog, engine, Login, logout, run, teamCreate, teamInvite, teamJoin, teamLeave, teamMembers, teams, useTeam } from "./services";
 import { TelegramBridge } from "./telegram";
@@ -76,6 +76,23 @@ function createWindow(): BrowserWindow {
     },
   });
   window.once("ready-to-show", () => window.show());
+  window.on("closed", () => {
+    if (main === window) main = null;
+    // The page that watched approvals is gone; the tray must not offer stale ones.
+    tray?.update({ items: [], strings: undefined } as unknown as TrayPayload);
+  });
+  window.webContents.on("render-process-gone", () => tray?.update({ items: [], strings: undefined } as unknown as TrayPayload));
+  // Only the app itself may ask for the microphone (voice); a previewed site gets nothing.
+  const own = (url: string) => (DEV_URL ? url.startsWith(DEV_URL) : url.startsWith("file://"));
+  window.webContents.session.setPermissionRequestHandler((contents, permission, callback, details) => {
+    const top = details.requestingUrl ?? "";
+    callback(permission === "media" && contents === window.webContents && (details.isMainFrame ?? true) && own(top) && !("mediaTypes" in details && (details.mediaTypes ?? []).includes("video")));
+  });
+  window.webContents.session.setPermissionCheckHandler((_contents, permission, origin) => permission === "media" && own(origin));
+  // A frame (the preview) may only show web pages.
+  window.webContents.on("will-frame-navigate", (event) => {
+    if (!event.isMainFrame && !/^https?:/.test(event.url) && event.url !== "about:blank") event.preventDefault();
+  });
   // Development aid: PLURAL_GUI_CAPTURE=<file.png> saves what the window shows a few seconds in.
   const capture = process.env["PLURAL_GUI_CAPTURE"];
   if (capture) {
@@ -125,7 +142,10 @@ function menu(): void {
 }
 
 // What waits for the person, for the menu bar icon.
-ipcMain.on("plural:tray", (_event, payload: TrayPayload) => tray?.update(payload));
+ipcMain.on("plural:tray", (_event, payload: unknown) => {
+  const valid = typeof payload === "object" && payload !== null && Array.isArray((payload as TrayPayload).items) && typeof (payload as TrayPayload).strings === "object";
+  if (valid) tray?.update(payload as TrayPayload);
+});
 ipcMain.handle("plural:whoami", () => ({ name: hosts.name, platform: process.platform }));
 ipcMain.handle("plural:pick-folder", async () => {
   const options: Electron.OpenDialogOptions = { title: "Open a project folder", properties: ["openDirectory", "createDirectory"] };
@@ -172,7 +192,17 @@ ipcMain.handle("plural:git-commit", (_event, room: string, message: string, all:
 ipcMain.handle("plural:copy", (_event, text: string) => clipboard.writeText(text));
 // Read only when the join window opens, to offer a link the person just copied.
 ipcMain.handle("plural:paste", async () => (await clipboard.readText()).slice(0, 4096));
-ipcMain.handle("plural:reveal", (_event, folder: string) => shell.openPath(folder));
+// Shows a folder in Finder without opening anything in it (an app bundle, a script).
+ipcMain.handle("plural:reveal", (_event, folder: unknown) => {
+  if (typeof folder !== "string" || folder === "" || !isAbsolute(folder)) return "not a folder";
+  try {
+    if (!statSync(folder).isDirectory()) return "not a folder";
+  } catch {
+    return "not a folder";
+  }
+  shell.showItemInFolder(folder);
+  return "";
+});
 ipcMain.handle("plural:open-url", (_event, url: string) => (/^https:\/\/(t\.me|plrl\.host|github\.com|skills\.sh|docs\.plrl\.host)\//.test(url) ? shell.openExternal(url) : undefined));
 const login = new Login();
 const INSTALL = "curl -fsSL https://raw.githubusercontent.com/Plural-Organization/Plural/main/install.sh | sh";
@@ -228,8 +258,9 @@ app.whenReady().then(() => {
       if (action.action === "mission") toPage("mission");
       else if (action.action === "quick") toPage("quick-prompt");
       else if (action.action === "open") toPage("tray", action);
-      // Answering from the menu does not need the window in front.
-      else main?.webContents.send("plural:menu", "tray", action);
+      // Answering goes through the page, which knows the session; it comes back if it was closed.
+      else if (main && !main.isDestroyed()) main.webContents.send("plural:menu", "tray", action);
+      else toPage("tray", action);
     },
     () => void showMain(),
     () => app.quit(),

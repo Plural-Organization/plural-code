@@ -5,7 +5,16 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   base: "./",
-  plugins: [react(), tailwindcss()],
+  plugins: [
+    // The built app runs no inline script, so its page refuses them: a javascript: address (in a
+    // frame or a link) cannot run with the app's bridge to this computer. Development keeps Vite's
+    // inline preamble working.
+    {
+      name: "plural-csp",
+      apply: "build",
+      transformIndexHtml: (html: string) =>
+        html.replace("frame-src http: https:; object-src 'none'", "script-src 'self'; frame-src http: https:; object-src 'none'; base-uri 'none'"),
+    },react(), tailwindcss()],
   resolve: {
     alias: {
       "~": fileURLToPath(new URL("./src", import.meta.url)),

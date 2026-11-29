@@ -164,7 +164,11 @@ export class SessionStore {
             if (request) {
               clearTimeout(request.timer);
               this.previewRequests.delete(event.preview_id);
-              request.resolve(previewUrl(this.link.url, event.path));
+              try {
+                request.resolve(previewUrl(this.link.url, event.path));
+              } catch (error) {
+                request.reject(error instanceof Error ? error : new Error(String(error)));
+              }
             }
             continue;
           }
@@ -294,7 +298,13 @@ export class SessionStore {
 export function previewUrl(roomUrl: string, path: string): string {
   const base = new URL(roomUrl.replace(/[^/]*$/, ""));
   base.protocol = base.protocol === "wss:" ? "https:" : "http:";
-  return new URL(path, base).toString();
+  const url = new URL(path, base);
+  // The path comes from the host. Anything but a page on the relay itself (another site, a
+  // javascript: or data: address) would run in this window's frame, so it is refused.
+  if ((url.protocol !== "http:" && url.protocol !== "https:") || url.origin !== base.origin || url.origin === window.location.origin) {
+    throw new Error("the host sent a preview address outside its relay");
+  }
+  return url.toString();
 }
 
 export function useSession(link: JoinLink, name: string, onFatal: (reason: string) => void): Session {

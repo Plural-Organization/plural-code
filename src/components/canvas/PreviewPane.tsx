@@ -198,8 +198,8 @@ function Live({ preview, isHost, items, send, openPreview, onChange }: Omit<Prev
             <iframe
               key={shown}
               title={t("Preview of {title}", { title: preview.title })}
-              src={address}
-              sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-downloads allow-modals"
+              src={safeFrame(address)}
+              sandbox="allow-scripts allow-forms allow-same-origin allow-popups"
               onLoad={() => setLoading(false)}
               className="origin-top-left border-0 [:root[data-resizing]_&]:pointer-events-none"
               style={{ width: frameWidth, height: frameHeight, transform: scale === 1 ? undefined : `scale(${scale})` }}
@@ -289,4 +289,17 @@ function Notice({ title, detail, action }: { title: string; detail: string; acti
       {action ? <div className="mt-3">{action}</div> : null}
     </div>
   );
+}
+
+/** Only a web page on another origin than the app's may fill the frame: a frame on the app's own
+ * origin, or a javascript: address, would reach the app's bridge to this computer. */
+function safeFrame(address: string | null): string | undefined {
+  if (address === null) return undefined;
+  try {
+    const url = new URL(address);
+    if ((url.protocol === "http:" || url.protocol === "https:") && url.origin !== window.location.origin) return url.toString();
+  } catch {
+    // Not an address.
+  }
+  return "about:blank";
 }

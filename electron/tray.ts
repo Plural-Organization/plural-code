@@ -96,8 +96,12 @@ export class PluralTray {
     if (s && items.length > 0) {
       template.push({ label: s.waiting, enabled: false });
       for (const item of items.slice(0, 12)) {
-        const label = item.label.length > 72 ? `${item.label.slice(0, 71)}…` : item.label;
-        if (item.kind === "approval") {
+        const cut = item.label.length > 72;
+        const label = cut ? `${item.label.slice(0, 71)}…` : item.label;
+        if (item.kind === "approval" && cut) {
+          // Nobody approves what they cannot read: the session shows the whole request.
+          template.push({ label, submenu: [{ label: s.open, click: () => this.onAction({ action: "open", room: item.room, id: item.id }) }, { label: s.reject, click: () => this.onAction({ action: "reject", room: item.room, id: item.id }) }] });
+        } else if (item.kind === "approval") {
           template.push({
             label,
             submenu: [
