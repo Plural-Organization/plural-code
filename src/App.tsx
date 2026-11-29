@@ -30,7 +30,7 @@ import { Button } from "./components/ui/button";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogPopup, DialogTitle } from "./components/ui/dialog";
 import { Spinner } from "./components/ui/spinner";
 import { familyOf, forgetBranch, parentOf, useBranchNotes, type Lineage } from "./lib/branches";
-import { ago, desktop, folderName, reason, type Hosted, type SavedSession, type TelegramStatus, type TrayAction } from "./platform";
+import { agoPhrase, desktop, folderName, reason, type Hosted, type SavedSession, type TelegramStatus, type TrayAction } from "./platform";
 
 const FOLDERS_KEY = "plural.desktop.folders";
 
@@ -570,7 +570,7 @@ function Welcome({
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm">{item.title}</span>
                     <span className="block truncate text-2xs text-foreground/60">
-                      {folderName(item.folder)} · {ago(item.updatedAt) === "now" ? t("just now") : t("{time} ago", { time: ago(item.updatedAt) })}
+                      {folderName(item.folder)} · {agoPhrase(item.updatedAt)}
                     </span>
                   </span>
                   <ArrowRightIcon className="size-4 shrink-0 text-muted-foreground opacity-0 transition group-hover:translate-x-0.5 group-hover:opacity-100" />

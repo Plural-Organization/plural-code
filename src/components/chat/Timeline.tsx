@@ -141,7 +141,7 @@ function ChatRow({ item }: { item: Item<"chat"> }) {
           <span className="font-medium text-foreground/80">{item.mine ? "You" : item.name}</span>
           {item.toName ? <span>to {item.toName}</span> : null}
           {item.agentSees ? (
-            <span className="inline-flex items-center gap-1 text-muted-foreground/75" title="The agent reads this before its next run">
+            <span className="inline-flex items-center gap-1 text-muted-foreground" title="The agent reads this before its next run">
               <MessageSquareIcon className="size-3" /> the agent reads it
             </span>
           ) : null}
@@ -334,7 +334,7 @@ function TeammateRow({ item }: { item: Item<"tool"> }) {
         {item.status === "running" && steps.length > 0 ? (
           <ol className="flex flex-col gap-0.5 ps-2.5 font-mono text-2xs">
             {steps.slice(-3).map((line, index, list) => (
-              <li key={`${steps.length}-${index}`} className={cn("truncate", index === list.length - 1 ? "text-foreground/75" : "text-muted-foreground/55")}>
+              <li key={`${steps.length}-${index}`} className={cn("truncate", index === list.length - 1 ? "text-foreground/75" : "text-muted-foreground")}>
                 {line}
               </li>
             ))}
@@ -443,7 +443,7 @@ function SubAgentRow({ item }: { item: Item<"tool"> }) {
         {item.status === "running" && steps.length > 0 ? (
           <ol className="flex flex-col gap-0.5 ps-2.5 font-mono text-2xs">
             {steps.slice(-3).map((line, index, list) => (
-              <li key={`${steps.length}-${index}`} className={cn("truncate", index === list.length - 1 ? "text-foreground/75" : "text-muted-foreground/55")}>
+              <li key={`${steps.length}-${index}`} className={cn("truncate", index === list.length - 1 ? "text-foreground/75" : "text-muted-foreground")}>
                 {line}
               </li>
             ))}

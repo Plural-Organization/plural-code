@@ -19,7 +19,7 @@ import { DoorOpenIcon, HandHelpingIcon, GitForkIcon, GlobeIcon, PanelRightIcon, 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { activity as activityOf } from "~/lib/activity";
 import { pluginHints, skillHints } from "~/lib/commands";
-import { cn } from "~/lib/utils";
+import { cn, sentenceCase } from "~/lib/utils";
 import { desktop, folderName, type Hosted } from "~/platform";
 import { useSession } from "~/session/useSession";
 import { runTask, setLending, taskPrompt, useLending } from "~/session/lend";
@@ -396,14 +396,14 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
                   <Tip label={t("What the agent may do without asking: {mode}", { mode: t(PERMISSION_LABELS[state.permission_mode]) })} side="top">
                     <MenuTrigger render={<Button size="xs" variant="ghost-muted" className="min-w-0 shrink-[2] max-@xl/composer:w-6 max-@xl/composer:px-0" aria-label={t("Permission mode")} />}>
                       <ShieldIcon />
-                      <span className="hidden truncate @xl/composer:inline">{t(PERMISSION_LABELS[state.permission_mode])}</span>
+                      <span className="hidden truncate @xl/composer:inline">{sentenceCase(t(PERMISSION_LABELS[state.permission_mode]))}</span>
                     </MenuTrigger>
                   </Tip>
                   <MenuPopup align="start">
                     <MenuRadioGroup value={state.permission_mode} onValueChange={(value) => send({ type: "session.set_permission_mode", mode: value as typeof state.permission_mode })}>
                       {PERMISSION_MODES.map((mode) => (
                         <MenuRadioItem key={mode} value={mode}>
-                          {t(PERMISSION_LABELS[mode])}
+                          {sentenceCase(t(PERMISSION_LABELS[mode]))}
                         </MenuRadioItem>
                       ))}
                     </MenuRadioGroup>

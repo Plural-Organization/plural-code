@@ -67,7 +67,7 @@ export function VoiceStrip({ voice, onOpenSettings }: { voice: Voice; onOpenSett
         )}
       </span>
       {voice.phase !== "transcribing" ? (
-        <span className="hidden items-center gap-1 text-[11px] text-muted-foreground/80 sm:inline-flex">
+        <span className="hidden items-center gap-1 text-[11px] text-muted-foreground sm:inline-flex">
           <Kbd>Esc</Kbd> {t("to cancel")}
         </span>
       ) : null}

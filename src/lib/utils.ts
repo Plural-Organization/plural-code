@@ -14,3 +14,8 @@ export function cn(...inputs: CxOptions) {
 export function isMacPlatform(platform: string = navigator.platform): boolean {
   return /mac/i.test(platform);
 }
+
+/** A label from elsewhere (the shared client's lowercase names) as the UI shows it: first letter capital. */
+export function sentenceCase(text: string): string {
+  return text.charAt(0).toLocaleUpperCase() + text.slice(1);
+}

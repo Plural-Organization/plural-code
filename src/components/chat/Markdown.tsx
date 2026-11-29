@@ -147,7 +147,7 @@ export const Markdown = memo(function Markdown({ text, streaming = false, classN
           case "list": {
             const Tag = block.ordered ? "ol" : "ul";
             return (
-              <Tag key={index} className={cn("space-y-1.5 ps-5 marker:text-muted-foreground/70", block.ordered ? "list-decimal marker:tabular-nums" : "list-disc")}>
+              <Tag key={index} className={cn("space-y-1.5 ps-5 marker:text-muted-foreground", block.ordered ? "list-decimal marker:tabular-nums" : "list-disc")}>
                 {block.items.map((item, position) => (
                   <li key={position}>{inline(item)}</li>
                 ))}

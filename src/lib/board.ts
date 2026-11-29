@@ -12,6 +12,51 @@ export const MAX_POINTS = 4000;
 export const COLORS = ["#ecebe7", "#b9b4ff", "#9fd8ff", "#8fdca6", "#ecc47e", "#ff9a9a", "#ff9fc4"];
 export const WIDTHS = [2, 4, 9];
 export const BACKGROUND = "#16171a";
+
+/**
+ * The surface the board is drawn on: dark night-board in the dark theme, warm paper in the light
+ * one. Marks keep the color they were drawn with (everyone shares it); on paper each one is drawn
+ * in a deeper ink of the same hue so pale strokes stay visible.
+ */
+export type Paper = "dark" | "light";
+
+export const PAPER: Record<Paper, { background: string; dots: string; selection: string; handle: string; placeholder: string }> = {
+  dark: { background: BACKGROUND, dots: "rgb(236 235 231 / 11%)", selection: "#b9b4ff", handle: "#ecebe7", placeholder: "rgba(236, 235, 231, 0.06)" },
+  light: { background: "#f6f4ef", dots: "rgb(46 42 36 / 16%)", selection: "#5a4fd6", handle: "#ffffff", placeholder: "rgba(46, 42, 36, 0.06)" },
+};
+
+// The pen colors and people's colors, each with its ink for paper.
+const LIGHT_INK: Record<string, string> = {
+  "#ecebe7": "#26262b",
+  "#b9b4ff": "#5a4fd6",
+  "#9fd8ff": "#1d76b3",
+  "#8fdca6": "#1f8a4c",
+  "#ecc47e": "#a8670c",
+  "#ff9a9a": "#c93636",
+  "#ff9fc4": "#c4336f",
+  "#ffc48a": "#b45f12",
+  "#a6e3b4": "#2a8a4e",
+  "#e3d27a": "#8a7a12",
+  "#c7b5ff": "#6a4fd0",
+  "#8fe0d6": "#14807a",
+  "#ffffff": "#26262b",
+};
+
+/** The color a mark is painted with on this paper. */
+export function inkOn(color: string, paper: Paper): string {
+  if (paper === "dark") return color;
+  const known = LIGHT_INK[color.toLowerCase()];
+  if (known) return known;
+  // A color from elsewhere: a pale one is darkened until it reads on paper.
+  const match = /^#([0-9a-f]{6})$/i.exec(color);
+  if (!match) return color;
+  const value = parseInt(match[1]!, 16);
+  const [r, g, b] = [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+  const light = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  if (light < 0.55) return color;
+  const shade = (channel: number) => Math.round(channel * 0.5).toString(16).padStart(2, "0");
+  return `#${shade(r)}${shade(g)}${shade(b)}`;
+}
 export type Tool = "select" | "pen" | "line" | "arrow" | "rect" | "ellipse" | "text" | "eraser" | "delete";
 
 export const TOOLS: { kind: Tool; label: string }[] = [
@@ -72,7 +117,7 @@ function pen(context: CanvasRenderingContext2D, points: number[], scale: number)
 }
 
 // Draws one mark: a pen line through its points with soft curves, a shape between two corners, or a text.
-export function drawLine(context: CanvasRenderingContext2D, line: Line, scale: number, pictures?: Pictures): void {
+export function drawLine(context: CanvasRenderingContext2D, line: Line, scale: number, pictures?: Pictures, paper: Paper = "dark"): void {
   const points = line.points;
   if (points.length < 2) {
     return;
@@ -92,13 +137,14 @@ export function drawLine(context: CanvasRenderingContext2D, line: Line, scale: n
     if (picture) {
       context.drawImage(picture, left, top, width, height);
     } else {
-      context.fillStyle = "rgba(236, 235, 231, 0.06)";
+      context.fillStyle = PAPER[paper].placeholder;
       context.fillRect(left, top, width, height);
     }
     return;
   }
-  context.strokeStyle = line.color;
-  context.fillStyle = line.color;
+  const ink = inkOn(line.color, paper);
+  context.strokeStyle = ink;
+  context.fillStyle = ink;
   context.lineWidth = (line.width * scale) / WIDTH_UNIT;
   context.lineCap = "round";
   context.lineJoin = "round";

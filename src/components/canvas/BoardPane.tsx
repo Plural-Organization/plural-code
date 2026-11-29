@@ -21,13 +21,16 @@ import {
   type Line,
   type Pictures,
   type Tool,
-  BACKGROUND,
+  inkOn,
+  PAPER,
+  type Paper,
   colorFor,
 } from "~/lib/board";
 import { Popover } from "@base-ui/react/popover";
 import { BrushCleaningIcon, ChevronDownIcon, MinusIcon, PlusIcon, SendIcon, Undo2Icon } from "lucide-react";
 import { t } from "~/i18n";
 import { cn } from "~/lib/utils";
+import { isDark, useAppearance } from "~/state/appearance";
 import { Button } from "../ui/button";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogPopup, DialogTitle } from "../ui/dialog";
 import { Menu, MenuItem, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuShortcut, MenuTrigger } from "../ui/menu";
@@ -77,7 +80,7 @@ function ToolIcon({ path }: { path: string }) {
 }
 
 /** The pen's color and width: inline on a wide toolbar, in a popover on a narrow one. */
-function PenStyle({ color, width, onColor, onWidth }: { color: string; width: number; onColor: (value: string) => void; onWidth: (value: number) => void }) {
+function PenStyle({ color, width, paper, onColor, onWidth }: { color: string; width: number; paper: Paper; onColor: (value: string) => void; onWidth: (value: number) => void }) {
   return (
     <div className="flex items-center gap-2">
       <div className="flex items-center gap-1" role="radiogroup" aria-label={t("Pen color")}>
@@ -89,7 +92,7 @@ function PenStyle({ color, width, onColor, onWidth }: { color: string; width: nu
             aria-checked={value === color}
             aria-label={value}
             className={cn("size-4.5 shrink-0 rounded-full border-2 border-transparent p-0 shadow-[inset_0_0_0_2px_var(--background)] transition-transform duration-150 hover:scale-110 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-reduce:transition-none", value === color && "border-foreground")}
-            style={{ background: value }}
+            style={{ background: inkOn(value, paper) }}
             onClick={() => onColor(value)}
           />
         ))}
@@ -105,7 +108,7 @@ function PenStyle({ color, width, onColor, onWidth }: { color: string; width: nu
             className={cn("flex size-6 shrink-0 items-center justify-center rounded-md border border-transparent hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none", value === width && "border-border bg-accent")}
             onClick={() => onWidth(value)}
           >
-            <span className="block rounded-full" style={{ width: value + 2, height: value + 2, background: color }} />
+            <span className="block rounded-full" style={{ width: value + 2, height: value + 2, background: inkOn(color, paper) }} />
           </button>
         ))}
       </div>
@@ -192,6 +195,12 @@ function resized(line: Line, handle: number, x: number, y: number): number[] {
 export function BoardPane(props: BoardProps) {
   const { strokes, pointers, meId, canDraw, isHost, pictures, fetchPicture, uploadPicture, send, sendPresence, onSendToAgent, onNotice } = props;
   const room = useRef<HTMLDivElement>(null);
+  // The board's keys work only while it is on screen (hidden sessions stay mounted) and has focus.
+  const shell = useRef<HTMLDivElement>(null);
+  const focused = () => {
+    const element = shell.current;
+    return element !== null && element.offsetParent !== null && element.contains(document.activeElement);
+  };
   const canvas = useRef<HTMLCanvasElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const base = useRef<HTMLCanvasElement | null>(null);
@@ -208,6 +217,9 @@ export function BoardPane(props: BoardProps) {
   const queued = useRef<BoardCursor | null | undefined>(undefined);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [color, setColor] = useState(COLORS[1]!);
+  // Paper in the light theme, the night board in the dark one; marks keep their shared colors.
+  const paper: Paper = isDark(useAppearance()) ? "dark" : "light";
+  const surface = PAPER[paper];
   const [width, setWidth] = useState(WIDTHS[1]!);
   const [tool, setTool] = useState<Tool>("pen");
   const [selected, setSelected] = useState<string | null>(null);
@@ -390,9 +402,9 @@ export function BoardPane(props: BoardProps) {
     layer.height = Math.round(size.height * ratio);
     const context = layer.getContext("2d")!;
     context.setTransform(ratio, 0, 0, ratio, -camera.x * scale * ratio, -camera.y * scale * ratio);
-    shown.filter((stroke) => !hidden.has(stroke.id) && stroke.id !== moving?.id).forEach((stroke) => drawLine(context, stroke, scale, picture));
+    shown.filter((stroke) => !hidden.has(stroke.id) && stroke.id !== moving?.id).forEach((stroke) => drawLine(context, stroke, scale, picture, paper));
     setBaseVersion((value) => value + 1);
-  }, [strokes, size.width, size.height, hidden, movedKey, moving?.id, loaded, camera.x, camera.y, camera.zoom]);
+  }, [strokes, size.width, size.height, hidden, movedKey, moving?.id, loaded, camera.x, camera.y, camera.zoom, paper]);
 
   useEffect(() => {
     const element = canvas.current;
@@ -410,32 +422,32 @@ export function BoardPane(props: BoardProps) {
     context.clearRect(0, 0, element.width, element.height);
     context.drawImage(layer, 0, 0);
     context.setTransform(ratio, 0, 0, ratio, -camera.x * scale * ratio, -camera.y * scale * ratio);
-    pending.forEach((item) => drawLine(context, item.line, scale, picture));
+    pending.forEach((item) => drawLine(context, item.line, scale, picture, paper));
     const active = moving ? byId(moving.id) : null;
     if (active && moving) {
-      drawLine(context, { ...active, points: moving.points }, scale, picture);
+      drawLine(context, { ...active, points: moving.points }, scale, picture, paper);
     }
     for (const pointer of pointers) {
       const trail = trails.current.get(pointer.id);
       if (trail && trail.length >= 2) {
-        drawLine(context, { color: pointer.cursor.color ?? colorFor(pointer.id), width: pointer.cursor.width ?? WIDTHS[1]!, points: trail }, scale);
+        drawLine(context, { color: pointer.cursor.color ?? colorFor(pointer.id), width: pointer.cursor.width ?? WIDTHS[1]!, points: trail }, scale, undefined, paper);
       }
     }
     if (drawing.current) {
-      drawLine(context, drawing.current, scale);
+      drawLine(context, drawing.current, scale, undefined, paper);
     }
     const chosen = byId(selected);
     if (chosen) {
       const line = moving?.id === chosen.id ? { ...chosen, points: moving.points } : chosen;
       const [left, top, right, bottom] = bounds(line);
       context.save();
-      context.strokeStyle = "#b9b4ff";
+      context.strokeStyle = surface.selection;
       context.lineWidth = 1;
       context.setLineDash([5, 4]);
       context.strokeRect(left * scale - 4, top * scale - 4, (right - left) * scale + 8, (bottom - top) * scale + 8);
       context.setLineDash([]);
       if (hasCorners(line.kind)) {
-        context.fillStyle = "#ecebe7";
+        context.fillStyle = surface.handle;
         for (const [x, y] of handlesOf(line)) {
           context.fillRect(x! * scale - 4, y! * scale - 4, 8, 8);
           context.strokeRect(x! * scale - 4, y! * scale - 4, 8, 8);
@@ -699,7 +711,8 @@ export function BoardPane(props: BoardProps) {
     }
   };
 
-  // Ctrl+Z or Cmd+Z takes back your last mark, unless you are typing somewhere.
+  // Ctrl+Z or Cmd+Z takes back your last mark, while the board is on screen and has focus, and
+  // you are not typing on it. Elsewhere those keys belong to whatever has focus.
   const latestUndo = useRef(undo);
   latestUndo.current = undo;
   useEffect(() => {
@@ -708,7 +721,7 @@ export function BoardPane(props: BoardProps) {
     }
     const key = (event: KeyboardEvent) => {
       const typingHere = event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable]") !== null;
-      if (!typingHere && (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "z") {
+      if (focused() && !typingHere && (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "z") {
         event.preventDefault();
         latestUndo.current();
       }
@@ -745,16 +758,23 @@ export function BoardPane(props: BoardProps) {
     return () => element.removeEventListener("wheel", wheel);
   }, [zoom]);
 
-  // Holding Space turns the pointer into a hand that drags the board, as in Miro and Figma.
+  // Holding Space turns the pointer into a hand that drags the board, as in Miro and Figma, while
+  // the board has focus. A button reached from the keyboard keeps Space for pressing it.
   const space = useRef(false);
   useEffect(() => {
     const press = (event: KeyboardEvent) => {
-      const typingHere = event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable]") !== null;
-      if (event.code === "Space" && !typingHere) {
-        if (event.type === "keydown") {
+      if (event.code !== "Space") {
+        return;
+      }
+      const down = event.type === "keydown";
+      const target = event.target instanceof Element ? event.target : null;
+      const typingHere = target?.closest("input, textarea, select, [contenteditable]") != null;
+      const pressingButton = target?.closest("button, a, [role=button], [role=radio], [role=menuitem]") != null && target.matches(":focus-visible");
+      // Letting go always ends the hand, wherever focus went meanwhile.
+      if (down ? focused() && !typingHere && !pressingButton : space.current) {
+        if (down) {
           event.preventDefault();
         }
-        const down = event.type === "keydown";
         if (space.current !== down) {
           space.current = down;
           setPointerStyle(down ? "grab" : undefined);
@@ -823,6 +843,7 @@ export function BoardPane(props: BoardProps) {
 
   return (
     <div
+      ref={shell}
       className="flex min-h-0 flex-1 flex-col outline-none"
       aria-label={t("Board")}
       tabIndex={-1}
@@ -908,18 +929,18 @@ export function BoardPane(props: BoardProps) {
             />
             <span className="mx-1 h-4 w-px shrink-0 bg-border" aria-hidden />
             {inlineStyle ? (
-              <PenStyle color={color} width={width} onColor={setColor} onWidth={setWidth} />
+              <PenStyle color={color} width={width} paper={paper} onColor={setColor} onWidth={setWidth} />
             ) : (
               <Popover.Root>
                 <Tip label={t("Pen color and width")}>
                   <Popover.Trigger render={<button type="button" aria-label={t("Pen color and width")} className={iconButton(false)} />}>
-                    <span className="block rounded-full ring-2 ring-background ring-offset-1 ring-offset-foreground/20" style={{ width: width + 6, height: width + 6, background: color }} />
+                    <span className="block rounded-full ring-2 ring-background ring-offset-1 ring-offset-foreground/20" style={{ width: width + 6, height: width + 6, background: inkOn(color, paper) }} />
                   </Popover.Trigger>
                 </Tip>
                 <Popover.Portal>
                   <Popover.Positioner side="bottom" align="start" sideOffset={6} className="z-[130]">
                     <Popover.Popup className="dropdown-glass origin-(--transform-origin) rounded-xl p-2 shadow-[0_18px_44px_-18px_rgb(0_0_0/60%)] outline-none transition-[opacity,scale] duration-150 data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0">
-                      <PenStyle color={color} width={width} onColor={setColor} onWidth={setWidth} />
+                      <PenStyle color={color} width={width} paper={paper} onColor={setColor} onWidth={setWidth} />
                     </Popover.Popup>
                   </Popover.Positioner>
                 </Popover.Portal>
@@ -1002,8 +1023,8 @@ export function BoardPane(props: BoardProps) {
             return {
               width: size.width,
               height: size.height,
-              backgroundColor: BACKGROUND,
-              backgroundImage: "radial-gradient(circle, rgb(236 235 231 / 11%) 1px, transparent 1.2px)",
+              backgroundColor: surface.background,
+              backgroundImage: `radial-gradient(circle, ${surface.dots} 1px, transparent 1.2px)`,
               backgroundSize: `${step}px ${step}px`,
               backgroundPosition: `${-((camera.x * scale) % step)}px ${-((camera.y * scale) % step)}px`,
             };
@@ -1027,7 +1048,7 @@ export function BoardPane(props: BoardProps) {
               value={typing.value}
               rows={1}
               placeholder={t("Type, then Enter to place")}
-              style={{ ...onScreen(typing.x, typing.y), color, fontSize: textSize(width, scale), fontFamily: '"IBM Plex Sans", "Helvetica Neue", Arial, sans-serif' }}
+              style={{ ...onScreen(typing.x, typing.y), color: inkOn(color, paper), fontSize: textSize(width, scale), fontFamily: '"IBM Plex Sans", "Helvetica Neue", Arial, sans-serif' }}
               onChange={(event) => setTyping({ ...typing, value: event.target.value })}
               onBlur={commitText}
               onKeyDown={(event) => {
@@ -1044,17 +1065,27 @@ export function BoardPane(props: BoardProps) {
           ) : null}
           {pointers.map(({ id, name, cursor: where }) => (
             <div key={id} className="pointer-events-none absolute transition-[left,top] duration-[60ms] ease-linear motion-reduce:transition-none" style={onScreen(where.x, where.y)} aria-hidden="true">
-              <svg width="16" height="18" viewBox="0 0 16 18" className="block" style={{ fill: colorFor(id), stroke: BACKGROUND, strokeWidth: 1.2 }}>
+              <svg width="16" height="18" viewBox="0 0 16 18" className="block" style={{ fill: inkOn(colorFor(id), paper), stroke: surface.background, strokeWidth: 1.2 }}>
                 <path d="M1 1 L1 15 L5 11 L8 17 L10.5 16 L7.5 10 L13 10 Z" />
               </svg>
-              <span className="absolute start-3 top-3.5 rounded px-1.5 text-2xs font-semibold whitespace-nowrap" style={{ background: colorFor(id), color: BACKGROUND }}>
+              <span className="absolute start-3 top-3.5 rounded px-1.5 text-2xs font-semibold whitespace-nowrap" style={{ background: inkOn(colorFor(id), paper), color: surface.background }}>
                 {name}
               </span>
             </div>
           ))}
         </div>
-        {/* The board is dark in both themes (everyone sees the same colors), so its zoom control is too. */}
-        <div className="absolute end-2.5 bottom-2.5 flex items-center rounded-full border border-white/10 bg-[#1c1c20]/85 text-xs text-white/60 shadow-[0_8px_24px_-12px_rgb(0_0_0/60%)] backdrop-blur-md [&_button:hover]:text-white [&_button]:focus-visible:ring-2 [&_button]:focus-visible:ring-ring [&_button]:focus-visible:outline-none" role="group" aria-label={t("Zoom")}>
+        {/* The zoom control sits on the board, so it follows the board's paper. */}
+        <div
+          className={cn(
+            "absolute end-2.5 bottom-2.5 flex items-center rounded-full border text-xs backdrop-blur-md",
+            paper === "dark"
+              ? "border-white/10 bg-[#1c1c20]/85 text-white/70 shadow-[0_8px_24px_-12px_rgb(0_0_0/60%)] [&_button:hover]:text-white"
+              : "border-black/10 bg-white/90 text-[#3a3833] shadow-[0_8px_24px_-14px_rgb(46_42_36/35%)] [&_button:hover]:text-black",
+            "[&_button]:focus-visible:ring-2 [&_button]:focus-visible:ring-ring [&_button]:focus-visible:outline-none",
+          )}
+          role="group"
+          aria-label={t("Zoom")}
+        >
           <button type="button" className="rounded-s-full px-2.5 py-1 disabled:opacity-35" onClick={() => zoomTo(zoom / ZOOM_STEP)} disabled={zoom <= MIN_ZOOM} aria-label={t("Zoom out")} title={t("Zoom out")}>
             <MinusIcon className="size-3.5" />
           </button>
@@ -1064,7 +1095,7 @@ export function BoardPane(props: BoardProps) {
           <button type="button" className="px-2.5 py-1 disabled:opacity-35" onClick={() => zoomTo(zoom * ZOOM_STEP)} disabled={zoom >= MAX_ZOOM} aria-label={t("Zoom in")} title={t("Zoom in")}>
             <PlusIcon className="size-3.5" />
           </button>
-          <button type="button" className="rounded-e-full border-s border-white/10 px-2.5 py-1" onClick={fitAll} title={t("Show everything on the board")}>
+          <button type="button" className={cn("rounded-e-full border-s px-2.5 py-1", paper === "dark" ? "border-white/10" : "border-black/10")} onClick={fitAll} title={t("Show everything on the board")}>
             {t("Fit")}
           </button>
         </div>

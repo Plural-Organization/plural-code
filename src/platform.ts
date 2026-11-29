@@ -1,4 +1,5 @@
 // What the desktop app's main process offers the page (see electron/preload.ts).
+import { t } from "~/i18n";
 
 export interface SavedSession {
   room: string;
@@ -232,9 +233,15 @@ export function folderName(path: string): string {
 
 export function ago(iso: string, now: number = Date.now()): string {
   const seconds = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));
-  if (seconds < 60) return "now";
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}m`;
-  if (seconds < 86_400) return `${Math.floor(seconds / 3600)}h`;
-  if (seconds < 7 * 86_400) return `${Math.floor(seconds / 86_400)}d`;
-  return `${Math.floor(seconds / (7 * 86_400))}w`;
+  if (seconds < 60) return t("now");
+  if (seconds < 3600) return t("{n}m", { n: Math.floor(seconds / 60) });
+  if (seconds < 86_400) return t("{n}h", { n: Math.floor(seconds / 3600) });
+  if (seconds < 7 * 86_400) return t("{n}d", { n: Math.floor(seconds / 86_400) });
+  return t("{n}w", { n: Math.floor(seconds / (7 * 86_400)) });
+}
+
+/** "just now" or "6m ago", in the app's language. */
+export function agoPhrase(iso: string, now: number = Date.now()): string {
+  if (now - new Date(iso).getTime() < 60_000) return t("just now");
+  return t("{time} ago", { time: ago(iso, now) });
 }

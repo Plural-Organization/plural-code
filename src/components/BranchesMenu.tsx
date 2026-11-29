@@ -4,13 +4,9 @@ import { ChevronDownIcon, GitBranchIcon } from "lucide-react";
 import { t } from "~/i18n";
 import { flatten, type BranchNode } from "~/lib/branches";
 import { cn } from "~/lib/utils";
-import { ago } from "~/platform";
+import { agoPhrase as when } from "~/platform";
 import { Menu, MenuGroup, MenuGroupLabel, MenuItem, MenuPopup, MenuTrigger } from "./ui/menu";
 
-function when(iso: string): string {
-  const short = ago(iso);
-  return short === "now" ? t("just now") : t("{time} ago", { time: short });
-}
 
 export function BranchesMenu({ family, room, onOpen }: { family: BranchNode; room: string; onOpen: (room: string) => void }) {
   const nodes = flatten(family);

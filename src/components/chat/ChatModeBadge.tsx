@@ -1,7 +1,7 @@
 // The composer's note on who the agent answers. The host can switch it for this session here;
 // everyone else just sees "@plrl" when plain messages are team chat.
 import { AGENT_MENTION, inMentionMode, type Command, type SessionState } from "@plural/client";
-import { cn } from "~/lib/utils";
+import { cn, sentenceCase } from "~/lib/utils";
 import { AtSignIcon, MessagesSquareIcon } from "lucide-react";
 import { t } from "~/i18n";
 import { Button } from "../ui/button";
@@ -21,7 +21,7 @@ export function ChatModeBadge({ state, isHost, send }: { state: SessionState; is
   ) : (
     <>
       <MessagesSquareIcon className="size-3" />
-      <span className="hidden truncate @2xl/composer:inline">{t("every message")}</span>
+      <span className="hidden truncate @2xl/composer:inline">{sentenceCase(t("every message"))}</span>
     </>
   );
   if (!isHost)

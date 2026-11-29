@@ -208,7 +208,7 @@ export function TaskBanner({
             <div className="flex items-end gap-3">
               <ol className="flex min-w-0 flex-1 flex-col gap-0.5 font-mono text-2xs">
                 {(run.lines.length > 0 ? run.lines.slice(-3) : ["starting its session"]).map((line, index, list) => (
-                  <li key={`${run.lines.length}-${index}`} className={cn("truncate", index === list.length - 1 ? "activity-dots text-foreground/80" : "text-muted-foreground/60")}>
+                  <li key={`${run.lines.length}-${index}`} className={cn("truncate", index === list.length - 1 ? "activity-dots text-foreground/80" : "text-muted-foreground")}>
                     {line}
                   </li>
                 ))}

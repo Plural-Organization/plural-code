@@ -89,7 +89,7 @@ export function McpStore({ open, onOpenChange, servers, send }: { open: boolean;
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium">{connector.name}</p>
                         <p className="line-clamp-2 text-2xs text-muted-foreground">{connector.about}</p>
-                        <p className="mt-1 text-3xs text-muted-foreground/80">
+                        <p className="mt-1 text-3xs text-muted-foreground">
                           {connector.install.kind === "open" ? "No sign-in" : connector.install.kind === "oauth" ? "Signs in with your account" : "Needs a token"}
                           {connector.note ? ` · ${connector.note}` : ""}
                         </p>
@@ -195,7 +195,7 @@ function Registry({ installed, add }: { installed: Set<string>; add: (command: C
                   ) : null}
                 </p>
                 <p className="line-clamp-2 text-2xs text-muted-foreground">{server.description}</p>
-                <p className="mt-0.5 truncate font-mono text-3xs text-muted-foreground/80">{server.how}</p>
+                <p className="mt-0.5 truncate font-mono text-3xs text-muted-foreground">{server.how}</p>
               </div>
               <Button size="xs" variant={done ? "outline" : "default"} disabled={server.command === null || done} onClick={() => server.command && add(server.command)}>
                 {done ? <CheckIcon /> : <PlusIcon />} {done ? "Added" : "Add"}

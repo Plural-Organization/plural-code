@@ -196,7 +196,7 @@ function Preview({ read }: { read: ReadLink }) {
           {read.reach === "relay" ? <GlobeIcon className="size-3 shrink-0" /> : <WifiIcon className="size-3 shrink-0" />}
           <span className="truncate">{read.reach === "relay" ? t("Through {where}", { where: read.where }) : read.reach === "here" ? t("On this computer, {where}", { where: read.where }) : t("On your network, {where}", { where: read.where })}</span>
         </p>
-        <p className="mt-0.5 truncate font-mono text-3xs text-muted-foreground/70">{read.link.room}</p>
+        <p className="mt-0.5 truncate font-mono text-3xs text-muted-foreground">{read.link.room}</p>
       </div>
     </div>
   );

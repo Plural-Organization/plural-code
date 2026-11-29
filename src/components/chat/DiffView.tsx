@@ -153,8 +153,8 @@ export function DiffView({ text, fallbackPath, className, bodyClassName, onDisca
                   style={{ animationDelay: `${Math.min(index, 40) * 10}ms` }}
                 >
                   <td className={cn("w-1 p-0", line.kind === "add" && "bg-diff-addition", line.kind === "del" && "bg-diff-deletion")} />
-                  <td className="w-10 px-2 text-end text-muted-foreground/60 select-none">{line.old ?? ""}</td>
-                  <td className="w-10 px-2 text-end text-muted-foreground/60 select-none">{line.new ?? ""}</td>
+                  <td className="w-10 px-2 text-end text-muted-foreground select-none">{line.old ?? ""}</td>
+                  <td className="w-10 px-2 text-end text-muted-foreground select-none">{line.new ?? ""}</td>
                   <td className="pe-3 whitespace-pre">
                     <span className={cn("me-2 inline-block w-2 select-none", line.kind === "add" ? "text-diff-addition-foreground" : line.kind === "del" ? "text-diff-deletion-foreground" : "text-transparent")}>
                       {line.kind === "add" ? "+" : line.kind === "del" ? "−" : " "}
