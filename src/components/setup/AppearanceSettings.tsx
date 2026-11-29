@@ -6,6 +6,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { WALLPAPERS } from "~/lib/wallpapers";
 import { cn } from "~/lib/utils";
 import { ACCENTS, setAppearance, shrinkPicture, useAppearance, type Mode } from "~/state/appearance";
+import { t } from "~/i18n";
 import { Backdrop, WallpaperThumb } from "../Backdrop";
 
 /** A machined tray with a plate inside: the outer shell and the inner core of a choice. */
@@ -70,23 +71,23 @@ export function AppearanceSettings() {
       <div className="relative h-44 overflow-hidden rounded-[1.4rem] ring-1 ring-foreground/10">
         <Backdrop />
         <div className="relative flex h-full flex-col justify-end gap-2 p-5">
-          <span className="w-fit rounded-full bg-foreground/10 px-2.5 py-0.5 text-[10px] font-medium tracking-[0.18em] text-foreground/80 uppercase backdrop-blur-sm">Preview</span>
-          <p className="font-display text-2xl font-bold">What are we building today?</p>
+          <span className="w-fit rounded-md bg-foreground/10 px-2 py-0.5 text-2xs font-medium text-foreground/80 backdrop-blur-sm">{t("Preview")}</span>
+          <p className="font-display text-2xl font-bold">{t("What are we building today?")}</p>
           <div className="flex items-center gap-2">
-            <span className="tactile rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground">Open a project</span>
-            <span className="text-xs text-muted-foreground">Your accent, your wallpaper</span>
+            <span className="tactile rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground">{t("Open a project")}</span>
+            <span className="text-xs text-muted-foreground">{t("Your accent, your wallpaper")}</span>
           </div>
         </div>
       </div>
 
-      <Section title="Mode">
+      <Section title={t("Mode")}>
         <div className="grid grid-cols-3 gap-2">
           {MODES.map((mode) => (
-            <Bezel key={mode.id} label={mode.label} selected={appearance.mode === mode.id} onClick={() => setAppearance({ mode: mode.id })}>
+            <Bezel key={mode.id} label={t(mode.label)} selected={appearance.mode === mode.id} onClick={() => setAppearance({ mode: mode.id })}>
               <span className={cn("flex h-16 flex-col items-center justify-center gap-1.5 text-xs font-medium", mode.id === "light" ? "bg-zinc-100 text-zinc-900" : mode.id === "dark" ? "bg-[oklch(0.155_0.004_286)] text-zinc-100" : "bg-[linear-gradient(115deg,#f4f4f5_50%,oklch(0.155_0.004_286)_50%)] text-zinc-500")}>
                 <span className={cn("flex flex-col items-center gap-1.5 rounded-lg px-2.5 py-1", mode.id === "system" && "bg-zinc-800/85 text-zinc-100 backdrop-blur-sm")}>
                   <mode.icon className="size-4" />
-                  {mode.label}
+                  {t(mode.label)}
                 </span>
               </span>
             </Bezel>
@@ -94,14 +95,14 @@ export function AppearanceSettings() {
         </div>
       </Section>
 
-      <Section title="Accent" note="Buttons, selections and links.">
+      <Section title={t("Accent")} note={t("Buttons, selections and links.")}>
         <div className="flex flex-wrap gap-2.5">
           {ACCENTS.map((accent) => (
             <button
               key={accent.id}
               type="button"
-              title={accent.name}
-              aria-label={accent.name}
+              title={t(accent.name)}
+              aria-label={t(accent.name)}
               aria-pressed={appearance.accent === accent.id}
               onClick={() => setAppearance({ accent: accent.id })}
               className={cn(
@@ -116,23 +117,23 @@ export function AppearanceSettings() {
         </div>
       </Section>
 
-      <Section title="Wallpaper" note="Behind new sessions. Original scenes, or a picture of your own.">
+      <Section title={t("Wallpaper")} note={t("Behind new sessions. Original scenes, or a picture of your own.")}>
         <div className="grid grid-cols-2 gap-2.5 @2xl:grid-cols-3 sm:grid-cols-3">
-          <Bezel label="No wallpaper" selected={appearance.wallpaper === "none"} onClick={() => setAppearance({ wallpaper: "none" })}>
+          <Bezel label={t("No wallpaper")} selected={appearance.wallpaper === "none"} onClick={() => setAppearance({ wallpaper: "none" })}>
             <span className="flex aspect-[16/10] items-center justify-center bg-background text-xs text-muted-foreground">
-              <XIcon className="me-1 size-3.5" /> None
+              <XIcon className="me-1 size-3.5" /> {t("None")}
             </span>
           </Bezel>
           {WALLPAPERS.map((wallpaper) => (
-            <Bezel key={wallpaper.id} label={wallpaper.name} selected={appearance.wallpaper === wallpaper.id} onClick={() => setAppearance({ wallpaper: wallpaper.id })}>
+            <Bezel key={wallpaper.id} label={t(wallpaper.name)} selected={appearance.wallpaper === wallpaper.id} onClick={() => setAppearance({ wallpaper: wallpaper.id })}>
               <span className="block aspect-[16/10]">
                 <WallpaperThumb id={wallpaper.id} />
               </span>
-              <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-2.5 pt-6 pb-1.5 text-start text-xs font-medium text-white">{wallpaper.name}</span>
+              <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-2.5 pt-6 pb-1.5 text-start text-xs font-medium text-white">{t(wallpaper.name)}</span>
             </Bezel>
           ))}
           <Bezel
-            label="Your own picture"
+            label={t("Your own picture")}
             selected={appearance.wallpaper === "custom"}
             onClick={() => (appearance.custom && appearance.wallpaper !== "custom" ? setAppearance({ wallpaper: "custom" }) : file.current?.click())}
           >
@@ -141,11 +142,11 @@ export function AppearanceSettings() {
                 <WallpaperThumb id="custom" custom={appearance.custom} />
               ) : (
                 <span className="flex size-full flex-col items-center justify-center gap-1.5 bg-[repeating-linear-gradient(135deg,transparent_0_8px,color-mix(in_srgb,var(--foreground)_4%,transparent)_8px_16px)] text-xs text-muted-foreground">
-                  <ImagePlusIcon className="size-5" /> Your picture
+                  <ImagePlusIcon className="size-5" /> {t("Your picture")}
                 </span>
               )}
             </span>
-            {appearance.custom ? <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-2.5 pt-6 pb-1.5 text-start text-xs font-medium text-white">Your picture</span> : null}
+            {appearance.custom ? <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-2.5 pt-6 pb-1.5 text-start text-xs font-medium text-white">{t("Your picture")}</span> : null}
           </Bezel>
         </div>
         <input ref={file} type="file" accept="image/*" className="hidden" onChange={(event) => void upload(event.target.files?.[0])} />
@@ -153,10 +154,10 @@ export function AppearanceSettings() {
           {appearance.custom ? (
             <>
               <button type="button" className="text-primary hover:underline" onClick={() => file.current?.click()}>
-                Choose another picture
+                {t("Choose another picture")}
               </button>
               <button type="button" className="text-muted-foreground hover:text-foreground" onClick={() => setAppearance({ custom: null, wallpaper: appearance.wallpaper === "custom" ? "nightfall" : appearance.wallpaper })}>
-                Remove it
+                {t("Remove it")}
               </button>
             </>
           ) : null}
@@ -165,11 +166,11 @@ export function AppearanceSettings() {
       </Section>
 
       {appearance.wallpaper !== "none" ? (
-        <Section title="Wallpaper look">
-          <div className="flex flex-col gap-4 rounded-2xl bg-foreground/[0.03] p-4 ring-1 ring-foreground/8">
+        <Section title={t("Wallpaper look")}>
+          <div className="flex flex-col gap-4 rounded-xl bg-foreground/[0.03] p-4 ring-1 ring-foreground/8">
             <Slider value={Math.round(appearance.dim * 100)} minValue={0} maxValue={90} step={1} onChange={(value) => setAppearance({ dim: (Array.isArray(value) ? value[0]! : value) / 100 })} className="w-full">
               <div className="flex items-center justify-between">
-                <Label>Darken</Label>
+                <Label>{t("Darken")}</Label>
                 <Slider.Output />
               </div>
               <Slider.Track>
@@ -182,7 +183,7 @@ export function AppearanceSettings() {
                 <Switch.Control>
                   <Switch.Thumb />
                 </Switch.Control>
-                <Label>Halftone screen</Label>
+                <Label>{t("Halftone screen")}</Label>
               </Switch.Content>
             </Switch>
             <Switch className="flex-row items-center gap-3" isSelected={appearance.behindChats} onChange={(behindChats: boolean) => setAppearance({ behindChats })}>
@@ -190,7 +191,7 @@ export function AppearanceSettings() {
                 <Switch.Control>
                   <Switch.Thumb />
                 </Switch.Control>
-                <Label>Behind conversations too, quieter</Label>
+                <Label>{t("Behind conversations too, quieter")}</Label>
               </Switch.Content>
             </Switch>
           </div>

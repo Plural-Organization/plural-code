@@ -1051,17 +1051,18 @@ export function BoardPane(props: BoardProps) {
             </div>
           ))}
         </div>
-        <div className="surface-glass absolute end-2.5 bottom-2.5 flex items-center rounded-full border border-border/60 text-xs text-muted-foreground shadow-sm" role="group" aria-label={t("Zoom")}>
-          <button type="button" className="rounded-s-full px-2.5 py-1 hover:text-foreground disabled:opacity-35" onClick={() => zoomTo(zoom / ZOOM_STEP)} disabled={zoom <= MIN_ZOOM} aria-label={t("Zoom out")} title={t("Zoom out")}>
+        {/* The board is dark in both themes (everyone sees the same colors), so its zoom control is too. */}
+        <div className="absolute end-2.5 bottom-2.5 flex items-center rounded-full border border-white/10 bg-[#1c1c20]/85 text-xs text-white/60 shadow-[0_8px_24px_-12px_rgb(0_0_0/60%)] backdrop-blur-md [&_button:hover]:text-white [&_button]:focus-visible:ring-2 [&_button]:focus-visible:ring-ring [&_button]:focus-visible:outline-none" role="group" aria-label={t("Zoom")}>
+          <button type="button" className="rounded-s-full px-2.5 py-1 disabled:opacity-35" onClick={() => zoomTo(zoom / ZOOM_STEP)} disabled={zoom <= MIN_ZOOM} aria-label={t("Zoom out")} title={t("Zoom out")}>
             <MinusIcon className="size-3.5" />
           </button>
-          <button type="button" className="min-w-12 py-1 tabular-nums hover:text-foreground" onClick={() => zoomTo(1)} title={t("Back to 100%")}>
+          <button type="button" className="min-w-12 py-1 tabular-nums" onClick={() => zoomTo(1)} title={t("Back to 100%")}>
             {Math.round(zoom * 100)}%
           </button>
-          <button type="button" className="px-2.5 py-1 hover:text-foreground disabled:opacity-35" onClick={() => zoomTo(zoom * ZOOM_STEP)} disabled={zoom >= MAX_ZOOM} aria-label={t("Zoom in")} title={t("Zoom in")}>
+          <button type="button" className="px-2.5 py-1 disabled:opacity-35" onClick={() => zoomTo(zoom * ZOOM_STEP)} disabled={zoom >= MAX_ZOOM} aria-label={t("Zoom in")} title={t("Zoom in")}>
             <PlusIcon className="size-3.5" />
           </button>
-          <button type="button" className="rounded-e-full border-s border-border/60 px-2.5 py-1 hover:text-foreground" onClick={fitAll} title={t("Show everything on the board")}>
+          <button type="button" className="rounded-e-full border-s border-white/10 px-2.5 py-1" onClick={fitAll} title={t("Show everything on the board")}>
             {t("Fit")}
           </button>
         </div>

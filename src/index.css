@@ -964,6 +964,10 @@ body {
     --border-secondary: color-mix(in oklab, var(--surface) 78%, var(--surface-foreground) 22%);
     --border-tertiary: color-mix(in oklab, var(--surface) 66%, var(--surface-foreground) 34%);
 }
+/* A switch that is on sits on the primary track in both themes, so its thumb stays white. */
+.hero .switch:is([data-selected="true"], [aria-checked="true"]) .switch__thumb {
+  background-color: var(--color-white);
+}
 .dark .hero {
   --segment: color-mix(in srgb, var(--color-white) 12%, transparent);
   --default: color-mix(in srgb, var(--color-white) 7%, transparent);
