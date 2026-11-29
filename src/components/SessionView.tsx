@@ -532,11 +532,12 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
               {narrow ? (
               <>
                 {hosted !== null ? (
-                  <MenuGroupLabel className="flex items-center gap-1.5 normal-case">
-                    <FolderIcon className="size-3" /> {folderName(hosted.folder)}
-                  </MenuGroupLabel>
+                  <MenuItem onClick={() => void desktop().reveal(hosted.folder)}>
+                    <FolderIcon /> <span className="min-w-0 flex-1 truncate">{folderName(hosted.folder)}</span>
+                    <span className="text-2xs text-muted-foreground">{t("Show in Finder")}</span>
+                  </MenuItem>
                 ) : hostName ? (
-                  <MenuGroupLabel className="normal-case">{t("Hosted by {name}", { name: hostName })}</MenuGroupLabel>
+                  <div className="px-2 py-1.5 text-xs text-muted-foreground">{t("Hosted by {name}", { name: hostName })}</div>
                 ) : null}
                 {others.length > 0 ? (
                   <MenuItem onClick={() => showDetails("people")}>
@@ -582,7 +583,7 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
                   <MenuSeparator />
                 </>
               ) : null}
-              {hosted !== null ? (
+              {hosted !== null && !narrow ? (
                 <MenuItem onClick={() => void desktop().reveal(hosted.folder)}>
                   <FolderIcon /> {t("Show the folder")}
                 </MenuItem>
