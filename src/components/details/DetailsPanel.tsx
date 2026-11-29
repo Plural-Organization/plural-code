@@ -660,7 +660,7 @@ function Trace({ trace, onTrace }: DetailsProps) {
           <section key={run.id} className="overflow-hidden rounded-xl bg-foreground/[0.03] ring-1 ring-foreground/8">
             <button type="button" onClick={() => toggle(run.id)} className="flex w-full items-center gap-2 px-2.5 py-2 text-left hover:bg-foreground/[0.04]">
               <ChevronRightIcon className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform duration-200", !isFolded && "rotate-90")} />
-              <span className={cn("size-2 shrink-0 rounded-full", run.status === "error" ? "bg-destructive" : run.status === "running" ? "animate-status-pulse bg-primary" : "bg-primary")} />
+              <span className={cn("size-1.5 shrink-0 rounded-full", run.status === "error" ? "bg-destructive" : run.status === "running" ? "animate-status-pulse bg-success" : "bg-muted-foreground/50")} />
               <span className="text-xs font-medium">Run {runs.length - index}</span>
               <span className="text-3xs text-muted-foreground">{nodes.length} steps</span>
               <span className="ms-auto font-mono text-2xs text-muted-foreground tabular-nums">{duration(run)}</span>

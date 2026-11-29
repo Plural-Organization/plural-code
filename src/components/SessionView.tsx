@@ -393,17 +393,17 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
   <ModelPicker room={room} agent={state.agent} disabled={!isHost || connection !== "online"} onDone={(text) => setFlash(text)} onSetUp={onOpenSettings} />
               {isHost ? (
                 <Menu>
-                  <Tip label={t("What the agent may do without asking: {mode}", { mode: PERMISSION_LABELS[state.permission_mode] })} side="top">
+                  <Tip label={t("What the agent may do without asking: {mode}", { mode: t(PERMISSION_LABELS[state.permission_mode]) })} side="top">
                     <MenuTrigger render={<Button size="xs" variant="ghost-muted" className="min-w-0 shrink-[2] max-@xl/composer:w-6 max-@xl/composer:px-0" aria-label={t("Permission mode")} />}>
                       <ShieldIcon />
-                      <span className="hidden truncate @xl/composer:inline">{PERMISSION_LABELS[state.permission_mode]}</span>
+                      <span className="hidden truncate @xl/composer:inline">{t(PERMISSION_LABELS[state.permission_mode])}</span>
                     </MenuTrigger>
                   </Tip>
                   <MenuPopup align="start">
                     <MenuRadioGroup value={state.permission_mode} onValueChange={(value) => send({ type: "session.set_permission_mode", mode: value as typeof state.permission_mode })}>
                       {PERMISSION_MODES.map((mode) => (
                         <MenuRadioItem key={mode} value={mode}>
-                          {PERMISSION_LABELS[mode]}
+                          {t(PERMISSION_LABELS[mode])}
                         </MenuRadioItem>
                       ))}
                     </MenuRadioGroup>
@@ -549,34 +549,34 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
               {isHost ? (
                 <>
                   <MenuGroup>
-                  <MenuGroupLabel>Who the agent answers</MenuGroupLabel>
+                  <MenuGroupLabel>{t("Who the agent answers")}</MenuGroupLabel>
                   <MenuRadioGroup value={state.chat_mode} onValueChange={(value) => send({ type: "session.set_chat_mode", mode: value as "mention" | "all" })}>
-                    <MenuRadioItem value="all">Every message</MenuRadioItem>
-                    <MenuRadioItem value="mention">Only @{AGENT_MENTION.label}, the rest is team chat</MenuRadioItem>
+                    <MenuRadioItem value="all">{t("Every message")}</MenuRadioItem>
+                    <MenuRadioItem value="mention">{t("Only {tag}, the rest is team chat", { tag: `@${AGENT_MENTION.label}` })}</MenuRadioItem>
                   </MenuRadioGroup>
                   </MenuGroup>
                   <MenuSeparator />
                   <MenuGroup>
-                  <MenuGroupLabel>Guests' prompts</MenuGroupLabel>
+                  <MenuGroupLabel>{t("Guests' prompts")}</MenuGroupLabel>
                   <MenuRadioGroup value={state.prompt_mode} onValueChange={(value) => send({ type: "session.set_prompt_mode", mode: value as "open" | "review" })}>
-                    <MenuRadioItem value="open">Go straight to the agent</MenuRadioItem>
-                    <MenuRadioItem value="review">Wait for my review</MenuRadioItem>
+                    <MenuRadioItem value="open">{t("Go straight to the agent")}</MenuRadioItem>
+                    <MenuRadioItem value="review">{t("Wait for my review")}</MenuRadioItem>
                   </MenuRadioGroup>
                   </MenuGroup>
                   <MenuSeparator />
                   <MenuGroup>
-                  <MenuGroupLabel>Whose agent answers guests</MenuGroupLabel>
+                  <MenuGroupLabel>{t("Whose agent answers guests")}</MenuGroupLabel>
                   <MenuRadioGroup value={state.guest_agent ?? "host"} onValueChange={(value) => send({ type: "session.set_guest_agent", mode: value as "host" | "own" })}>
-                    <MenuRadioItem value="host">Mine, on this computer</MenuRadioItem>
-                    <MenuRadioItem value="own">Their own, if they lend one</MenuRadioItem>
+                    <MenuRadioItem value="host">{t("Mine, on this computer")}</MenuRadioItem>
+                    <MenuRadioItem value="own">{t("Their own, if they lend one")}</MenuRadioItem>
                   </MenuRadioGroup>
                   </MenuGroup>
                   <MenuSeparator />
                   <MenuGroup>
-                  <MenuGroupLabel>Room link</MenuGroupLabel>
+                  <MenuGroupLabel>{t("Room link")}</MenuGroupLabel>
                   <MenuRadioGroup value={state.admission} onValueChange={(value) => send({ type: "link.set_admission", mode: value as "open" | "approve" })}>
-                    <MenuRadioItem value="approve">Ask me before letting someone in</MenuRadioItem>
-                    <MenuRadioItem value="open">Let anyone with the link in</MenuRadioItem>
+                    <MenuRadioItem value="approve">{t("Ask me before letting someone in")}</MenuRadioItem>
+                    <MenuRadioItem value="open">{t("Let anyone with the link in")}</MenuRadioItem>
                   </MenuRadioGroup>
                   </MenuGroup>
                   <MenuSeparator />
@@ -584,16 +584,16 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
               ) : null}
               {hosted !== null ? (
                 <MenuItem onClick={() => void desktop().reveal(hosted.folder)}>
-                  <FolderIcon /> Show the folder
+                  <FolderIcon /> {t("Show the folder")}
                 </MenuItem>
               ) : null}
-              <MenuItem onClick={() => showDetails("trace")}>Trace of this session</MenuItem>
-              <MenuItem onClick={() => showDetails("skills")}>Skills</MenuItem>
-              <MenuItem onClick={() => showDetails("plugins")}>Plugins</MenuItem>
-              <MenuItem onClick={() => showDetails("mcp")}>MCP servers</MenuItem>
+              <MenuItem onClick={() => showDetails("trace")}>{t("Trace of this session")}</MenuItem>
+              <MenuItem onClick={() => showDetails("skills")}>{t("Skills")}</MenuItem>
+              <MenuItem onClick={() => showDetails("plugins")}>{t("Plugins")}</MenuItem>
+              <MenuItem onClick={() => showDetails("mcp")}>{t("MCP servers")}</MenuItem>
               {isHost ? (
                 <MenuItem onClick={() => (canBranch ? forkFrom(null, null, false) : send({ type: "session.fork" }))}>
-                  <GitForkIcon /> Fork into a new session
+                  <GitForkIcon /> {t("Fork into a new session")}
                 </MenuItem>
               ) : null}
               {hosted === null && me?.role === "participant" ? (
@@ -622,10 +622,10 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
                 <>
                   <MenuSeparator />
                   <MenuItem onClick={onStop}>
-                    <PowerIcon /> Stop hosting
+                    <PowerIcon /> {t("Stop hosting")}
                   </MenuItem>
                   <MenuItem variant="destructive" onClick={onDelete}>
-                    <Trash2Icon /> Delete for everyone…
+                    <Trash2Icon /> {t("Delete for everyone…")}
                   </MenuItem>
                 </>
               ) : null}
@@ -635,22 +635,22 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
       </header>
 
       {stuck ? (
-        <div className="relative mx-auto mt-3 flex w-[calc(100%-2*var(--workspace-gutter))] max-w-(--chat-content-max-width) items-start gap-3 rounded-2xl bg-card/90 p-3 ring-1 ring-warning/30 backdrop-blur-sm">
+        <div className="relative mx-auto mt-3 flex w-[calc(100%-2*var(--workspace-gutter))] max-w-(--chat-content-max-width) items-start gap-3 rounded-xl bg-card/90 p-3 ring-1 ring-warning/30 backdrop-blur-sm">
           <WifiOffIcon className="mt-0.5 size-4 shrink-0 text-warning" />
           <div className="min-w-0 flex-1 text-sm">
-            <p className="font-medium">{hosted === null ? `${hostName ?? "The host"} is not answering` : "This session cannot be reached"}</p>
+            <p className="font-medium">{hosted === null ? (hostName ? t("{name} is not answering", { name: hostName }) : t("The host is not answering")) : t("This session cannot be reached")}</p>
             <p className="text-xs text-muted-foreground">
               {hosted === null
-                ? "The session runs on their computer, so it is back when they are. Plural keeps trying."
+                ? t("The session runs on their computer, so it is back when they are. Plural keeps trying.")
                 : hosted.shared
-                ? "The Plural relay keeps up to five open sessions per computer, and its host may have lost the connection. Starting it again usually fixes it; your history stays."
-                : "Its host on this computer stopped answering. Starting it again keeps the history."}
+                ? t("The Plural relay keeps up to five open sessions per computer, and its host may have lost the connection. Starting it again usually fixes it; your history stays.")
+                : t("Its host on this computer stopped answering. Starting it again keeps the history.")}
             </p>
           </div>
           {hosted === null ? (
             onLeave ? (
               <Button size="sm" variant="outline" onClick={onLeave}>
-                <DoorOpenIcon /> Leave
+                <DoorOpenIcon /> {t("Leave")}
               </Button>
             ) : null
           ) : (
@@ -666,7 +666,7 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
               }
             }}
           >
-            {restarting ? <Spinner size="sm" /> : <RotateCcwIcon />} Start again
+            {restarting ? <Spinner size="sm" /> : <RotateCcwIcon />} {t("Start again")}
           </Button>
           )}
         </div>
@@ -674,7 +674,7 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
       {waiting ? <Knocking host={hostName} room={link.room} onLeave={onLeave} /> : null}
       {empty && !waiting ? (
         <div className="relative flex min-h-0 flex-1 flex-col justify-center pb-10">
-          <EmptyState folder={hosted !== null ? folderName(hosted.folder) : hostName ? `Hosted by ${hostName}` : "Joined"} agent={state.agent} note={hosted?.note ?? null} guest={hosted === null} />
+          <EmptyState folder={hosted !== null ? folderName(hosted.folder) : hostName ? t("Hosted by {name}", { name: hostName }) : t("Joined")} agent={state.agent} note={hosted?.note ?? null} guest={hosted === null} />
           {composerView}
         </div>
       ) : null}
@@ -722,7 +722,7 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
       ) : null}
       {details !== null ? (
         // Below the wide layout the panel floats over the chat; a click beside it puts it away.
-        <button type="button" tabIndex={-1} aria-hidden className="absolute inset-0 z-20 cursor-default bg-black/25 @4xl:hidden" onClick={() => showDetails(null)} />
+        <button type="button" tabIndex={-1} aria-hidden className="absolute inset-0 z-20 cursor-default bg-black/8 @4xl:hidden dark:bg-black/30" onClick={() => showDetails(null)} />
       ) : null}
       {details !== null ? (
         <DetailsPanel
@@ -771,9 +771,17 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
 function EmptyState({ folder, agent, note, guest = false }: { folder: string; agent: string; note: string | null; guest?: boolean }) {
   return (
     <div className="mx-auto flex w-full max-w-(--chat-content-max-width) flex-col items-center gap-2 px-(--workspace-gutter) pb-5 text-center">
-      <span className="rounded-full bg-foreground/10 px-2.5 py-0.5 text-[10px] font-medium tracking-[0.18em] text-foreground/80 uppercase backdrop-blur-sm">{folder}</span>
-      <h2 className="text-3xl font-bold text-foreground drop-shadow-[0_2px_12px_rgb(0_0_0/40%)]">{t("What should we build?")}</h2>
-      <p className="max-w-md text-sm text-foreground/70">{guest ? `You are in. ${agent ? `${agent} works on the host's computer; ` : ""}the host approves what it does.` : `${agent ? `${agent} works in this folder. ` : ""}Invite your team from the header; you approve what the agent does.`}</p>
+      <span className="inline-flex max-w-full items-center gap-1 truncate rounded-md bg-foreground/10 px-2 py-0.5 text-2xs font-medium text-foreground/80 backdrop-blur-sm">{folder}</span>
+      <h2 className="text-3xl font-bold text-foreground dark:drop-shadow-[0_2px_12px_rgb(0_0_0/40%)]">{t("What should we build?")}</h2>
+      <p className="max-w-md text-sm text-pretty text-foreground/70">
+        {guest
+          ? agent
+            ? t("You are in. {agent} works on the host's computer; the host approves what it does.", { agent })
+            : t("You are in. The host approves what the agent does.")
+          : agent
+            ? t("{agent} works in this folder. Invite your team from the header; you approve what the agent does.", { agent })
+            : t("Invite your team from the header; you approve what the agent does.")}
+      </p>
       {note ? <p className="max-w-md text-xs text-warning-foreground">{note}</p> : null}
     </div>
   );
@@ -793,12 +801,12 @@ function Knocking({ host, room, onLeave }: { host: string | null; room: string; 
       <div className="space-y-1.5">
         <h2 className="text-2xl font-bold text-foreground">{t("Knocking")}</h2>
         <p className="mx-auto max-w-sm text-sm text-muted-foreground">
-          {host ? `${host} lets people in from this room link.` : "The host lets people in from this room link."} This opens as soon as they say yes.
+          {host ? t("{host} lets people in from this room link. This opens as soon as they say yes.", { host }) : t("The host lets people in from this room link. This opens as soon as they say yes.")}
         </p>
       </div>
       {onLeave ? (
         <Button size="sm" variant="ghost-muted" onClick={onLeave}>
-          Cancel
+          {t("Cancel")}
         </Button>
       ) : null}
     </div>

@@ -137,7 +137,7 @@ function SessionCard({ card, index, onOpen }: { card: Card; index: number; onOpe
       }}
       style={{ animationDelay: `${Math.min(index, 8) * 30}ms` }}
       className={cn(
-        "mission-card group flex min-h-44 cursor-pointer flex-col gap-3 rounded-2xl bg-card/60 p-3.5 text-left ring-1 ring-foreground/8 transition-[background-color,box-shadow,translate] duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] outline-none hover:-translate-y-px hover:bg-card hover:ring-foreground/14 focus-visible:ring-2 focus-visible:ring-ring",
+        "mission-card group flex min-h-44 cursor-pointer flex-col gap-3 rounded-xl bg-card/60 p-3.5 text-left ring-1 ring-foreground/8 transition-[background-color,box-shadow,translate] duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] outline-none hover:-translate-y-px hover:bg-card hover:ring-foreground/14 focus-visible:ring-2 focus-visible:ring-ring",
         needsYou && "ring-warning/30 hover:ring-warning/45",
         card.status === "question" && "ring-info/30 hover:ring-info/45",
         card.status === "offline" && "opacity-70",
@@ -162,27 +162,26 @@ function SessionCard({ card, index, onOpen }: { card: Card; index: number; onOpe
       ) : card.questions.length > 0 ? (
         <QuestionBlock question={card.questions[0]!} more={card.questions.length - 1} onOpen={onOpen} />
       ) : card.doing !== null ? (
-        <p className="flex min-w-0 items-center gap-2 rounded-lg bg-foreground/[0.035] px-2.5 py-2 text-xs text-foreground/85">
+        <p className="flex min-w-0 items-center gap-2 rounded-lg bg-foreground/[0.04] px-2.5 py-2 text-xs text-foreground/85">
           <Spinner size="xs" tone="muted" />
           <span className="truncate">{t(card.doing.text, { thing: card.doing.thing })}</span>
         </p>
       ) : card.waitingOnHost > 0 ? (
         <p className="rounded-lg bg-foreground/[0.035] px-2.5 py-2 text-xs text-muted-foreground">{t("Waiting for the host to approve")}</p>
       ) : card.status === "idle" ? (
-        <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-          {card.lastPrompt ? (
-            <>
-              <span className="text-foreground/60">{t("Last prompt")}</span> {card.lastPrompt}
-            </>
-          ) : (
-            t("Ready for the first prompt")
-          )}
-        </p>
+        card.lastPrompt ? (
+          <div className="min-w-0 space-y-0.5">
+            <p className="text-2xs text-muted-foreground/80">{t("Last prompt")}</p>
+            <p className="line-clamp-2 text-xs leading-relaxed text-foreground/75">{card.lastPrompt}</p>
+          </div>
+        ) : (
+          <p className="text-xs leading-relaxed text-muted-foreground">{t("Ready for the first prompt")}</p>
+        )
       ) : null}
 
       <div className="mt-auto flex items-center gap-3">
         <People people={card.people} />
-        {card.context !== null ? <ContextMeter share={card.context} /> : null}
+        {card.context !== null && card.context >= 0.01 ? <ContextMeter share={card.context} /> : null}
       </div>
     </article>
   );
@@ -201,7 +200,7 @@ function ApprovalBlock({ room, approval, more }: { room: string; approval: Appro
   };
   const subject = approval.folder ? approval.folder.folder : approval.call.subject.split("\n")[0];
   return (
-    <div className="space-y-2 rounded-xl bg-warning/[0.07] p-2.5 ring-1 ring-warning/20" onClick={(event) => event.stopPropagation()}>
+    <div className="space-y-2 rounded-lg bg-warning/[0.07] p-2.5 ring-1 ring-warning/20" onClick={(event) => event.stopPropagation()}>
       <p className="flex items-center gap-1.5 text-2xs font-medium text-warning-foreground">
         <ShieldAlertIcon className="size-3.5" />
         {approval.folder ? t("Wants to open a folder") : t("Wants to use {tool}", { tool: displayName(approval.call.name) })}
@@ -224,7 +223,7 @@ function ApprovalBlock({ room, approval, more }: { room: string; approval: Appro
 
 function QuestionBlock({ question, more, onOpen }: { question: QuestionView; more: number; onOpen: () => void }) {
   return (
-    <div className="space-y-2 rounded-xl bg-info/[0.07] p-2.5 ring-1 ring-info/20">
+    <div className="space-y-2 rounded-lg bg-info/[0.07] p-2.5 ring-1 ring-info/20">
       <p className="flex items-center gap-1.5 text-2xs font-medium text-info-foreground">
         <CircleHelpIcon className="size-3.5" />
         {t("The agent asks")}

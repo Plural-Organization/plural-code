@@ -78,7 +78,7 @@ export function TelegramDialog({ open, onOpenChange, status }: { open: boolean; 
         <DialogPanel>
           {on ? (
             <div className="mb-4 flex items-center gap-2 rounded-xl border bg-card px-3 py-2 text-sm">
-              <span className="size-2 rounded-full bg-success" />
+              <span className="size-1.5 rounded-full bg-success" />
               <span className="min-w-0 flex-1 truncate">
                 Connected as <b>@{bot}</b>
               </span>
