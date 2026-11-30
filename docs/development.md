@@ -76,9 +76,10 @@ The production page gets a stricter Content Security Policy than development (`s
 npm run dist:mac
 ```
 
-electron-builder writes an arm64 `.dmg` to `release/`. The settings live under `build` in `package.json`:
+electron-builder writes `Plural-Code-arm64.dmg` and `Plural-Code-x64.dmg`, with `.zip` siblings, to `release/`. One Mac builds both: Electron is downloaded for each architecture, and the speech helper is compiled for both and joined into one universal binary with `lipo`. The settings live under `build` in `package.json`:
 
 - App id `host.plrl.desktop`, product name Plural, icon and DMG background from `build/`.
+- `mac.artifactName` is `Plural-Code-${arch}.${ext}`. Download links elsewhere point at `releases/latest/download/Plural-Code-<arch>.dmg`, so keep these names.
 - `mac.identity: "-"`: the app is signed ad hoc. It is not signed with a Developer ID and not notarized yet, and `hardenedRuntime` is off. People who download it have to approve it the first time (right-click, Open, or System Settings, Privacy and Security).
 - The speech helper `dist-electron/plural-speech` ships as an extra resource, outside the asar archive, because macOS asks for speech permission in its name.
 - `NSMicrophoneUsageDescription` and `NSSpeechRecognitionUsageDescription` are the sentences macOS shows when it asks.
@@ -86,6 +87,31 @@ electron-builder writes an arm64 `.dmg` to `release/`. The settings live under `
 Without `swiftc`, the build skips the speech helper with a warning; voice then needs a Whisper key.
 
 Notarizing needs a Developer ID certificate, `hardenedRuntime: true` with entitlements for the microphone, and the helper signed with the same identity.
+
+## Releasing
+
+Releases are built by `.github/workflows/release.yml` on GitHub's macOS runner. The version comes from `package.json` and the tag is `v<version>`.
+
+1. Bump the version on `main` and commit it:
+
+   ```sh
+   npm version 0.2.31 --no-git-tag-version
+   git commit -am "chore(release): 0.2.31"
+   git push origin main
+   ```
+
+2. Tag that commit and push the tag:
+
+   ```sh
+   git tag v0.2.31
+   git push origin v0.2.31
+   ```
+
+On the tag push, CI checks that the tag matches `package.json`, runs `npm ci`, `tsc` and `npm run dist:mac`, checks that both apps and the speech helper have the right architectures, and creates the GitHub Release `v<version>` with `Plural-Code-arm64.dmg`, `Plural-Code-x64.dmg`, their `.zip` siblings, `SHA256SUMS.txt`, and notes on opening an app that is not notarized. The release is marked latest, so `https://github.com/Plural-Organization/plural-code/releases/latest/download/Plural-Code-arm64.dmg` (and `-x64.dmg`) serve it at once.
+
+To try the build without releasing, run the Release workflow by hand (Actions, Release, Run workflow): it uploads the files as a workflow artifact. Ticking "publish" also tags the commit and releases it. A version that is already released cannot be released again; bump it.
+
+`.github/workflows/ci.yml` runs `npm ci`, `tsc` and `npm run build` on every pull request and push to `main`.
 
 ## Adding a language
 

@@ -10,12 +10,33 @@ It is an Electron app with React 19, Tailwind CSS v4 and HeroUI v3. Its layout a
 
 ## Contents
 
+- [Download](#download)
 - [Feature tour](#feature-tour)
 - [Quick start](#quick-start)
 - [How the app finds the engine](#how-the-app-finds-the-engine)
 - [Languages](#languages)
 - [Keyboard shortcuts](#keyboard-shortcuts)
 - [Documentation](#documentation)
+
+## Download
+
+- Apple silicon (M1 and newer): [Plural-Code-arm64.dmg](https://github.com/Plural-Organization/plural-code/releases/latest/download/Plural-Code-arm64.dmg)
+- Intel: [Plural-Code-x64.dmg](https://github.com/Plural-Organization/plural-code/releases/latest/download/Plural-Code-x64.dmg)
+
+Open the `.dmg` and drag Plural to Applications. The app runs sessions in Plural's engine, `plural-host`; if it is not installed, the first-run setup offers to install it. All versions are on the [releases page](https://github.com/Plural-Organization/plural-code/releases).
+
+### How to open the first time
+
+The app is not notarized by Apple yet, so macOS stops it the first time ("Apple could not verify Plural"). To open it anyway:
+
+1. In Applications, right-click (or Control-click) Plural and choose **Open**, then **Open** again.
+2. If there is no Open button (macOS 15 and newer), try to open Plural once, then go to **System Settings, Privacy & Security**, scroll to the message about Plural and click **Open Anyway**.
+
+This is needed once. Only if both fail, remove the quarantine flag in Terminal as a last resort:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/Plural.app
+```
 
 ## Feature tour
 
@@ -127,7 +148,7 @@ Other scripts:
 | `npm run build` | Builds the page with Vite into `dist/` and the main process, preload and speech helper into `dist-electron/` |
 | `npm start` | Builds, then runs the built app |
 | `npm run typecheck` | `tsc --noEmit` |
-| `npm run dist:mac` | Builds and packages a `.dmg` for Apple silicon into `release/` |
+| `npm run dist:mac` | Builds and packages `.dmg` and `.zip` files for Apple silicon and Intel into `release/` |
 | `npm run sync` | Copies `packages/` from a Plural checkout (see [docs/architecture.md](docs/architecture.md#packages-synced-from-plural)) |
 
 The packaged app is signed ad hoc and not notarized yet, so macOS asks for confirmation the first time it opens. See [docs/development.md](docs/development.md#packaging-and-signing).
