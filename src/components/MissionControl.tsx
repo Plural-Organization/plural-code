@@ -13,6 +13,7 @@ import { Button } from "./ui/button";
 import { Kbd } from "./ui/kbd";
 import { Spinner } from "./ui/spinner";
 import "./mission.css";
+import { track } from "~/lib/analytics";
 
 const ORDER: Record<Status, number> = { approval: 0, question: 1, running: 2, connecting: 3, idle: 4, offline: 5 };
 
@@ -36,6 +37,7 @@ export function MissionControl({
   onQuickPrompt: () => void;
 }) {
   const cards = sortCards(useMission());
+  useEffect(() => track("mission_control_opened"), []);
   const waiting = waitingCount(cards);
   const running = cards.filter((card) => card.status === "running").length;
   // The times on the cards move on by themselves.

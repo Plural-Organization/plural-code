@@ -1,6 +1,7 @@
 // How the app behaves on this computer: notifications, the sidebar, confirmations, the composer.
 // Kept in this window's storage; every setting here is read somewhere and changes something.
 import { useSyncExternalStore } from "react";
+import { trackSetting } from "~/lib/analytics";
 
 export type NotifyWhen = "off" | "background" | "always";
 export type SendKey = "enter" | "mod-enter";
@@ -57,6 +58,7 @@ export function preferences(): Preferences {
 }
 
 export function setPreferences(change: Partial<Preferences>): void {
+  trackSetting(...Object.keys(change).filter((key) => change[key as keyof Preferences] !== current[key as keyof Preferences]));
   current = { ...current, ...change };
   try {
     localStorage.setItem(KEY, JSON.stringify(current));

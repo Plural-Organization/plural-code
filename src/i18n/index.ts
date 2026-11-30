@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import { kk } from "./kk";
 import { ru } from "./ru";
 import { zh } from "./zh";
+import { trackSetting } from "~/lib/analytics";
 
 export type Lang = "en" | "ru" | "kk" | "zh";
 
@@ -40,6 +41,7 @@ export function lang(): Lang {
 }
 
 export function setLang(next: Lang): void {
+  if (next !== current) trackSetting("language");
   current = next;
   document.documentElement.lang = next;
   try {

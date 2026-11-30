@@ -2,6 +2,7 @@
 // installed, and the live state of each session's tunnel as the main process reports it.
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { desktop, type TunnelKind, type TunnelStatus, type TunnelTool } from "~/platform";
+import { trackSetting } from "~/lib/analytics";
 
 const KEY = "plural.desktop.tunnel";
 
@@ -18,6 +19,7 @@ export function useTunnelKind(): [TunnelKind, (kind: TunnelKind) => void] {
   return [
     kind,
     (next) => {
+      if (next !== kind) trackSetting("tunnel");
       try {
         localStorage.setItem(KEY, next);
       } catch {

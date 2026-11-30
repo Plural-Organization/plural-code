@@ -3,6 +3,7 @@
 // any other gets one light watcher that keeps the state and nothing else. One connection per
 // session either way, closed when the session goes away.
 import { useSyncExternalStore } from "react";
+import { trackCommand } from "~/lib/analytics";
 import {
   displayName,
   kindOf,
@@ -310,7 +311,7 @@ function sender(room: string): ((command: Command) => Promise<void>) | null {
   // Both wait for the host's acknowledgement, so a refusal reaches whoever asked.
   if (borrowed) return (command) => borrowed.source.request(command);
   const watcher = watchers.get(room);
-  return watcher ? (command) => watcher.client.send(command) : null;
+  return watcher ? (command) => watcher.client.send(command).then(() => trackCommand(command, watcher.client.projection)) : null;
 }
 
 export async function respond(room: string, approvalId: string, decision: ApprovalDecision): Promise<void> {

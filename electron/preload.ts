@@ -79,6 +79,12 @@ contextBridge.exposeInMainWorld("plural", {
     return () => ipcRenderer.removeListener("plural:telegram-status", handler);
   },
   setTray: (payload: unknown) => ipcRenderer.send("plural:tray", payload),
+  analytics: () => ipcRenderer.invoke("plural:analytics"),
+  setAnalytics: (on: boolean) => ipcRenderer.invoke("plural:analytics-consent", on),
+  analyticsHeard: (answer: string | null) => ipcRenderer.invoke("plural:analytics-heard", answer),
+  analyticsFirstRun: () => ipcRenderer.invoke("plural:analytics-first-run"),
+  // Checked in the main process against the events it knows; anything else is dropped there.
+  track: (name: string, properties?: Record<string, string | number | boolean>) => ipcRenderer.send("plural:track", name, properties ?? {}),
   onMenu: (listener: (action: string, detail?: unknown) => void) => {
     const handler = (_event: unknown, action: string, detail?: unknown) => listener(action, detail);
     ipcRenderer.on("plural:menu", handler);
