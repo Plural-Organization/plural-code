@@ -163,7 +163,7 @@ function HostHere({ on, onToggle, kind, onKind, tools, disabled }: { on: boolean
         </Switch.Content>
       </Switch>
       {on ? (
-        <div className="join-preview flex flex-col gap-3 rounded-xl bg-default p-3 ring-1 ring-border">
+        <div className="join-preview flex flex-col gap-3 rounded-xl bg-foreground/[0.03] p-3 ring-1 ring-border">
           {tools === null ? (
             <div className="flex items-center gap-2 text-2xs text-muted-foreground" role="status">
               <Spinner size="xs" /> {t("Looking for cloudflared and ngrok…")}
@@ -178,16 +178,17 @@ function HostHere({ on, onToggle, kind, onKind, tools, disabled }: { on: boolean
               <p className="text-2xs text-muted-foreground">{t("Run it in a terminal, then turn this on again.")}</p>
             </div>
           ) : (
-            <RadioGroup value={kind} onChange={(value: string) => onKind(value as TunnelKind)} isDisabled={disabled} className="flex flex-col gap-2">
-              <Label>{t("Tunnel")}</Label>
+            <RadioGroup value={kind} onChange={(value: string) => onKind(value as TunnelKind)} isDisabled={disabled} className="flex flex-col gap-1">
+              <Label className="text-xs font-medium text-foreground">{t("Tunnel")}</Label>
               {tools.map((tool) => (
-                <Radio key={tool.kind} value={tool.kind} isDisabled={!tool.ready}>
-                  <Radio.Content className="flex items-start gap-2.5">
-                    <Radio.Control className="mt-0.5 shrink-0">
+                <Radio key={tool.kind} value={tool.kind} isDisabled={!tool.ready} className="w-full data-[disabled=true]:opacity-100">
+                  <Radio.Content className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-foreground/[0.04] data-[selected=true]:bg-foreground/[0.05]">
+                    {/* HeroUI fills an empty radio with the field colour, near black on this card in dark mode. */}
+                    <Radio.Control className={cn("shrink-0 [.radio:not([data-selected])_&]:border-muted-foreground/60 [.radio:not([data-selected])_&]:bg-transparent", !tool.ready && "opacity-50")}>
                       <Radio.Indicator />
                     </Radio.Control>
                     <span className="flex min-w-0 flex-col">
-                      <span className="font-mono text-xs text-foreground">{tool.kind}</span>
+                      <span className={cn("font-mono text-xs", tool.ready ? "text-foreground" : "text-muted-foreground")}>{tool.kind}</span>
                       <span className="text-2xs text-muted-foreground">{note(tool)}</span>
                     </span>
                   </Radio.Content>
