@@ -11,7 +11,7 @@
     "build": "vite build && node scripts/build-electron.mjs",
     "start": "npm run build && electron .",
     "typecheck": "tsc --noEmit",
-    "dist:mac": "npm run build && electron-builder --mac",
+    "dist:mac": "npm run build && electron-builder --mac --publish never",
     "sync": "node scripts/sync.mjs"
   },
   "dependencies": {
@@ -62,10 +62,19 @@
         {
           "target": "dmg",
           "arch": [
-            "arm64"
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
           ]
         }
       ],
+      "artifactName": "Plural-Code-${arch}.${ext}",
       "icon": "build/icon.icns",
       "category": "public.app-category.developer-tools",
       "identity": "-",
@@ -105,5 +114,6 @@
         }
       ]
     }
-  }
+  },
+  "license": "GPL-3.0-only"
 }

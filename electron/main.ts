@@ -311,5 +311,8 @@ app.on("before-quit", (event) => {
   if (quitting) return;
   event.preventDefault();
   quitting = true;
-  void Promise.all([hosts.stopAll(), telegram?.disconnect(), stopHosting()]).finally(() => app.quit());
+  // Stopping hosts, the chat bridge and a hosted team gets a few seconds; a part that hangs must not
+  // keep the app from quitting.
+  const deadline = new Promise<void>((resolve) => setTimeout(resolve, 5000));
+  void Promise.race([Promise.allSettled([hosts.stopAll(), telegram?.disconnect(), stopHosting()]), deadline]).finally(() => app.exit(0));
 });
