@@ -2,7 +2,7 @@
 // left, and on the right one page at a time, built from the parts in SettingsKit.
 import { LANGUAGES, setLang, t, useLang, type Lang } from "~/i18n";
 import { NumberField } from "@heroui/react";
-import { BotIcon, CableIcon, CheckIcon, CopyIcon, DownloadIcon, GaugeIcon, InfoIcon, LogInIcon, MessageSquareIcon, PaletteIcon, RotateCcwIcon, SearchIcon, ShieldCheckIcon, SlidersHorizontalIcon, UserIcon, WrenchIcon, XIcon } from "lucide-react";
+import { BotIcon, CableIcon, ExternalLinkIcon, LockIcon, CheckIcon, CopyIcon, DownloadIcon, GaugeIcon, InfoIcon, LogInIcon, MessageSquareIcon, PaletteIcon, RotateCcwIcon, SearchIcon, ShieldCheckIcon, SlidersHorizontalIcon, UserIcon, WrenchIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { DEFAULT_APPEARANCE, setAppearance } from "~/state/appearance";
@@ -26,8 +26,10 @@ import { AvatarPicker } from "./AvatarPicker";
 import { AgentPicker } from "./AgentPicker";
 import { Connectors } from "./Connectors";
 import { Choice, Outcome, Page, Pick, Row, Section, Toggle } from "./SettingsKit";
+import { firstRunDone, PRIVACY_URL, setAnalytics, useAnalytics } from "~/lib/analytics";
+import { USAGE_TEXT } from "../UsageNotice";
 
-export type Section = "general" | "appearance" | "chat" | "ai" | "apps" | "usage" | "connectors" | "sharing" | "account" | "about";
+export type Section = "general" | "appearance" | "chat" | "ai" | "apps" | "usage" | "connectors" | "sharing" | "account" | "privacy" | "about";
 
 interface Entry {
   id: Section;
@@ -65,6 +67,7 @@ const GROUPS: { title: string | null; items: Entry[] }[] = [
     title: null,
     items: [
       { id: "account", label: "Account", icon: UserIcon, words: "sign in google email avatar photo orb profile" },
+      { id: "privacy", label: "Privacy", icon: LockIcon, words: "usage data analytics telemetry tracking posthog privacy statistics" },
       { id: "about", label: "About", icon: InfoIcon, words: "version engine setup tour licence license credits" },
     ],
   },
@@ -208,6 +211,7 @@ export function Settings({ setup, telegram, initial = "general", onClose, onRunS
                   <AppearanceSettings />
                 </Page>
               ) : null}
+              {section === "privacy" ? <Privacy /> : null}
               {section === "about" ? <About setup={setup} onRunSetup={onRunSetup} /> : null}
             </div>
           </div>
@@ -633,6 +637,35 @@ function SharingTunnel() {
       <TunnelChoice value={kind} onChange={setKind} tools={tools} onRefresh={refresh} />
       <TunnelWarnings className="px-1" />
     </Section>
+  );
+}
+
+function Privacy() {
+  const status = useAnalytics();
+  const on = status?.consent === "granted";
+  return (
+    <Page title="Privacy" note="What this app sends about how it is used, and how to stop it.">
+      <Section title="Usage data">
+        <Row
+          title="Share usage data"
+          note={
+            <span className="flex flex-col gap-1">
+              <span>{t(USAGE_TEXT.what)}</span>
+              <span className="text-foreground">{t(USAGE_TEXT.never)}</span>
+              <span>{t("Turning it off stops sending at once and forgets the id this computer was known by.")}</span>
+            </span>
+          }
+          footer={status !== null && !status.active ? <Outcome tone="muted">{t("This build sends nothing, whatever this switch says.")}</Outcome> : null}
+        >
+          <Toggle label="Share usage data" on={on} onChange={(next) => void setAnalytics(next).then(() => next && firstRunDone())} />
+        </Row>
+        <Row title="Privacy policy" note="How Plural handles data, in full.">
+          <Button size="sm" variant="ghost-muted" onClick={() => void desktop().openUrl(PRIVACY_URL)}>
+            {t("Open")} <ExternalLinkIcon />
+          </Button>
+        </Row>
+      </Section>
+    </Page>
   );
 }
 

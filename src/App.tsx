@@ -17,6 +17,8 @@ import { JoinDialog } from "./components/JoinDialog";
 import { addJoined, connectLink, leaveJoined, updateJoined, useJoined } from "./state/joined";
 import { ProviderLogo } from "./components/ProviderLogo";
 import { Intro, introSeen } from "./components/Intro";
+import { UsageNotice } from "./components/UsageNotice";
+import { firstRunDone } from "./lib/analytics";
 import { Onboarding } from "./components/setup/Onboarding";
 import { Settings, type Section as SettingsSection } from "./components/setup/Settings";
 import { TelegramMark, useTelegram } from "./components/TelegramDialog";
@@ -326,10 +328,12 @@ export function App() {
           onFinish={() => {
             markOnboarded(true);
             setTouring(false);
+            firstRunDone();
           }}
           onOpenFolder={() => void openFolder()}
         />
         {intro ? <Intro onDone={endIntro} /> : null}
+        <UsageNotice firstRunOver={false} />
       </div>
     );
   }
@@ -482,6 +486,7 @@ export function App() {
           />
         )}
       </main>
+      <UsageNotice firstRunOver />
       <QuickPrompt open={quick} preferred={active} onClose={() => setQuick(false)} onOpen={openCard} />
       <JoinDialog
         open={joining}
