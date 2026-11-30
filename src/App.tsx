@@ -24,13 +24,14 @@ import { Avatar } from "./components/chat/Timeline";
 import { MyAvatar } from "./components/MyAvatar";
 import { cn } from "./lib/utils";
 import { markOnboarded, onboarded, useSetup } from "./state/setup";
-import { shareDefault } from "./state/share";
+import { shareDefault, type Share } from "./state/share";
+import { tunnelKind, useStartingTunnel } from "./state/tunnel";
 import { SetupContext } from "./state/context";
 import { Button } from "./components/ui/button";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogPopup, DialogTitle } from "./components/ui/dialog";
 import { Spinner } from "./components/ui/spinner";
 import { familyOf, forgetBranch, parentOf, useBranchNotes, type Lineage } from "./lib/branches";
-import { agoPhrase, desktop, folderName, reason, type Hosted, type SavedSession, type TelegramStatus, type TrayAction } from "./platform";
+import { agoPhrase, desktop, folderName, reason, type Hosted, type SavedSession, type TunnelKind, type TelegramStatus, type TrayAction } from "./platform";
 
 const FOLDERS_KEY = "plural.desktop.folders";
 
@@ -60,6 +61,7 @@ export function App() {
   const [folders, setFolders] = useState<string[]>(savedFolders);
   const [active, setActive] = useState<string | null>(null);
   const [starting, setStarting] = useState<{ folder: string; room: string | null } | null>(null);
+  const opening = useStartingTunnel(starting?.room === null ? starting.folder : null);
   const [problem, setProblem] = useState<string | null>(null);
   const setup = useSetup();
   const [sidebarWidth, setSidebarWidth] = useStoredWidth("plural.desktop.sidebar", 256, 200, 420);
@@ -175,21 +177,29 @@ export function App() {
   }, [folders, sessions, hosted, starting, joinedList, parents, branchNotes]);
 
   // The app is for working together, so its sessions go through the relay unless told otherwise.
-  const start = async (folder: string, resume: string | null, share: "relay" | "local" = shareDefault()) => {
-    setSettings(null);
-    setMission(false);
-    setProblem(null);
+  // `quiet` leaves the error to the caller (the tunnel dialog shows it in place); answers it either way.
+  const start = async (folder: string, resume: string | null, share: Share = shareDefault(), kind: TunnelKind = tunnelKind(), quiet = false): Promise<string | null> => {
+    if (!quiet) {
+      setSettings(null);
+      setMission(false);
+      setProblem(null);
+    }
     setStarting({ folder, room: resume });
     try {
-      const entry = await desktop().start(folder, resume, share);
+      const entry = await desktop().start(folder, resume, share, share === "tunnel" ? kind : null);
       // Starting one may have closed the oldest to stay within the relay's limit.
       setHosted(await desktop().hosted());
       setActive(entry.room);
       rememberFolder(folder);
       setFolders(savedFolders());
       void refresh();
+      // The session started, but its tunnel did not reach the internet: say why.
+      return entry.tunnel?.state === "closed" ? (entry.tunnel.error ?? "the tunnel closed") : null;
     } catch (error) {
-      setProblem(reason(error));
+      if (!quiet) setProblem(reason(error));
+      // A failed start may still have stopped what ran before.
+      setHosted(await desktop().hosted());
+      return reason(error);
     } finally {
       setStarting(null);
     }
@@ -404,6 +414,7 @@ export function App() {
                     name={guest.name || me?.name || "guest"}
                     onStop={() => leave(room)}
                     onShare={() => undefined}
+                    onTunnel={async () => null}
                     onRestart={async () => undefined}
                     onDelete={() => leave(room)}
                     onLeave={() => leave(room)}
@@ -430,9 +441,10 @@ export function App() {
                   name={me?.name ?? "host"}
                   onStop={() => void stop(room)}
                   onShare={() => void start(entry.folder, room, "relay")}
+                  onTunnel={(kind) => start(entry.folder, room, "tunnel", kind, true)}
                   onRestart={async () => {
                     await desktop().stop(room);
-                    await start(entry.folder, room);
+                    await start(entry.folder, room, entry.share, entry.tunnel?.kind);
                   }}
                   onDelete={() => askDelete(room)}
                   onOpenSettings={() => setSettings("ai")}
@@ -442,7 +454,7 @@ export function App() {
                   }}
                   family={familyOf(room, lineage, branchNotes)}
                   onOpenSession={(other) => open(sessions.find((item) => item.room === other)?.workspace ?? entry.folder, other)}
-                  onBranched={(made) => void start(entry.folder, made, entry.shared ? "relay" : "local")}
+                  onBranched={(made) => void start(entry.folder, made, entry.share, entry.tunnel?.kind)}
                 />
               </ErrorBoundary>
             </div>
@@ -450,7 +462,7 @@ export function App() {
         })}
         {showingJoined || (current !== null && mounted.includes(current.room)) ? null : starting !== null && current === null ? (
           <div className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground">
-            <Spinner size="sm" /> {t("Starting the session…")}
+            <Spinner size="sm" /> {opening?.state === "starting" ? t("Opening a {tool} tunnel…", { tool: opening.kind }) : t("Starting the session…")}
           </div>
         ) : (
           <Welcome
@@ -605,8 +617,8 @@ function Welcome({
             />
             <StatusRow
               icon={<span className="flex size-7 items-center justify-center rounded-full bg-accent text-foreground"><UsersIcon className="size-4" /></span>}
-              title={share === "relay" ? "Relay sharing" : "This computer only"}
-              note={share === "relay" ? "Invites work anywhere" : "Invites work here only"}
+              title={share === "relay" ? "Relay sharing" : share === "tunnel" ? "Tunnel sharing" : "This computer only"}
+              note={share === "relay" ? "Invites work anywhere" : share === "tunnel" ? t("Through {tool}", { tool: tunnelKind() }) : "Invites work here only"}
               tone="ok"
               onClick={() => onSettings("sharing")}
             />

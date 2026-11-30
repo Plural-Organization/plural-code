@@ -15,6 +15,8 @@ import type { Setup } from "~/state/setup";
 import { desktop, type TelegramStatus } from "~/platform";
 import { AppearanceSettings } from "./AppearanceSettings";
 import { useShareDefault } from "~/state/share";
+import { useTunnelKind, useTunnelTools } from "~/state/tunnel";
+import { TunnelChoice, TunnelWarnings } from "../TunnelShare";
 import { ProviderLogo } from "../ProviderLogo";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -56,7 +58,7 @@ const GROUPS: { title: string | null; items: Entry[] }[] = [
     title: "Connections",
     items: [
       { id: "connectors", label: "Connectors", icon: CableIcon, words: "telegram slack discord bridge mcp servers tools" },
-      { id: "sharing", label: "Sharing", icon: ShieldCheckIcon, words: "relay invite links access local internet share" },
+      { id: "sharing", label: "Sharing", icon: ShieldCheckIcon, words: "relay invite links access local internet share tunnel cloudflared ngrok" },
     ],
   },
   {
@@ -612,11 +614,25 @@ function Sharing() {
           onChange={setShare}
           options={[
             { value: "relay", label: "Anywhere, through the Plural relay", note: "The relay forwards the session. Your code and keys stay on this computer." },
+            { value: "tunnel", label: "Anywhere, through your own tunnel", note: "cloudflared or ngrok gives this computer a public address. The Plural relay is not used." },
             { value: "local", label: "This computer only", note: "Nothing leaves the machine. Invites work only here." },
           ]}
         />
       </Section>
+      {share === "tunnel" ? <SharingTunnel /> : null}
     </Page>
+  );
+}
+
+/** The tunnel program for new sessions; self-contained so the Sharing page only gains one block. */
+function SharingTunnel() {
+  const [kind, setKind] = useTunnelKind();
+  const { tools, refresh } = useTunnelTools();
+  return (
+    <Section title="Tunnel program" note="Remembered for the next sessions you start through a tunnel." bare>
+      <TunnelChoice value={kind} onChange={setKind} tools={tools} onRefresh={refresh} />
+      <TunnelWarnings className="px-1" />
+    </Section>
   );
 }
 
