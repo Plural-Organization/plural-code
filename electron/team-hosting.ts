@@ -2,20 +2,11 @@
 // gives it an address teammates can reach, as `plural team create <name> --tunnel` does in a
 // terminal. The team lives while the app runs: quitting, or stopping it, disbands it, because a
 // quick tunnel's address dies with it and the team is bound to that address.
-import { access, readFile } from "node:fs/promises";
-import { constants } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
 import { openTeam, type TeamHosting } from "../packages/engine/src/team-host";
 import { TUNNEL_KINDS, type TunnelKind } from "../packages/engine/src/tunnel";
+import type { TunnelTool } from "./tunnels";
 
-export interface TunnelTool {
-  kind: TunnelKind;
-  /** Where the program is, or null when it is not installed. */
-  path: string | null;
-  /** ngrok needs an account token once; cloudflared quick tunnels need nothing. */
-  ready: boolean;
-}
+export type { TunnelTool } from "./tunnels";
 
 export interface HostedTeam {
   team: string;
@@ -29,41 +20,8 @@ export interface HostedTeam {
 
 export type HostFailure = { ok: false; message: string };
 
-async function findProgram(name: string): Promise<string | null> {
-  const dirs = (process.env["PATH"] ?? "").split(":").filter(Boolean);
-  for (const dir of dirs) {
-    const path = join(dir, name);
-    try {
-      await access(path, constants.X_OK);
-      return path;
-    } catch {
-      // Not in this folder.
-    }
-  }
-  return null;
-}
-
-async function ngrokHasToken(): Promise<boolean> {
-  const places = [join(homedir(), "Library", "Application Support", "ngrok", "ngrok.yml"), join(homedir(), ".config", "ngrok", "ngrok.yml"), join(homedir(), ".ngrok2", "ngrok.yml")];
-  for (const place of places) {
-    try {
-      if (/^\s*authtoken\s*:/m.test(await readFile(place, "utf8"))) return true;
-    } catch {
-      // No config here.
-    }
-  }
-  return Boolean(process.env["NGROK_AUTHTOKEN"]);
-}
-
-/** Which tunnel programs this computer has. */
-export async function tunnelTools(): Promise<TunnelTool[]> {
-  return Promise.all(
-    TUNNEL_KINDS.map(async (kind) => {
-      const path = await findProgram(kind);
-      return { kind, path, ready: path !== null && (kind === "cloudflared" || (await ngrokHasToken())) };
-    }),
-  );
-}
+/** Which tunnel programs this computer has: one detector for sessions and teams (see tunnels.ts). */
+export { tunnelTools } from "./tunnels";
 
 let hosting: { handle: TeamHosting; info: HostedTeam } | null = null;
 let starting = false;

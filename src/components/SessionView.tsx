@@ -15,12 +15,14 @@ import {
   routeOf,
   type JoinLink,
 } from "@plural/client";
-import { DoorOpenIcon, HandHelpingIcon, GitForkIcon, GlobeIcon, PanelRightIcon, PenToolIcon, AppWindowIcon, RotateCcwIcon, Trash2Icon, WifiOffIcon, CheckIcon, ChevronDownIcon, CopyIcon, EllipsisIcon, EyeIcon, FolderIcon, LinkIcon, PowerIcon, ShieldIcon, UsersIcon } from "lucide-react";
+import { CableIcon, DoorOpenIcon, HandHelpingIcon, GitForkIcon, GlobeIcon, PanelRightIcon, PenToolIcon, AppWindowIcon, RotateCcwIcon, Trash2Icon, WifiOffIcon, CheckIcon, ChevronDownIcon, CopyIcon, EllipsisIcon, EyeIcon, FolderIcon, LinkIcon, PowerIcon, ShieldIcon, UsersIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { activity as activityOf } from "~/lib/activity";
 import { pluginHints, skillHints } from "~/lib/commands";
 import { cn, sentenceCase } from "~/lib/utils";
-import { desktop, folderName, type Hosted } from "~/platform";
+import { desktop, folderName, type Hosted, type TunnelKind } from "~/platform";
+import { useTunnelStatus } from "~/state/tunnel";
+import { TunnelDialog, TunnelState } from "./TunnelShare";
 import { useSession } from "~/session/useSession";
 import { runTask, setLending, taskPrompt, useLending } from "~/session/lend";
 import { useSetupContext } from "~/state/context";
@@ -60,6 +62,8 @@ interface SessionViewProps {
   name: string;
   onStop: () => void;
   onShare: () => void;
+  /** A hosted session: start it again through the person's own tunnel; answers the error, if any. */
+  onTunnel: (kind: TunnelKind) => Promise<string | null>;
   onRestart: () => Promise<void>;
   onDelete: () => void;
   onOpenSettings: () => void;
@@ -83,9 +87,14 @@ export function SessionView(props: SessionViewProps) {
   return <Connected key={source.kind === "hosted" ? source.hosted.hostLink : source.room} link={link} {...props} />;
 }
 
-function Connected({ link, source, title, name, onStop, onShare, onRestart, onDelete, onOpenSettings, onClosed, onLeave, onHost, family = null, onOpenSession, onBranched }: SessionViewProps & { link: JoinLink }) {
+function Connected({ link, source, title, name, onStop, onShare, onTunnel, onRestart, onDelete, onOpenSettings, onClosed, onLeave, onHost, family = null, onOpenSession, onBranched }: SessionViewProps & { link: JoinLink }) {
   const hosted = source.kind === "hosted" ? source.hosted : null;
   const room = hosted?.room ?? link.room;
+  const tunnel = useTunnelStatus(hosted?.share === "tunnel" ? room : null, hosted?.tunnel ?? null);
+  const [tunnelOpen, setTunnelOpen] = useState(false);
+  // "New address" stays until the person takes a new link, so they know old ones are dead.
+  const [addressSeen, setAddressSeen] = useState(false);
+  const tunnelUsable = tunnel === null || tunnel.state === "live";
   const closed = useRef(onClosed);
   closed.current = onClosed;
   const session = useSession(link, name, (reason) => closed.current(reason));
@@ -471,8 +480,28 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
                   <ChevronDownIcon className="hidden size-3 opacity-60 @lg/chat:block" />
                 </MenuTrigger>
               </Tip>
-              <MenuPopup align="end" className="min-w-60">
-                {!hosted.shared ? (
+              <MenuPopup align="end" className={cn("min-w-60", tunnel !== null && "w-80 max-w-[calc(100vw-2rem)]")}>
+                {tunnel !== null ? (
+                  <>
+                    <TunnelState status={tunnel} seen={addressSeen} />
+                    {tunnel.state === "live" && tunnel.url !== null ? (
+                      <MenuItem
+                        onClick={() => {
+                          setAddressSeen(true);
+                          copy(tunnel.url ?? "", t("Tunnel address"));
+                        }}
+                      >
+                        <CopyIcon /> {t("Copy the tunnel address")}
+                      </MenuItem>
+                    ) : null}
+                    {tunnel.state === "closed" ? (
+                      <MenuItem onClick={() => setTunnelOpen(true)}>
+                        <RotateCcwIcon /> {t("Open the tunnel again…")}
+                      </MenuItem>
+                    ) : null}
+                    <MenuSeparator />
+                  </>
+                ) : !hosted.shared ? (
                   <>
                     <div className="max-w-64 px-2 py-1.5 text-xs text-muted-foreground">{t("This session runs on this computer only, so its invites work here only.")}</div>
                     <MenuItem onClick={onShare}>
@@ -483,19 +512,29 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
                 ) : null}
                 <MenuGroup>
                   <MenuGroupLabel>{t("Share this session")}</MenuGroupLabel>
-                  <MenuItem onClick={() => send({ type: "invite.create", role: "participant", ttl_s: 3600, reusable: true })}>
+                  <MenuItem disabled={!tunnelUsable} onClick={() => { setAddressSeen(true); send({ type: "invite.create", role: "participant", ttl_s: 3600, reusable: true }); }}>
                     <LinkIcon /> {t("Copy an invite link (1 hour)")}
                   </MenuItem>
-                  <MenuItem onClick={() => send({ type: "invite.create", role: "participant", ttl_s: 3600 })}>
+                  <MenuItem disabled={!tunnelUsable} onClick={() => { setAddressSeen(true); send({ type: "invite.create", role: "participant", ttl_s: 3600 }); }}>
                     <LinkIcon /> {t("Copy a one-use invite")}
                   </MenuItem>
-                  <MenuItem onClick={() => send({ type: "invite.create", role: "viewer", ttl_s: 3600 })}>
+                  <MenuItem disabled={!tunnelUsable} onClick={() => { setAddressSeen(true); send({ type: "invite.create", role: "viewer", ttl_s: 3600 }); }}>
                     <EyeIcon /> {t("Copy a watch-only invite")}
                   </MenuItem>
-                  <MenuItem onClick={() => copy(hosted.guestLink, t("Room link"))}>
+                  <MenuItem disabled={!tunnelUsable} onClick={() => { setAddressSeen(true); copy(hosted.guestLink, t("Room link")); }}>
                     <CopyIcon /> {t("Copy the room link")}
                   </MenuItem>
                 </MenuGroup>
+                <MenuSeparator />
+                {tunnel !== null ? (
+                  <MenuItem onClick={onShare}>
+                    <GlobeIcon /> {t("Use the Plural relay instead (restarts)")}
+                  </MenuItem>
+                ) : (
+                  <MenuItem onClick={() => setTunnelOpen(true)}>
+                    <CableIcon /> {t("Share through your own tunnel…")}
+                  </MenuItem>
+                )}
                 <MenuSeparator />
                 <MenuItem variant="destructive" onClick={() => setRevoking(true)}>
                   <LinkIcon /> {t("Revoke the links given out…")}
@@ -643,6 +682,8 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
             <p className="text-xs text-muted-foreground">
               {hosted === null
                 ? t("The session runs on their computer, so it is back when they are. Plural keeps trying.")
+                : hosted.share === "tunnel"
+                ? t("Its host or tunnel stopped answering. Starting it again opens a new tunnel with a new address; your history stays.")
                 : hosted.shared
                 ? t("The Plural relay keeps up to five open sessions per computer, and its host may have lost the connection. Starting it again usually fixes it; your history stays.")
                 : t("Its host on this computer stopped answering. Starting it again keeps the history.")}
@@ -670,6 +711,19 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
             {restarting ? <Spinner size="sm" /> : <RotateCcwIcon />} {t("Start again")}
           </Button>
           )}
+        </div>
+      ) : null}
+      {tunnel?.state === "closed" && !stuck ? (
+        <div role="alert" className="relative mx-auto mt-3 flex w-[calc(100%-2*var(--workspace-gutter))] max-w-(--chat-content-max-width) items-start gap-3 rounded-xl bg-card/90 p-3 ring-1 ring-destructive/30 backdrop-blur-sm">
+          <CableIcon className="mt-0.5 size-4 shrink-0 text-destructive-foreground" />
+          <div className="min-w-0 flex-1 text-sm">
+            <p className="font-medium">{t("The {tool} tunnel closed", { tool: tunnel.kind })}</p>
+            <p className="text-xs text-muted-foreground">{t("Links through it no longer work and nobody new can join. Opening it again gives a new address.")}</p>
+            {tunnel.error ? <p className="mt-1 line-clamp-2 font-mono text-2xs break-all text-destructive-foreground">{tunnel.error}</p> : null}
+          </div>
+          <Button size="sm" variant="outline" onClick={() => setTunnelOpen(true)}>
+            <RotateCcwIcon /> {t("Open again")}
+          </Button>
         </div>
       ) : null}
       {waiting ? <Knocking host={hostName} room={link.room} onLeave={onLeave} /> : null}
@@ -742,6 +796,7 @@ function Connected({ link, source, title, name, onStop, onShare, onRestart, onDe
           hostedRoom={hosted?.room ?? null}
         />
       ) : null}
+      {hosted !== null ? <TunnelDialog open={tunnelOpen} onOpenChange={setTunnelOpen} switching={tunnel === null} onSwitch={onTunnel} /> : null}
       <Dialog open={revoking} onOpenChange={setRevoking}>
         <DialogPopup className="max-w-sm">
           <DialogHeader>

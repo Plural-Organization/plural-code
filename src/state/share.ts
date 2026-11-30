@@ -1,11 +1,12 @@
 import { useState } from "react";
 
-export type Share = "relay" | "local";
+export type Share = "relay" | "local" | "tunnel";
 const KEY = "plural.desktop.share";
 
 export function shareDefault(): Share {
   try {
-    return localStorage.getItem(KEY) === "local" ? "local" : "relay";
+    const saved = localStorage.getItem(KEY);
+    return saved === "local" || saved === "tunnel" ? saved : "relay";
   } catch {
     return "relay";
   }

@@ -21,7 +21,23 @@ export interface Hosted {
   guestLink: string;
   note: string | null;
   shared: boolean;
+  share: ShareMode;
+  tunnel: TunnelStatus | null;
 }
+
+export type ShareMode = "relay" | "local" | "tunnel";
+
+/** A session's own tunnel (see electron/hosts.ts). */
+export interface TunnelStatus {
+  kind: TunnelKind;
+  state: "starting" | "live" | "closed";
+  url: string | null;
+  previous: string | null;
+  error: string | null;
+  room: string | null;
+  folder: string;
+}
+
 
 export interface TelegramStatus {
   state: "off" | "starting" | "on" | "error";
@@ -114,10 +130,16 @@ export type TeamFailure = { ok: false; problem: TeamProblem; message: string };
 
 export type TunnelKind = "cloudflared" | "ngrok";
 
+/** A tunnel program on this computer (see electron/tunnels.ts). */
 export interface TunnelTool {
   kind: TunnelKind;
   path: string | null;
   ready: boolean;
+  version: string | null;
+  /** What stops it now: not installed, or ngrok without its account token. */
+  problem: "missing" | "no-token" | null;
+  install: string;
+  setup: string | null;
 }
 
 export interface HostedTeam {
@@ -172,7 +194,8 @@ export interface PluralDesktop {
   pickFolder(): Promise<{ folder: string; name: string } | null>;
   sessions(): Promise<SavedSession[]>;
   hosted(): Promise<Hosted[]>;
-  start(folder: string, resume: string | null, share?: "relay" | "local" | null): Promise<Hosted>;
+  start(folder: string, resume: string | null, share?: ShareMode | null, tunnel?: TunnelKind | null): Promise<Hosted>;
+  onTunnel(listener: (status: TunnelStatus) => void): () => void;
   stop(room: string): Promise<void>;
   touch(room: string): Promise<void>;
   mcpRegistry(query: string, cursor: string | null): Promise<{ servers: unknown[]; metadata?: { nextCursor?: string } }>;

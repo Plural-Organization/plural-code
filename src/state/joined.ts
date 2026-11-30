@@ -48,8 +48,9 @@ export function joined(): Joined[] {
 export function addJoined(link: JoinLink, name: string): Joined {
   const now = Date.now();
   const before = current.find((item) => item.room === link.room);
-  // Rejoining with the same pass keeps the link that works; a fresh invite replaces it.
-  const keep = before !== undefined && !link.invite && !link.token;
+  // Rejoining with the same pass keeps the link that works; a fresh invite, or a new address
+  // (a tunnel's changes when its host starts again), replaces it.
+  const keep = before !== undefined && before.link.url === link.url && !link.invite && !link.token && !link.join;
   const entry: Joined = { room: link.room, link: keep ? before.link : link, host: before?.host ?? null, name, joinedAt: before?.joinedAt ?? now, seenAt: now };
   save([entry, ...current.filter((item) => item.room !== link.room)].slice(0, LIMIT));
   return entry;
@@ -69,7 +70,8 @@ export function leaveJoined(room: string): void {
 /** How to connect now: with the pass from the last welcome if this computer has one. */
 export function connectLink(entry: Joined): JoinLink {
   const saved = savedRooms().find((item) => item.room === entry.room);
-  return saved ? linkOf(saved) : entry.link;
+  // A pass saved at another address belongs to a tunnel that has since closed.
+  return saved && saved.url === entry.link.url ? linkOf(saved) : entry.link;
 }
 
 export function useJoined(): Joined[] {

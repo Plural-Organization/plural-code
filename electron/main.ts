@@ -4,9 +4,11 @@ import { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, n
 import { existsSync, writeFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join, isAbsolute } from "node:path";
-import { Hosts } from "./hosts";
+import { Hosts, type Share } from "./hosts";
+import { tunnelTools } from "./tunnels";
+import { isTunnelKind } from "../packages/engine/src/tunnel";
 import { agent, catalog, engine, Login, logout, run, teamCreate, teamInvite, teamJoin, teamLeave, teamMembers, teams, useTeam } from "./services";
-import { hostedTeam, hostTeam, stopHosting, tunnelTools } from "./team-hosting";
+import { hostedTeam, hostTeam, stopHosting } from "./team-hosting";
 import { TelegramBridge } from "./telegram";
 import { PluralTray, type TrayAction, type TrayPayload } from "./tray";
 import { transcribe, voiceStatus } from "./voice";
@@ -22,7 +24,10 @@ process.env["PATH"] = [...(process.env["PATH"] ?? "").split(":").filter(Boolean)
 // checkout's engine, which has the newest protocol; installed, it uses plural-host from PATH.
 const repoHost = join(process.env["PLURAL_REPO"] ?? join(__dirname, "..", "..", "Plural"), ".venv", "bin", "plural-host");
 if (!process.env["PLURAL_HOST_CMD"] && existsSync(repoHost)) process.env["PLURAL_HOST_CMD"] = repoHost;
-const hosts = new Hosts();
+// A tunnel's state reaches every window, so the Invite menu can say when it opens or closes.
+const hosts = new Hosts((status) => {
+  for (const window of BrowserWindow.getAllWindows()) window.webContents.send("plural:tunnel", status);
+});
 let main: BrowserWindow | null = null;
 let telegram: TelegramBridge | null = null;
 let tray: PluralTray | null = null;
@@ -156,7 +161,9 @@ ipcMain.handle("plural:pick-folder", async () => {
 });
 ipcMain.handle("plural:sessions", () => hosts.sessions());
 ipcMain.handle("plural:hosted", () => hosts.list());
-ipcMain.handle("plural:start", (_event, folder: string, resume: string | null, share: "relay" | "local" | null) => hosts.start(folder, resume, share));
+ipcMain.handle("plural:start", (_event, folder: string, resume: string | null, share: Share | null, tunnel: unknown) =>
+  hosts.start(folder, resume, share === "relay" || share === "local" || share === "tunnel" ? share : null, isTunnelKind(tunnel) ? tunnel : null),
+);
 ipcMain.handle("plural:stop", (_event, room: string) => hosts.stop(room));
 ipcMain.handle("plural:configure", (_event, room: string, preset: string, model: string | null) => hosts.configure(room, preset, model));
 // The official MCP registry, read here so the page needs no cross-origin access.

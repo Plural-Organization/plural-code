@@ -7,7 +7,12 @@ contextBridge.exposeInMainWorld("plural", {
   pickFolder: () => ipcRenderer.invoke("plural:pick-folder"),
   sessions: () => ipcRenderer.invoke("plural:sessions"),
   hosted: () => ipcRenderer.invoke("plural:hosted"),
-  start: (folder: string, resume: string | null, share: "relay" | "local" | null = null) => ipcRenderer.invoke("plural:start", folder, resume, share),
+  start: (folder: string, resume: string | null, share: "relay" | "local" | "tunnel" | null = null, tunnel: string | null = null) => ipcRenderer.invoke("plural:start", folder, resume, share, tunnel),
+  onTunnel: (listener: (status: unknown) => void) => {
+    const handler = (_event: unknown, status: unknown) => listener(status);
+    ipcRenderer.on("plural:tunnel", handler);
+    return () => ipcRenderer.removeListener("plural:tunnel", handler);
+  },
   stop: (room: string) => ipcRenderer.invoke("plural:stop", room),
   configure: (room: string, preset: string, model: string | null) => ipcRenderer.invoke("plural:configure", room, preset, model),
   mcpRegistry: (query: string, cursor: string | null) => ipcRenderer.invoke("plural:mcp-registry", query, cursor),
