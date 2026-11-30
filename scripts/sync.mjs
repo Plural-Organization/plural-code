@@ -19,7 +19,7 @@ rmSync(join(client, "src"), { recursive: true, force: true });
 cpSync(join(repo, "client", "src"), join(client, "src"), { recursive: true });
 
 // The engine helpers live in Plural's terminal client; only these files, which import nothing else.
-const ENGINE = ["host-process", "agent", "credentials", "presets", "sessions", "settings", "share", "control", "options", "paths", "theme", "extras", "tools"];
+const ENGINE = ["host-process", "agent", "credentials", "presets", "sessions", "settings", "share", "control", "options", "paths", "theme", "extras", "tools", "tunnel", "team-host"];
 const engine = join(here, "packages", "engine", "src");
 rmSync(engine, { recursive: true, force: true });
 mkdirSync(engine, { recursive: true });

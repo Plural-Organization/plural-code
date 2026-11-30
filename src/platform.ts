@@ -108,9 +108,26 @@ export interface TeamInfo {
 }
 
 /** Why a team command failed: "signin" needs a Plural account, "bad-code" a fresh invite code. */
-export type TeamProblem = "signin" | "bad-code" | "name-taken" | "owner" | "full" | "unreachable" | "no-team" | "not-member" | "expired" | "bad-name" | "other";
+export type TeamProblem = "signin" | "bad-code" | "name-taken" | "owner" | "full" | "unreachable" | "no-team" | "not-member" | "expired" | "tunnel-closed" | "bad-name" | "other";
 
 export type TeamFailure = { ok: false; problem: TeamProblem; message: string };
+
+export type TunnelKind = "cloudflared" | "ngrok";
+
+export interface TunnelTool {
+  kind: TunnelKind;
+  path: string | null;
+  ready: boolean;
+}
+
+export interface HostedTeam {
+  team: string;
+  relay: string;
+  code: string;
+  joinCommand: string;
+  tunnel: TunnelKind;
+  lost: string | null;
+}
 
 export interface TeamMember {
   name: string;
@@ -185,7 +202,17 @@ export interface PluralDesktop {
   /** Invite codes are reusable; `permanent` says it does not expire. */
   teamInvite(): Promise<{ ok: true; code: string; command: string; permanent: boolean } | TeamFailure>;
   teamMembers(): Promise<{ ok: true; team: string; members: TeamMember[] } | TeamFailure>;
-  teamLeave(): Promise<{ ok: true; message: string } | TeamFailure>;
+  /** `local`: the relay had already dropped this computer, so the team was only forgotten here. */
+  teamLeave(): Promise<{ ok: true; message: string; local: boolean } | TeamFailure>;
+  /** cloudflared and ngrok: whether each is installed, and ready (ngrok needs its token once). */
+  tunnelTools(): Promise<TunnelTool[]>;
+  /** The team this app hosts through a tunnel, while it runs. */
+  hostedTeam(): Promise<HostedTeam | null>;
+  hostTeam(name: string, member: string, kind: TunnelKind): Promise<({ ok: true } & HostedTeam) | { ok: false; message: string }>;
+  /** Disbands the hosted team and stops its tunnel and relay. */
+  stopHostingTeam(): Promise<void>;
+  /** Steps while a hosted team starts, and a change when its tunnel or relay stops. */
+  onTeamHost(listener: (event: { step?: string; changed?: boolean }) => void): () => void;
   installEngine(): Promise<{ opened: boolean; command: string }>;
   login(): Promise<void>;
   loginCancel(): Promise<void>;

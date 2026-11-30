@@ -6,6 +6,7 @@ import { homedir } from "node:os";
 import { basename, join, isAbsolute } from "node:path";
 import { Hosts } from "./hosts";
 import { agent, catalog, engine, Login, logout, run, teamCreate, teamInvite, teamJoin, teamLeave, teamMembers, teams, useTeam } from "./services";
+import { hostedTeam, hostTeam, stopHosting, tunnelTools } from "./team-hosting";
 import { TelegramBridge } from "./telegram";
 import { PluralTray, type TrayAction, type TrayPayload } from "./tray";
 import { transcribe, voiceStatus } from "./voice";
@@ -214,6 +215,18 @@ ipcMain.handle("plural:team-join", (_event, code: string, member: string, relay:
 ipcMain.handle("plural:team-invite", () => teamInvite());
 ipcMain.handle("plural:team-members", () => teamMembers());
 ipcMain.handle("plural:team-leave", () => teamLeave());
+ipcMain.handle("plural:tunnel-tools", () => tunnelTools());
+ipcMain.handle("plural:team-hosted", () => hostedTeam());
+ipcMain.handle("plural:team-host", (event, name: string, member: string, kind: string) =>
+  hostTeam(
+    String(name),
+    String(member),
+    kind === "ngrok" ? "ngrok" : "cloudflared",
+    (text) => event.sender.isDestroyed() || event.sender.send("plural:team-host-step", text),
+    () => main?.isDestroyed() || main?.webContents.send("plural:team-hosted-changed"),
+  ),
+);
+ipcMain.handle("plural:team-host-stop", () => stopHosting());
 ipcMain.handle("plural:install-engine", () => {
   // The installer runs where the person sees it, in their own terminal, never hidden in the app.
   if (process.platform === "darwin") {
@@ -291,5 +304,5 @@ app.on("before-quit", (event) => {
   if (quitting) return;
   event.preventDefault();
   quitting = true;
-  void Promise.all([hosts.stopAll(), telegram?.disconnect()]).finally(() => app.quit());
+  void Promise.all([hosts.stopAll(), telegram?.disconnect(), stopHosting()]).finally(() => app.quit());
 });

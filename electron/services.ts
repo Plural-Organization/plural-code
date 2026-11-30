@@ -165,7 +165,7 @@ export async function useTeam(id: string): Promise<{ ok: boolean; message: strin
 }
 
 /** Why a team command failed, sorted so the app can say what to do next. */
-export type TeamProblem = "signin" | "bad-code" | "name-taken" | "owner" | "full" | "unreachable" | "no-team" | "not-member" | "expired" | "bad-name" | "other";
+export type TeamProblem = "signin" | "bad-code" | "name-taken" | "owner" | "full" | "unreachable" | "no-team" | "not-member" | "expired" | "tunnel-closed" | "bad-name" | "other";
 
 export type TeamFailure = { ok: false; problem: TeamProblem; message: string };
 
@@ -179,7 +179,8 @@ function teamFailure(result: RunResult): TeamFailure {
     : /already in the team|belongs to someone else/.test(text) ? "name-taken"
     : /owner cannot leave|only the team owner/.test(text) ? "owner"
     : /is full|too many|cannot take more teams/.test(text) ? "full"
-    : /did not answer|cannot reach|tunnel is closed/.test(text) ? "unreachable"
+    : /tunnel .* is closed|its tunnel is closed/.test(text) ? "tunnel-closed"
+    : /did not answer|cannot reach/.test(text) ? "unreachable"
     : /not in a team/.test(text) ? "no-team"
     : /not a member of this team/.test(text) ? "not-member"
     : /certificate has expired/.test(text) ? "expired"
@@ -244,8 +245,11 @@ export async function teamMembers(): Promise<{ ok: true; team: string; members: 
   return { ok: true, team, members };
 }
 
-/** Leaves the current team: its sessions stop showing here, and this computer's stop showing there. */
-export async function teamLeave(): Promise<{ ok: true; message: string } | TeamFailure> {
+/** Leaves the current team: its sessions stop showing here, and this computer's stop showing there.
+ * `local` is true when the relay had already dropped this computer, so only this computer forgot it. */
+export async function teamLeave(): Promise<{ ok: true; message: string; local: boolean } | TeamFailure> {
   const result = await run(["team", "leave"], null, 30_000);
-  return result.code === 0 ? { ok: true, message: lastLine(result) } : teamFailure(result);
+  if (result.code !== 0) return teamFailure(result);
+  const message = lastLine(result);
+  return { ok: true, message, local: /this computer only/.test(message) };
 }

@@ -32,6 +32,20 @@ contextBridge.exposeInMainWorld("plural", {
   teamInvite: () => ipcRenderer.invoke("plural:team-invite"),
   teamMembers: () => ipcRenderer.invoke("plural:team-members"),
   teamLeave: () => ipcRenderer.invoke("plural:team-leave"),
+  tunnelTools: () => ipcRenderer.invoke("plural:tunnel-tools"),
+  hostedTeam: () => ipcRenderer.invoke("plural:team-hosted"),
+  hostTeam: (name: string, member: string, kind: string) => ipcRenderer.invoke("plural:team-host", name, member, kind),
+  stopHostingTeam: () => ipcRenderer.invoke("plural:team-host-stop"),
+  onTeamHost: (listener: (event: { step?: string; changed?: boolean }) => void) => {
+    const step = (_event: unknown, text: string) => listener({ step: text });
+    const changed = () => listener({ changed: true });
+    ipcRenderer.on("plural:team-host-step", step);
+    ipcRenderer.on("plural:team-hosted-changed", changed);
+    return () => {
+      ipcRenderer.removeListener("plural:team-host-step", step);
+      ipcRenderer.removeListener("plural:team-hosted-changed", changed);
+    };
+  },
   installEngine: () => ipcRenderer.invoke("plural:install-engine"),
   login: () => ipcRenderer.invoke("plural:login"),
   loginCancel: () => ipcRenderer.invoke("plural:login-cancel"),
