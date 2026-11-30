@@ -3,9 +3,12 @@
 import { CheckCircle2Icon, ExternalLinkIcon, LogOutIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { desktop, type Account, type LoginEvent } from "~/platform";
+import { t } from "~/i18n";
 import { MyAvatar } from "../MyAvatar";
+import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
+import { Outcome, Row, Section } from "./SettingsKit";
 
 function GoogleMark() {
   return (
@@ -18,10 +21,10 @@ function GoogleMark() {
   );
 }
 
-export function AccountCard({ account, onChanged }: { account: Account | null; onChanged: () => Promise<void> }) {
+/** The browser sign-in as it goes: waiting for the browser, or what went wrong. */
+function useLogin(onChanged: () => Promise<void>) {
   const [waiting, setWaiting] = useState<LoginEvent | null>(null);
   const [error, setError] = useState<string | null>(null);
-
   useEffect(
     () =>
       desktop().onLogin((event) => {
@@ -37,6 +40,11 @@ export function AccountCard({ account, onChanged }: { account: Account | null; o
       }),
     [onChanged],
   );
+  return { waiting, setWaiting, error, setError };
+}
+
+export function AccountCard({ account, onChanged }: { account: Account | null; onChanged: () => Promise<void> }) {
+  const { waiting, setWaiting, error, setError } = useLogin(onChanged);
 
   if (account?.linked) {
     return (
@@ -109,5 +117,105 @@ export function AccountCard({ account, onChanged }: { account: Account | null; o
       <p className="text-center text-2xs text-muted-foreground">Your Plural account links this computer, so your team and relay know it is you.</p>
       {error !== null ? <p className="rounded-lg bg-destructive/10 px-2.5 py-1.5 text-xs text-destructive-foreground">{error}</p> : null}
     </div>
+  );
+}
+
+/** The account as Settings shows it: one row in a card, with every state of the sign-in. */
+export function AccountSection({ account, onChanged }: { account: Account | null; onChanged: () => Promise<void> }) {
+  const { waiting, setWaiting, error, setError } = useLogin(onChanged);
+  const [leaving, setLeaving] = useState(false);
+
+  if (waiting !== null) {
+    return (
+      <Section title="Plural account">
+        <div role="status" className="flex flex-col items-center gap-4 px-6 py-7 text-center">
+          <Spinner size="lg" tone="muted" />
+          <div className="space-y-1">
+            <p className="text-sm font-medium">{t("Finish in your browser")}</p>
+            <p className="max-w-[36ch] text-xs leading-relaxed text-pretty text-muted-foreground">{t("Sign in with Google, then check that the page shows this code.")}</p>
+          </div>
+          {waiting.code ? <code className="rounded-xl border bg-code px-4 py-2 font-mono text-2xl font-semibold tracking-widest">{waiting.code}</code> : null}
+          <div className="flex flex-wrap justify-center gap-2">
+            {waiting.url ? (
+              <Button size="sm" variant="outline" onClick={() => void desktop().openUrl(waiting.url!)}>
+                <ExternalLinkIcon /> {t("Open the page again")}
+              </Button>
+            ) : null}
+            <Button
+              size="sm"
+              variant="ghost-muted"
+              onClick={() => {
+                void desktop().loginCancel();
+                setWaiting(null);
+              }}
+            >
+              {t("Cancel")}
+            </Button>
+          </div>
+        </div>
+      </Section>
+    );
+  }
+
+  if (account?.linked) {
+    return (
+      <Section title="Plural account">
+        <Row
+          media={<MyAvatar seed={account.email ?? "you"} className="size-9" />}
+          title={<span className="break-all">{account.email}</span>}
+          badge={
+            <Badge variant="success" size="sm">
+              <CheckCircle2Icon /> {t("Signed in")}
+            </Badge>
+          }
+          note="Sessions you host carry this name. Signing out keeps your sessions on this computer."
+          footer={error !== null ? <Outcome tone="danger">{error}</Outcome> : null}
+        >
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={leaving}
+            aria-busy={leaving}
+            onClick={async () => {
+              setLeaving(true);
+              setError(null);
+              try {
+                await desktop().logout();
+                await onChanged();
+              } catch (problem) {
+                setError(problem instanceof Error ? problem.message : String(problem));
+              } finally {
+                setLeaving(false);
+              }
+            }}
+          >
+            {leaving ? <Spinner size="xs" /> : <LogOutIcon />} {t("Sign out")}
+          </Button>
+        </Row>
+      </Section>
+    );
+  }
+
+  return (
+    <Section title="Plural account">
+      <Row
+        media={<MyAvatar seed="you" className="size-9" />}
+        title="Not signed in"
+        note="Sign in to share sessions through the relay and to join your team."
+        footer={error !== null ? <Outcome tone="danger">{t("Sign-in did not finish: {reason}", { reason: error })}</Outcome> : null}
+      >
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => {
+            setError(null);
+            setWaiting({});
+            void desktop().login();
+          }}
+        >
+          <GoogleMark /> {t("Continue with Google")}
+        </Button>
+      </Row>
+    </Section>
   );
 }
