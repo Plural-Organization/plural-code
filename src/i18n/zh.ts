@@ -662,4 +662,6 @@ export const zh: Record<string, string> = {
   "{n}h": "{n}小时",
   "{n}d": "{n}天",
   "{n}w": "{n}周",
+  "The relay no longer lists you in this team. The owner may have removed you, or the relay was reset. Leave the team here and join again with a new code.": "中继已不再将你列为该团队成员：可能是所有者移除了你，或中继已被重置。请在此退出团队，并用新的邀请码重新加入。",
+  "Your pass for this team has expired. Ask the owner for a new invite code.": "你在该团队的访问凭证已过期。请向所有者索取新的邀请码。",
 };

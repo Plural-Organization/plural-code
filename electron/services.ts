@@ -165,7 +165,7 @@ export async function useTeam(id: string): Promise<{ ok: boolean; message: strin
 }
 
 /** Why a team command failed, sorted so the app can say what to do next. */
-export type TeamProblem = "signin" | "bad-code" | "name-taken" | "owner" | "full" | "unreachable" | "no-team" | "bad-name" | "other";
+export type TeamProblem = "signin" | "bad-code" | "name-taken" | "owner" | "full" | "unreachable" | "no-team" | "not-member" | "expired" | "bad-name" | "other";
 
 export type TeamFailure = { ok: false; problem: TeamProblem; message: string };
 
@@ -181,6 +181,8 @@ function teamFailure(result: RunResult): TeamFailure {
     : /is full|too many|cannot take more teams/.test(text) ? "full"
     : /did not answer|cannot reach|tunnel is closed/.test(text) ? "unreachable"
     : /not in a team/.test(text) ? "no-team"
+    : /not a member of this team/.test(text) ? "not-member"
+    : /certificate has expired/.test(text) ? "expired"
     : /a name is 1 to 32/.test(text) ? "bad-name"
     : "other";
   return { ok: false, problem, message };

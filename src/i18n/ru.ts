@@ -662,4 +662,6 @@ export const ru: Record<string, string> = {
   "{n}h": "{n} ч",
   "{n}d": "{n} д",
   "{n}w": "{n} нед",
+  "The relay no longer lists you in this team. The owner may have removed you, or the relay was reset. Leave the team here and join again with a new code.": "Relay больше не считает вас участником этой команды: владелец мог вас удалить или relay сбросили. Выйдите из команды здесь и войдите снова по новому коду.",
+  "Your pass for this team has expired. Ask the owner for a new invite code.": "Срок вашего доступа к команде истёк. Попросите у владельца новый код приглашения.",
 };

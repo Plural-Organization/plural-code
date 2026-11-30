@@ -73,6 +73,10 @@ function problemText(failure: TeamFailure): string {
       return t("Only the team owner can do that.");
     case "no-team":
       return t("This computer is not in a team any more.");
+    case "not-member":
+      return t("The relay no longer lists you in this team. The owner may have removed you, or the relay was reset. Leave the team here and join again with a new code.");
+    case "expired":
+      return t("Your pass for this team has expired. Ask the owner for a new invite code.");
     default:
       return failure.message;
   }
@@ -585,17 +589,17 @@ function InTeam({ team, teams, done, onChanged, onAdd, onClose }: { team: TeamIn
         </section>
 
         {others.length > 0 ? <OtherTeams teams={others} title={t("Your other teams")} onSwitched={onChanged} /> : null}
-      </DialogPanel>
-      <DialogFooter className="sm:justify-between">
-        <Button variant="ghost-destructive" onClick={() => setLeaving(true)}>
-          <LogOutIcon /> {t("Leave team")}
+        <Button size="sm" variant="ghost-muted" className="-ms-2 self-start" onClick={onAdd}>
+          <PlusIcon /> {t("Join or create another")}
         </Button>
-        <div className="flex flex-col-reverse gap-2 sm:flex-row">
-          <Button variant="ghost" onClick={onAdd}>
-            <PlusIcon /> {t("Join or create another")}
-          </Button>
-          <Button onClick={onClose}>{t("Done")}</Button>
-        </div>
+      </DialogPanel>
+      <DialogFooter className="flex-row items-center justify-between gap-2 sm:justify-between">
+        <Button variant="ghost-destructive" className="min-w-0" onClick={() => setLeaving(true)}>
+          <LogOutIcon /> <span className="truncate">{t("Leave team")}</span>
+        </Button>
+        <Button className="shrink-0" onClick={onClose}>
+          {t("Done")}
+        </Button>
       </DialogFooter>
       <LeaveDialog open={leaving} team={team} owner={owner} onOpenChange={setLeaving} onLeft={onChanged} />
     </>

@@ -662,4 +662,6 @@ export const kk: Record<string, string> = {
   "{n}h": "{n} сағ",
   "{n}d": "{n} күн",
   "{n}w": "{n} апта",
+  "The relay no longer lists you in this team. The owner may have removed you, or the relay was reset. Leave the team here and join again with a new code.": "Relay сізді бұл команданың мүшесі деп санамайды: иесі сізді шығарып жіберген болуы мүмкін немесе relay қалпына келтірілген. Осы жерде командадан шығып, жаңа кодпен қайта кіріңіз.",
+  "Your pass for this team has expired. Ask the owner for a new invite code.": "Командаға кіру мерзіміңіз аяқталды. Иесінен жаңа шақыру кодын сұраңыз.",
 };

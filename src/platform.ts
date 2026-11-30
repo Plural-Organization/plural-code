@@ -108,7 +108,7 @@ export interface TeamInfo {
 }
 
 /** Why a team command failed: "signin" needs a Plural account, "bad-code" a fresh invite code. */
-export type TeamProblem = "signin" | "bad-code" | "name-taken" | "owner" | "full" | "unreachable" | "no-team" | "bad-name" | "other";
+export type TeamProblem = "signin" | "bad-code" | "name-taken" | "owner" | "full" | "unreachable" | "no-team" | "not-member" | "expired" | "bad-name" | "other";
 
 export type TeamFailure = { ok: false; problem: TeamProblem; message: string };
 
