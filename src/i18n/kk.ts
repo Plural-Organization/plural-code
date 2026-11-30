@@ -897,4 +897,5 @@ export const kk: Record<string, string> = {
   "cloudflared or ngrok gives this computer a public address. The Plural relay is not used.": "cloudflared немесе ngrok компьютерге жария мекенжай береді. Plural relay қолданылмайды.",
   "The {tool} tunnel closed": "{tool} туннелі жабылды",
   "Open again": "Қайта ашу",
+  "Remembered for the next sessions you start through a tunnel.": "Туннель арқылы келесі сессиялар үшін есте сақталады.",
 };

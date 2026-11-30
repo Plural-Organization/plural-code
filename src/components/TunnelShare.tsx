@@ -82,24 +82,22 @@ export function TunnelChoice({ value, onChange, tools, onRefresh }: { value: Tun
   const needsWork = tools?.some((tool) => tool.problem !== null) ?? false;
   return (
     <div className="hero flex flex-col gap-2">
-      <RadioGroup aria-label={t("Tunnel program")} value={value} onChange={(next) => onChange(next as TunnelKind)} className="flex flex-col gap-2">
+      {/* The same card and rows as Settings' Choice, so both read as one control. */}
+      <RadioGroup aria-label={t("Tunnel program")} value={value} onChange={(next) => onChange(next as TunnelKind)} className="gap-0 divide-y divide-border overflow-hidden rounded-xl border bg-card">
         {(["cloudflared", "ngrok"] as const).map((kind) => {
           const tool = tools?.find((item) => item.kind === kind);
           return (
-            // The whole card picks the program; the radio inside stays the keyboard's way in.
-            <div key={kind} onClick={() => onChange(kind)} className={cn("cursor-pointer flex flex-col gap-1.5 rounded-xl px-3 py-2.5 ring-1 transition-colors", value === kind ? "bg-primary/[0.06] ring-primary/40" : "ring-foreground/10")}>
-              <Radio value={kind}>
-                <Radio.Content>
-                  <Radio.Control>
-                    <Radio.Indicator />
-                  </Radio.Control>
-                  <Label className="font-mono text-sm">{kind}</Label>
-                </Radio.Content>
-                <Description className="ps-7">
-                  <ToolState tool={tool} />
-                </Description>
-              </Radio>
-            </div>
+            <Radio key={kind} value={kind} className="!mt-0 flex cursor-pointer flex-col gap-1 px-4 py-3 transition-colors duration-150 hover:bg-foreground/[0.025] data-[selected=true]:bg-primary/[0.05]">
+              <Radio.Content className="flex w-full items-center gap-3">
+                <Radio.Control>
+                  <Radio.Indicator />
+                </Radio.Control>
+                <Label className="font-mono text-sm font-medium">{kind}</Label>
+              </Radio.Content>
+              <Description className="ps-7">
+                <ToolState tool={tool} />
+              </Description>
+            </Radio>
           );
         })}
       </RadioGroup>
@@ -226,7 +224,7 @@ export function TunnelState({ status, seen }: { status: TunnelStatus; seen: bool
       </p>
       )}
       {status.state === "closed" && status.error ? (
-        <pre className="max-h-24 overflow-auto rounded-md bg-destructive/8 px-2 py-1.5 font-mono text-2xs whitespace-pre-wrap text-destructive-foreground dark:bg-destructive/16">{status.error}</pre>
+        <pre className="max-h-16 overflow-auto rounded-md bg-destructive/8 px-2 py-1.5 font-mono text-2xs whitespace-pre-wrap text-destructive-foreground dark:bg-destructive/16">{status.error}</pre>
       ) : null}
     </div>
   );

@@ -897,4 +897,5 @@ export const zh: Record<string, string> = {
   "cloudflared or ngrok gives this computer a public address. The Plural relay is not used.": "cloudflared 或 ngrok 为这台电脑提供公网地址。不使用 Plural 中继。",
   "The {tool} tunnel closed": "{tool} 隧道已关闭",
   "Open again": "重新打开",
+  "Remembered for the next sessions you start through a tunnel.": "之后通过隧道启动的会话都会使用它。",
 };
