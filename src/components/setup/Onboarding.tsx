@@ -1,7 +1,10 @@
 // First run: the engine, the account, the AI, the chat apps, then a project. Each step says what
 // it is for and can be done later from Settings, except the engine, without which nothing runs.
 import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, CopyIcon, FolderPlusIcon, RefreshCwIcon, TerminalIcon } from "lucide-react";
+import { TagGroup, Tag, Label, type Key } from "@heroui/react";
 import { useState } from "react";
+import { t } from "~/i18n";
+import { HEARD_FROM, setHeardFrom, track, useAnalytics, type HeardFrom } from "~/lib/analytics";
 import { cn } from "~/lib/utils";
 import type { Setup } from "~/state/setup";
 import { desktop, type TelegramStatus } from "~/platform";
@@ -28,7 +31,14 @@ const SHOWCASE = ["claude_code", "codex_cli", "gemini_cli", "copilot_cli", "curs
 export function Onboarding({ setup, telegram, onFinish, onOpenFolder }: { setup: Setup; telegram: TelegramStatus | null; onFinish: () => void; onOpenFolder: () => void }) {
   const [step, setStep] = useState<Step>("welcome");
   const index = STEPS.findIndex((item) => item.id === step);
-  const go = (offset: number) => setStep(STEPS[Math.min(STEPS.length - 1, Math.max(0, index + offset))]!.id);
+  const go = (offset: number) => {
+    if (offset > 0) track("onboarding_step_completed", { step });
+    setStep(STEPS[Math.min(STEPS.length - 1, Math.max(0, index + offset))]!.id);
+  };
+  const finish = () => {
+    track("onboarding_step_completed", { step: "done" });
+    onFinish();
+  };
   const engineReady = setup.engine?.installed === true && setup.engine.problem === null;
   const aiReady = setup.catalog?.presets.find((preset) => preset.id === setup.catalog?.current.preset)?.readiness.state === "ready";
   const canNext = step !== "engine" || engineReady;
@@ -58,7 +68,7 @@ export function Onboarding({ setup, telegram, onFinish, onOpenFolder }: { setup:
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className={cn("mx-auto flex min-h-full w-full flex-col justify-center px-6 py-8", step === "ai" ? "max-w-4xl" : "max-w-xl")}>
+        <div className={cn("onboarding-body mx-auto flex min-h-full w-full flex-col justify-center px-6 py-8", step === "ai" ? "max-w-4xl" : "max-w-xl")}>
           {step === "welcome" ? (
             <div className="flex flex-col items-center gap-6 text-center">
               <LogoMark className="size-20 text-foreground drop-shadow-[0_8px_24px_rgb(0_0_0/45%)]" />
@@ -128,15 +138,16 @@ export function Onboarding({ setup, telegram, onFinish, onOpenFolder }: { setup:
                 size="lg"
                 className="h-11 rounded-xl px-6"
                 onClick={() => {
-                  onFinish();
+                  finish();
                   onOpenFolder();
                 }}
               >
                 <FolderPlusIcon /> Open a project folder
               </Button>
-              <button type="button" className="text-xs text-muted-foreground hover:text-foreground" onClick={onFinish}>
+              <button type="button" className="text-xs text-muted-foreground hover:text-foreground" onClick={finish}>
                 Later
               </button>
+              <HeardFromQuestion />
             </div>
           ) : null}
         </div>
@@ -213,5 +224,45 @@ function EngineInstall({ problem, onCheck }: { problem: string | null; onCheck: 
         </Button>
       </div>
     </div>
+  );
+}
+
+const HEARD_LABELS: Record<HeardFrom, string> = {
+  x: "X",
+  product_hunt: "Product Hunt",
+  hacker_news: "Hacker News",
+  telegram: "Telegram",
+  github: "GitHub",
+  friend: "A friend",
+  other: "Other",
+};
+
+/** One optional question for the first-run event; skipped by not answering, unasked when usage data is off. */
+function HeardFromQuestion() {
+  const status = useAnalytics();
+  const [picked, setPicked] = useState<HeardFrom | null | undefined>(undefined);
+  if (status === null || !status.active || status.consent === "denied") return null;
+  const saved = status.heardFrom !== null && (HEARD_FROM as readonly string[]).includes(status.heardFrom) ? (status.heardFrom as HeardFrom) : null;
+  const shown = picked === undefined ? saved : picked;
+  return (
+    <TagGroup
+      className="hero mt-4 flex w-full max-w-md flex-col items-center gap-2 border-t pt-5"
+      selectionMode="single"
+      selectedKeys={shown ? [shown] : []}
+      onSelectionChange={(keys) => {
+        const next = ([...(keys as Set<Key>)][0] ?? null) as HeardFrom | null;
+        setPicked(next);
+        void setHeardFrom(next);
+      }}
+    >
+      <Label className="text-xs text-muted-foreground">{t("How did you hear about Plural? (optional)")}</Label>
+      <TagGroup.List className="flex flex-wrap justify-center gap-1.5">
+        {HEARD_FROM.map((id) => (
+          <Tag key={id} id={id} textValue={t(HEARD_LABELS[id])}>
+            {t(HEARD_LABELS[id])}
+          </Tag>
+        ))}
+      </TagGroup.List>
+    </TagGroup>
   );
 }

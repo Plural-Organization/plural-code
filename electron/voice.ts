@@ -10,7 +10,7 @@ import { app } from "electron";
 
 export type VoiceVia = "openai" | "groq" | "macos";
 export type VoiceStatus = { ready: boolean; via: VoiceVia | null };
-export type VoiceResult = { ok: true; text: string } | { ok: false; problem: "setup" | "permission" | "language" | "failed"; message: string };
+export type VoiceResult = { ok: true; text: string; engine: "apple" | "whisper" } | { ok: false; problem: "setup" | "permission" | "language" | "failed"; message: string };
 
 const WHISPER: Record<"openai" | "groq", { url: string; model: string; env: string }> = {
   openai: { url: "https://api.openai.com/v1/audio/transcriptions", model: "whisper-1", env: "OPENAI_API_KEY" },
@@ -84,7 +84,7 @@ async function whisper(provider: "openai" | "groq", key: string, audio: Uint8Arr
     if (response.status === 401 || response.status === 403) return { ok: false, problem: "setup", message: `The ${provider === "openai" ? "OpenAI" : "Groq"} key was not accepted.` };
     if (!response.ok) return { ok: false, problem: "failed", message: `${provider === "openai" ? "OpenAI" : "Groq"} answered ${response.status}.` };
     const body = (await response.json()) as { text?: unknown };
-    return { ok: true, text: typeof body.text === "string" ? body.text.trim() : "" };
+    return { ok: true, text: typeof body.text === "string" ? body.text.trim() : "", engine: "whisper" };
   } catch (error) {
     return { ok: false, problem: "failed", message: error instanceof Error ? error.message : String(error) };
   }
@@ -105,7 +105,7 @@ async function onDevice(path: string, audio: Uint8Array, locale: string): Promis
     } catch {
       return { ok: false, problem: "failed", message: "macOS speech stopped without an answer." };
     }
-    if (typeof parsed.text === "string") return { ok: true, text: parsed.text.trim() };
+    if (typeof parsed.text === "string") return { ok: true, text: parsed.text.trim(), engine: "apple" };
     if (parsed.error === "permission") return { ok: false, problem: "permission", message: "Speech recognition is off for Plural in System Settings." };
     if (parsed.error === "language") return { ok: false, problem: "language", message: `macOS speech does not support ${locale} on this Mac.` };
     return { ok: false, problem: "failed", message: parsed.message ?? "macOS speech could not read the recording." };

@@ -2,6 +2,7 @@
 // Only Claude models are known; anything else has no estimate. Reads and writes to the prompt
 // cache follow Anthropic's usual ratios (0.1x and 1.25x of input) unless a model says otherwise.
 import type { UsageLine } from "@plural/client";
+import { trackSetting } from "~/lib/analytics";
 
 interface Price {
   input: number;
@@ -70,6 +71,7 @@ export function readDefaultBudget(): number | null {
 }
 
 export function writeDefaultBudget(value: number | null): void {
+  trackSetting("budget");
   try {
     if (value === null) localStorage.removeItem(DEFAULT_BUDGET_KEY);
     else localStorage.setItem(DEFAULT_BUDGET_KEY, String(value));

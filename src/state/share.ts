@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { trackSetting } from "~/lib/analytics";
 
 export type Share = "relay" | "local" | "tunnel";
 const KEY = "plural.desktop.share";
@@ -17,6 +18,7 @@ export function useShareDefault(): [Share, (share: Share) => void] {
   return [
     share,
     (next) => {
+      if (next !== share) trackSetting("share");
       try {
         localStorage.setItem(KEY, next);
       } catch {

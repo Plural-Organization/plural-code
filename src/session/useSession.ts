@@ -20,6 +20,7 @@ import {
 import { alertMention, alertNotice } from "../lib/alert";
 import { forgetRoom, rememberRoom } from "../lib/saved";
 import { attachLive } from "../state/mission";
+import { peopleIn, track, trackCommand } from "../lib/analytics";
 
 const CLIENT = { kind: "desktop", version: "0.2.30" };
 
@@ -84,6 +85,7 @@ export interface Session extends SessionView {
 export class SessionStore {
   private view: SessionView = { projection: new Projection(), feed: emptyFeed(), connection: "connecting", invite: null, pictures: {}, asks: [], trace: null, skillHits: null, forked: null };
   private readonly asked = new Set<string>();
+  private replied = false;
   private readonly listeners = new Set<() => void>();
   private client: SessionClient | null = null;
   private token: string | null;
@@ -139,6 +141,7 @@ export class SessionStore {
           if (client.projection.me?.role === "host") {
             if (event.type === "participant.joined" && event.participant.id !== client.projection.meId) {
               alertNotice(`${label(client.projection.state, event.participant)} joined`);
+              track("guest_joined", { people: peopleIn(client.projection) });
             } else if (event.type === "join.requested" || event.type === "access.requested" || event.type === "briefing.requested" || event.type === "approval.requested" || event.type === "proposal.created") {
               alertNotice("A request needs your attention");
             }
@@ -186,6 +189,11 @@ export class SessionStore {
             this.update({ skillHits: { query: event.query, hits: event.hits } });
             continue;
           }
+          // Counted once, by the host's app: the agent's first reply this app saw in the session.
+          if (event.type === "message.ended" && event.text.trim() !== "" && !this.replied && client.projection.me?.role === "host") {
+            this.replied = true;
+            if (firstReply(this.link.room)) track("agent_replied");
+          }
           if (event.type === "invite.created") {
             this.update({ invite: { link: event.link, role: event.role, expiresAt: event.expires_at, reusable: event.reusable } });
           }
@@ -210,14 +218,22 @@ export class SessionStore {
       this.notify("warn", "not connected yet");
       return;
     }
-    this.client.send(command).catch((error: unknown) => this.notify("danger", messageOf(error)));
+    const projection = this.client.projection;
+    this.client
+      .send(command)
+      .then(() => trackCommand(command, projection))
+      .catch((error: unknown) => this.notify("danger", messageOf(error)));
   };
 
   readonly request = (command: Command): Promise<void> => {
     if (this.client === null) return Promise.reject(new Error("not connected yet"));
-    return this.client.send(command).catch((error: unknown) => {
-      throw new Error(messageOf(error));
-    });
+    const projection = this.client.projection;
+    return this.client.send(command).then(
+      () => trackCommand(command, projection),
+      (error: unknown) => {
+        throw new Error(messageOf(error));
+      },
+    );
   };
 
   private presence = true;
@@ -320,6 +336,21 @@ export function useSession(link: JoinLink, name: string, onFatal: (reason: strin
     };
   }, [store]);
   return { ...view, send: store.send, request: store.request, fetchPicture: store.fetchPicture, openPreview: store.openPreview, sendPresence: store.sendPresence, notify: store.notify, clearInvite: store.clearInvite, openTrace: store.openTrace, closeTrace: store.closeTrace, answer: store.answer, close: store.close };
+}
+
+// The sessions whose first reply was counted, on this computer only, so reopening one counts nothing.
+const REPLIED = "plural.desktop.replied";
+
+function firstReply(room: string): boolean {
+  try {
+    const seen = JSON.parse(localStorage.getItem(REPLIED) ?? "[]") as unknown;
+    const rooms = Array.isArray(seen) ? seen.filter((item): item is string => typeof item === "string") : [];
+    if (rooms.includes(room)) return false;
+    localStorage.setItem(REPLIED, JSON.stringify([room, ...rooms].slice(0, 500)));
+    return true;
+  } catch {
+    return true;
+  }
 }
 
 function messageOf(error: unknown): string {

@@ -1,6 +1,7 @@
 // How the app looks, chosen in Settings → Appearance and kept in this window's storage: light or
 // dark, the accent colour, and the wallpaper behind new sessions (one of ours or the person's own).
 import { useSyncExternalStore } from "react";
+import { trackSetting } from "~/lib/analytics";
 
 export type Mode = "system" | "light" | "dark";
 
@@ -71,6 +72,8 @@ media.addEventListener("change", () => {
 });
 
 export function setAppearance(change: Partial<Appearance>): void {
+  // The custom picture's key says a picture was chosen; the picture itself never leaves.
+  trackSetting(...Object.keys(change).filter((key) => change[key as keyof Appearance] !== current[key as keyof Appearance]));
   current = { ...current, ...change };
   try {
     localStorage.setItem(KEY, JSON.stringify(current));

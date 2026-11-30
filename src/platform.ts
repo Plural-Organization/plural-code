@@ -250,12 +250,24 @@ export interface PluralDesktop {
   agentSignIn(tool: string): Promise<StepResult>;
   /** Whether the mic can turn speech into text here, and through what. */
   voice(): Promise<{ ready: boolean; via: "openai" | "groq" | "macos" | null }>;
-  transcribe(audio: Uint8Array, lang: string): Promise<{ ok: true; text: string } | { ok: false; problem: "setup" | "permission" | "language" | "failed"; message: string }>;
+  transcribe(audio: Uint8Array, lang: string): Promise<{ ok: true; text: string; engine: "apple" | "whisper" } | { ok: false; problem: "setup" | "permission" | "language" | "failed"; message: string }>;
   telegram(): Promise<TelegramStatus>;
   telegramConnect(token: string | null): Promise<TelegramStatus>;
   telegramDisconnect(): Promise<TelegramStatus>;
   telegramForget(): Promise<TelegramStatus>;
   onTelegram(listener: (status: TelegramStatus) => void): () => void;
+  /** Usage data: what the person chose, and whether this build sends at all (see electron/analytics.ts). */
+  analytics(): Promise<AnalyticsStatus | null>;
+  setAnalytics(on: boolean): Promise<AnalyticsStatus | null>;
+  analyticsHeard(answer: string | null): Promise<void>;
+  analyticsFirstRun(): Promise<void>;
+  track(name: string, properties?: Record<string, string | number | boolean>): void;
+}
+
+export interface AnalyticsStatus {
+  consent: "unknown" | "granted" | "denied";
+  active: boolean;
+  heardFrom: string | null;
 }
 
 declare global {

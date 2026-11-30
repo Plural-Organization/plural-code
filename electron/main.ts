@@ -14,6 +14,8 @@ import { PluralTray, type TrayAction, type TrayPayload } from "./tray";
 import { transcribe, voiceStatus } from "./voice";
 import { execFile } from "node:child_process";
 import * as git from "./git";
+import { Analytics, analyticsAllowed } from "./analytics";
+import { FROM_PAGE, isEventName, modelFamily, providerKey } from "./analytics-schema";
 
 const DEV_URL = process.env["PLURAL_GUI_DEV_URL"];
 
@@ -31,6 +33,7 @@ const hosts = new Hosts((status) => {
 let main: BrowserWindow | null = null;
 let telegram: TelegramBridge | null = null;
 let tray: PluralTray | null = null;
+let analytics: Analytics | null = null;
 // The quick prompt's global shortcut; PLURAL_QUICK_SHORTCUT picks another, "off" turns it off.
 const QUICK = process.env["PLURAL_QUICK_SHORTCUT"] === "off" ? null : process.env["PLURAL_QUICK_SHORTCUT"] || "Alt+Space";
 
@@ -161,9 +164,14 @@ ipcMain.handle("plural:pick-folder", async () => {
 });
 ipcMain.handle("plural:sessions", () => hosts.sessions());
 ipcMain.handle("plural:hosted", () => hosts.list());
-ipcMain.handle("plural:start", (_event, folder: string, resume: string | null, share: Share | null, tunnel: unknown) =>
-  hosts.start(folder, resume, share === "relay" || share === "local" || share === "tunnel" ? share : null, isTunnelKind(tunnel) ? tunnel : null),
-);
+ipcMain.handle("plural:start", async (_event, folder: string, resume: string | null, share: Share | null, tunnel: unknown) => {
+  const mode = share === "relay" || share === "local" || share === "tunnel" ? share : null;
+  const running = resume !== null && hosts.list().some((item) => item.room === resume);
+  const entry = await hosts.start(folder, resume, mode, isTunnelKind(tunnel) ? tunnel : null);
+  // Opening a session that already runs here starts nothing; a restart to share it differently does.
+  if (!running || mode !== null) analytics?.track("session_started", { share: entry.share, resumed: resume !== null });
+  return entry;
+});
 ipcMain.handle("plural:stop", (_event, room: string) => hosts.stop(room));
 ipcMain.handle("plural:configure", (_event, room: string, preset: string, model: string | null) => hosts.configure(room, preset, model));
 // The official MCP registry, read here so the page needs no cross-origin access.
@@ -214,11 +222,24 @@ ipcMain.handle("plural:reveal", (_event, folder: unknown) => {
 ipcMain.handle("plural:open-url", (_event, url: string) => (/^https:\/\/(t\.me|plrl\.host|github\.com|skills\.sh|docs\.plrl\.host)\//.test(url) ? shell.openExternal(url) : undefined));
 const login = new Login();
 const INSTALL = "curl -fsSL https://raw.githubusercontent.com/Plural-Organization/Plural/main/install.sh | sh";
-ipcMain.handle("plural:engine", () => engine());
+ipcMain.handle("plural:engine", async () => {
+  const found = await engine();
+  // A check that failed says nothing about the account.
+  if (found.engine.installed && found.engine.problem === null) analytics?.setAccount(found.account);
+  return found;
+});
 ipcMain.handle("plural:teams", () => teams());
 ipcMain.handle("plural:team-use", (_event, id: string) => useTeam(id));
-ipcMain.handle("plural:team-create", (_event, name: string, member: string) => teamCreate(String(name), String(member)));
-ipcMain.handle("plural:team-join", (_event, code: string, member: string, relay: string | null) => teamJoin(String(code), String(member), relay ? String(relay) : null));
+ipcMain.handle("plural:team-create", async (_event, name: string, member: string) => {
+  const made = await teamCreate(String(name), String(member));
+  if (made.ok) analytics?.track("team_created");
+  return made;
+});
+ipcMain.handle("plural:team-join", async (_event, code: string, member: string, relay: string | null) => {
+  const joined = await teamJoin(String(code), String(member), relay ? String(relay) : null);
+  if (joined.ok) analytics?.track("team_joined");
+  return joined;
+});
 ipcMain.handle("plural:team-invite", () => teamInvite());
 ipcMain.handle("plural:team-members", () => teamMembers());
 ipcMain.handle("plural:team-leave", () => teamLeave());
@@ -249,18 +270,41 @@ ipcMain.handle("plural:login", () => {
   });
 });
 ipcMain.handle("plural:login-cancel", () => login.cancel());
-ipcMain.handle("plural:logout", () => logout());
+ipcMain.handle("plural:logout", async () => {
+  await logout();
+  analytics?.setAccount({ linked: false, email: null });
+});
 ipcMain.handle("plural:catalog", () => catalog());
 ipcMain.handle("plural:agent-key", (_event, provider: string, key: string) => agent.key(provider, key));
 ipcMain.handle("plural:agent-forget-key", (_event, provider: string) => agent.forgetKey(provider));
-ipcMain.handle("plural:agent-use", (_event, provider: string, model: string | null) => agent.use(provider, model));
+ipcMain.handle("plural:agent-use", async (_event, provider: string, model: string | null) => {
+  const used = await agent.use(provider, model);
+  if (used.ok) analytics?.track("agent_configured", { provider: providerKey(String(provider)), model_family: modelFamily(model) });
+  return used;
+});
 ipcMain.handle("plural:agent-test", (_event, provider: string, model: string | null) => agent.test(provider, model));
 ipcMain.handle("plural:agent-install", (_event, part: string) => agent.install(part));
 ipcMain.handle("plural:agent-sign-in", (_event, tool: string) => agent.signIn(tool));
 ipcMain.handle("plural:voice", () => voiceStatus());
-ipcMain.handle("plural:transcribe", (_event, audio: Uint8Array, lang: string) => transcribe(audio, String(lang)));
+ipcMain.handle("plural:transcribe", async (_event, audio: Uint8Array, lang: string) => {
+  const heard = await transcribe(audio, String(lang));
+  if (heard.ok) analytics?.track("voice_used", { engine: heard.engine });
+  return heard;
+});
 ipcMain.handle("plural:telegram", () => telegram?.current());
-ipcMain.handle("plural:telegram-connect", (_event, token: string | null) => telegram?.connect(token));
+ipcMain.handle("plural:telegram-connect", async (_event, token: string | null) => {
+  const status = await telegram?.connect(token);
+  if (status?.state === "on") analytics?.track("telegram_connected");
+  return status;
+});
+// Usage data: what the page may ask for is checked against the schema here, then sent from this process.
+ipcMain.handle("plural:analytics", () => analytics?.status() ?? null);
+ipcMain.handle("plural:analytics-consent", (_event, on: unknown) => analytics?.setConsent(on === true) ?? null);
+ipcMain.handle("plural:analytics-heard", (_event, answer: unknown) => analytics?.setHeardFrom(answer));
+ipcMain.handle("plural:analytics-first-run", () => analytics?.firstRun());
+ipcMain.on("plural:track", (_event, name: unknown, properties: unknown) => {
+  if (isEventName(name) && FROM_PAGE.has(name)) analytics?.track(name, properties);
+});
 ipcMain.handle("plural:telegram-disconnect", () => telegram?.disconnect());
 ipcMain.handle("plural:telegram-forget", () => telegram?.forget());
 
@@ -270,6 +314,7 @@ app.whenReady().then(() => {
   // The packaged app carries its icon in the bundle; while developing, give the dock the same one.
   const devIcon = join(__dirname, "..", "build", "icon.png");
   if (!app.isPackaged && process.platform === "darwin" && existsSync(devIcon)) app.dock?.setIcon(devIcon);
+  analytics = new Analytics(join(app.getPath("userData"), "analytics.json"), app.getVersion(), analyticsAllowed(app.isPackaged), { os: process.platform, arch: process.arch });
   menu();
   main = createWindow();
   telegram = new TelegramBridge(join(app.getPath("userData"), "telegram-token.bin"), (status) => main?.webContents.send("plural:telegram-status", status));
@@ -314,5 +359,5 @@ app.on("before-quit", (event) => {
   // Stopping hosts, the chat bridge and a hosted team gets a few seconds; a part that hangs must not
   // keep the app from quitting.
   const deadline = new Promise<void>((resolve) => setTimeout(resolve, 5000));
-  void Promise.race([Promise.allSettled([hosts.stopAll(), telegram?.disconnect(), stopHosting()]), deadline]).finally(() => app.exit(0));
+  void Promise.race([Promise.allSettled([hosts.stopAll(), telegram?.disconnect(), stopHosting(), analytics?.flush()]), deadline]).finally(() => app.exit(0));
 });

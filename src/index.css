@@ -1275,3 +1275,8 @@ body {
     animation: none;
   }
 }
+
+/* While the usage-data notice waits in the corner, the setup leaves room under it so nothing hides. */
+body:has(.usage-notice) .onboarding-body {
+  padding-bottom: 15.5rem;
+}

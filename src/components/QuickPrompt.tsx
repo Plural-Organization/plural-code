@@ -10,6 +10,7 @@ import { Button } from "./ui/button";
 import { Kbd } from "./ui/kbd";
 import { Spinner } from "./ui/spinner";
 import "./mission.css";
+import { track } from "~/lib/analytics";
 
 const DOT: Record<Card["status"], string> = {
   approval: "bg-warning",
@@ -84,6 +85,7 @@ export function QuickPrompt({ open, preferred, onClose, onOpen }: { open: boolea
     setProblem(null);
     try {
       await sendPrompt(target.room, prompt);
+      track("quick_prompt_used");
       setText("");
       setSent(target);
       onClose();
