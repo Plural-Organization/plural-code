@@ -89,10 +89,25 @@ export function MissionControl({
         {cards.length === 0 ? (
           <Empty onOpenFolder={onOpenFolder} onJoin={onJoin} />
         ) : (
-          <div className={cn("mx-auto grid max-w-[90rem] grid-cols-[repeat(auto-fill,minmax(min(100%,17.5rem),1fr))] gap-3 p-4", mac && "pb-6")}>
-            {cards.map((card, index) => (
-              <SessionCard key={card.room} card={card} index={index} onOpen={() => onOpen(card)} />
-            ))}
+          <div className={cn("mx-auto flex max-w-[90rem] flex-col gap-6 p-4", mac && "pb-6")}>
+            {LANES.map((lane) => {
+              const inLane = cards.filter((card) => lane.statuses.includes(card.status));
+              if (inLane.length === 0) return null;
+              return (
+                <section key={lane.id} aria-labelledby={`lane-${lane.id}`} className="flex flex-col gap-2.5">
+                  <h2 id={`lane-${lane.id}`} className="flex items-center gap-2 px-0.5 text-xs font-medium text-muted-foreground">
+                    <span className={cn("size-1.5 rounded-full", lane.dot)} />
+                    {t(lane.label)}
+                    <span className="tabular-nums text-muted-foreground/70">{inLane.length}</span>
+                  </h2>
+                  <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17.5rem),1fr))] gap-3">
+                    {inLane.map((card) => (
+                      <SessionCard key={card.room} card={card} index={cards.indexOf(card)} onOpen={() => onOpen(card)} />
+                    ))}
+                  </div>
+                </section>
+              );
+            })}
           </div>
         )}
       </div>
@@ -120,17 +135,25 @@ function Empty({ onOpenFolder, onJoin }: { onOpenFolder: () => void; onJoin: () 
   );
 }
 
+/** Cards sit in lanes by what they need: you first, then work in progress, then the rest. */
+const LANES: { id: string; label: string; dot: string; statuses: Status[] }[] = [
+  { id: "you", label: "Waiting for you", dot: "bg-warning", statuses: ["approval", "question"] },
+  { id: "working", label: "Working", dot: "bg-success", statuses: ["running", "connecting"] },
+  { id: "idle", label: "Ready for a prompt", dot: "bg-muted-foreground/40", statuses: ["idle"] },
+  { id: "offline", label: "Not connected", dot: "bg-transparent ring-1 ring-inset ring-muted-foreground/50", statuses: ["offline"] },
+];
+
 const STATUS: Record<Status, { label: string; dot: string }> = {
   approval: { label: "Needs your approval", dot: "bg-warning" },
   question: { label: "Has a question", dot: "bg-info" },
   running: { label: "Running", dot: "bg-success" },
   connecting: { label: "Connecting", dot: "bg-muted-foreground/50" },
-  idle: { label: "Idle", dot: "bg-muted-foreground/40" },
+  idle: { label: "Done", dot: "bg-muted-foreground/40" },
   offline: { label: "Offline", dot: "bg-transparent ring-1 ring-inset ring-muted-foreground/50" },
 };
 
 function SessionCard({ card, index, onOpen }: { card: Card; index: number; onOpen: () => void }) {
-  const status = STATUS[card.status];
+  const status = card.status === "idle" && card.lastPrompt === null ? { ...STATUS.idle, label: "New" } : STATUS[card.status];
   const needsYou = card.status === "approval" || card.status === "question";
   const when = agoPhrase(new Date(card.lastActivity).toISOString());
   // The card is a plain container; its title is the one control that opens the session, stretched
@@ -140,7 +163,7 @@ function SessionCard({ card, index, onOpen }: { card: Card; index: number; onOpe
       aria-label={card.title}
       style={{ animationDelay: `${Math.min(index, 8) * 30}ms` }}
       className={cn(
-        "mission-card group relative flex min-h-44 flex-col gap-3 rounded-xl bg-card/60 p-3.5 text-left ring-1 ring-foreground/8 transition-[background-color,box-shadow,translate] duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] hover:-translate-y-px hover:bg-card hover:ring-foreground/14 has-[[data-open]:focus-visible]:ring-2 has-[[data-open]:focus-visible]:ring-ring",
+        "mission-card group relative flex flex-col gap-3 rounded-xl bg-card/60 p-3.5 text-left ring-1 ring-foreground/8 transition-[background-color,box-shadow,translate] duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] hover:-translate-y-px hover:bg-card hover:ring-foreground/14 has-[[data-open]:focus-visible]:ring-2 has-[[data-open]:focus-visible]:ring-ring",
         needsYou && "ring-warning/30 hover:ring-warning/45",
         card.status === "question" && "ring-info/30 hover:ring-info/45",
         card.status === "offline" && "opacity-70",
@@ -153,11 +176,11 @@ function SessionCard({ card, index, onOpen }: { card: Card; index: number; onOpe
       </div>
 
       <div className="min-w-0 space-y-1">
-        <h2 className="line-clamp-2 text-sm font-medium leading-snug text-balance">
+        <h3 className="line-clamp-2 text-sm font-medium leading-snug break-words">
           <button type="button" data-open onClick={onOpen} title={t("Open the session")} className="cursor-pointer text-left outline-none after:absolute after:inset-0 after:rounded-xl after:content-['']">
             {card.title}
           </button>
-        </h2>
+        </h3>
         <p className="flex min-w-0 items-center gap-1.5 text-2xs text-muted-foreground">
           {card.kind === "hosted" ? <FolderIcon className="size-3 shrink-0" /> : <Avatar name={card.place || card.room} className="size-3" />}
           <span className="truncate">{card.kind === "hosted" ? card.place : card.place ? t("Hosted by {name}", { name: card.place }) : t("Joined session")}</span>
@@ -173,12 +196,23 @@ function SessionCard({ card, index, onOpen }: { card: Card; index: number; onOpe
           <Spinner size="xs" tone="muted" />
           <span className="truncate">{t(card.doing.text, { thing: card.doing.thing })}</span>
         </p>
+      ) : card.status === "running" ? (
+        <p className="flex min-w-0 items-center gap-2 rounded-lg bg-foreground/[0.04] px-2.5 py-2 text-xs text-foreground/85">
+          <Spinner size="xs" tone="muted" />
+          <span className="truncate">{t("Thinking…")}</span>
+        </p>
+      ) : card.status === "connecting" ? (
+        <p className="flex items-center gap-2 rounded-lg bg-foreground/[0.035] px-2.5 py-2 text-xs text-muted-foreground">
+          <Spinner size="xs" tone="muted" /> {t("Connecting to the session…")}
+        </p>
+      ) : card.status === "offline" ? (
+        <p className="rounded-lg bg-foreground/[0.035] px-2.5 py-2 text-xs leading-relaxed text-muted-foreground">{t("Its engine is not answering. Open the session to reconnect.")}</p>
       ) : card.waitingOnHost > 0 ? (
         <p className="rounded-lg bg-foreground/[0.035] px-2.5 py-2 text-xs text-muted-foreground">{t("Waiting for the host to approve")}</p>
       ) : card.status === "idle" ? (
         card.lastPrompt ? (
           // The title is usually the first prompt; it is not repeated underneath.
-          card.lastPrompt === card.title.trim() ? null : (
+          card.lastPrompt.startsWith(card.title.trim().replace(/\s*(…|\.\.\.)$/, "")) ? null : (
           <div className="min-w-0 space-y-0.5">
             <p className="text-2xs text-muted-foreground">{t("Last prompt")}</p>
             <p className="line-clamp-2 text-xs leading-relaxed text-foreground/75">{card.lastPrompt}</p>
