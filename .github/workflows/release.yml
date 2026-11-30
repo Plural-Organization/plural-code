@@ -1,0 +1,161 @@
+# Builds the macOS app for Apple silicon and Intel and publishes a GitHub Release with
+# Plural-Code-arm64.dmg and Plural-Code-x64.dmg (plus .zip siblings). Other projects link to
+# releases/latest/download/<name>, so the asset names must not change.
+#
+# A push of a v<version> tag releases that version; the tag must match package.json.
+# Run by hand (workflow_dispatch), it only builds and keeps the files as a workflow artifact,
+# unless "publish" is ticked, which tags the commit v<version> and releases it.
+#
+# The app is signed ad hoc and not notarized: there is no Apple Developer ID yet.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Create the GitHub Release (tag v<version from package.json>) after building"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Read the version
+        id: version
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          if [ "$REF_TYPE" = "tag" ] && [ "$REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $REF_NAME does not match package.json version $version (expected v$version)"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - run: npm ci
+      - run: npx tsc --noEmit
+
+      # electron-builder packages arm64 and x64 from the one runner; the speech helper is built
+      # as a universal binary by scripts/build-electron.mjs (swiftc comes with Xcode on the runner).
+      - name: Build and package
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: npm run dist:mac
+
+      - name: Check the files
+        run: |
+          set -e
+          for arch in arm64 x64; do
+            test -s "release/Plural-Code-$arch.dmg"
+            test -s "release/Plural-Code-$arch.zip"
+          done
+          lipo -info dist-electron/plural-speech | grep -q arm64
+          lipo -info dist-electron/plural-speech | grep -q x86_64
+          lipo -info release/mac-arm64/Plural.app/Contents/MacOS/Plural | grep -q arm64
+          lipo -info release/mac/Plural.app/Contents/MacOS/Plural | grep -q x86_64
+          cd release
+          shasum -a 256 Plural-Code-arm64.dmg Plural-Code-x64.dmg Plural-Code-arm64.zip Plural-Code-x64.zip > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          ls -lh Plural-Code-*
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plural-code-${{ steps.version.outputs.version }}
+          path: |
+            release/Plural-Code-arm64.dmg
+            release/Plural-Code-x64.dmg
+            release/Plural-Code-arm64.zip
+            release/Plural-Code-x64.zip
+            release/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    needs: build
+    if: github.event_name == 'push' || inputs.publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: plural-code-${{ needs.build.outputs.version }}
+          path: release
+
+      - name: Write the release notes
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          REPO: ${{ github.repository }}
+        run: |
+          cat > notes.md <<NOTES
+          Plural Code $VERSION for macOS.
+
+          ## Download
+
+          - Apple silicon (M1 and newer): [Plural-Code-arm64.dmg](https://github.com/$REPO/releases/latest/download/Plural-Code-arm64.dmg)
+          - Intel: [Plural-Code-x64.dmg](https://github.com/$REPO/releases/latest/download/Plural-Code-x64.dmg)
+
+          Not sure which Mac you have? Apple menu, About This Mac: "Chip: Apple M…" is Apple silicon, "Processor: Intel" is Intel.
+
+          Open the .dmg and drag Plural to Applications. The app needs Plural's engine, \`plural-host\`; if it is missing, the first-run setup offers to install it.
+
+          ## How to open the first time
+
+          This build is not notarized by Apple yet, so macOS stops it the first time with "Plural cannot be opened" or "Apple could not verify Plural". To open it anyway:
+
+          1. In Applications, right-click (or Control-click) Plural and choose **Open**, then **Open** again in the dialog.
+          2. If macOS offers no Open button (macOS 15 and newer), try to open Plural once, then go to **System Settings, Privacy & Security**, scroll down to the message about Plural and click **Open Anyway**. Confirm with your password.
+
+          You only do this once; after that Plural opens normally.
+
+          Last resort, only if both of the above fail: remove the quarantine flag in Terminal, then open the app as usual.
+
+          \`\`\`sh
+          xattr -dr com.apple.quarantine /Applications/Plural.app
+          \`\`\`
+
+          Checksums are in SHA256SUMS.txt.
+          NOTES
+          cat notes.md
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+          SHA: ${{ github.sha }}
+        run: |
+          gh release create "v$VERSION" \
+            --target "$SHA" \
+            --title "Plural Code $VERSION" \
+            --notes-file notes.md \
+            --latest \
+            release/Plural-Code-arm64.dmg \
+            release/Plural-Code-x64.dmg \
+            release/Plural-Code-arm64.zip \
+            release/Plural-Code-x64.zip \
+            release/SHA256SUMS.txt
