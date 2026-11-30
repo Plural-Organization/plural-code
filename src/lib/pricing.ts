@@ -48,12 +48,33 @@ export function dollars(amount: number): string {
 /** Each room's spending limit, kept on this computer. */
 const BUDGET_KEY = (room: string) => `plural.desktop.budget.${room}`;
 
-export function readBudget(room: string): number | null {
+/** The spending alert for sessions with no budget of their own, set in Settings > Usage. */
+const DEFAULT_BUDGET_KEY = "plural.desktop.budget-default";
+
+function stored(key: string): number | null {
   try {
-    const value = Number(localStorage.getItem(BUDGET_KEY(room)));
+    const value = Number(localStorage.getItem(key));
     return Number.isFinite(value) && value > 0 ? value : null;
   } catch {
     return null;
+  }
+}
+
+/** A room's own budget, or the default one when it has none. */
+export function readBudget(room: string): number | null {
+  return stored(BUDGET_KEY(room)) ?? readDefaultBudget();
+}
+
+export function readDefaultBudget(): number | null {
+  return stored(DEFAULT_BUDGET_KEY);
+}
+
+export function writeDefaultBudget(value: number | null): void {
+  try {
+    if (value === null) localStorage.removeItem(DEFAULT_BUDGET_KEY);
+    else localStorage.setItem(DEFAULT_BUDGET_KEY, String(value));
+  } catch {
+    // Applies until the window closes.
   }
 }
 

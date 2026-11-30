@@ -1,11 +1,15 @@
-// Chat apps a session can be reached from. Telegram works today; the others are on the way.
+// Chat apps a session can be reached from, and where the agent's own tools (MCP) live.
+// Telegram works today; the others are on the way.
 import { siDiscord, siTelegram } from "simple-icons";
+import { PlugIcon } from "lucide-react";
 import { useState } from "react";
-import { cn } from "~/lib/utils";
+import { t } from "~/i18n";
 import type { TelegramStatus } from "~/platform";
 import { TelegramDialog } from "../TelegramDialog";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
+import { Spinner } from "../ui/spinner";
+import { Page, Row, Section } from "./SettingsKit";
 
 function SlackMark({ size }: { size: number }) {
   return (
@@ -42,68 +46,88 @@ export function telegramSummary(status: TelegramStatus | null): { label: string;
   return { label: `@${status.bot}`, tone: "success" };
 }
 
+/** What the Telegram row says under its name, for each state of the bridge. */
+function telegramNote(status: TelegramStatus | null): string {
+  if (status === null) return t("Checking the bridge…");
+  if (status.state === "error") return status.error ? t("The bot stopped: {reason}", { reason: status.error }) : t("The bot stopped. Open it to reconnect.");
+  if (status.state === "starting") return t("Connecting to Telegram…");
+  if (status.state === "on" && status.owners.length === 0) return t("Connected. Pair your Telegram account to finish.");
+  if (status.state === "on") return status.chats > 0 ? t("{count} chats follow a session. Mention the bot to prompt it; approve with a tap.", { count: status.chats }) : t("Paired. Send /link in a chat to follow a session.");
+  return t("Mention the bot in a group to prompt a session; approve the agent with a tap.");
+}
+
 export function Connectors({ telegram }: { telegram: TelegramStatus | null }) {
   const [open, setOpen] = useState(false);
   const summary = telegramSummary(telegram);
-  const rows = [
-    {
-      id: "telegram",
-      name: "Telegram",
-      about: "Mention the bot in a group to prompt a session; approve the agent with a tap.",
-      mark: (
-        <Tile size={40}>
-          <Mark path={siTelegram.path} colour={`#${siTelegram.hex}`} size={40} />
-        </Tile>
-      ),
-      action: (
-        <Button size="sm" variant={telegram?.state === "on" ? "outline" : "default"} onClick={() => setOpen(true)}>
-          {telegram?.state === "on" ? "Manage" : "Connect"}
-        </Button>
-      ),
-      badge: <Badge variant={summary.tone} size="sm">{summary.label}</Badge>,
-    },
-    {
-      id: "slack",
-      name: "Slack",
-      about: "Threads that follow a session, in your workspace.",
-      mark: (
-        <Tile size={40}>
-          <SlackMark size={40} />
-        </Tile>
-      ),
-      action: null,
-      badge: <Badge variant="outline" size="sm">Soon</Badge>,
-    },
-    {
-      id: "discord",
-      name: "Discord",
-      about: "A channel per session for open-source teams.",
-      mark: (
-        <Tile size={40}>
-          <Mark path={siDiscord.path} colour={`#${siDiscord.hex}`} size={40} />
-        </Tile>
-      ),
-      action: null,
-      badge: <Badge variant="outline" size="sm">Soon</Badge>,
-    },
-  ];
+  const on = telegram?.state === "on";
   return (
-    <>
-      <div className="flex flex-col divide-y overflow-hidden rounded-2xl border bg-card">
-        {rows.map((row) => (
-          <div key={row.id} className={cn("flex items-center gap-3 p-4", row.action === null && "opacity-70")}>
-            {row.mark}
-            <div className="min-w-0 flex-1">
-              <p className="flex items-center gap-2 text-sm font-medium">
-                {row.name} {row.badge}
-              </p>
-              <p className="text-xs text-muted-foreground">{row.about}</p>
-            </div>
-            {row.action}
-          </div>
-        ))}
-      </div>
+    <Page title="Connectors" note="Reach your sessions from the chat apps your team already uses.">
+      <Section title="Chat apps">
+        <Row
+          media={
+            <Tile size={36}>
+              <Mark path={siTelegram.path} colour={`#${siTelegram.hex}`} size={36} />
+            </Tile>
+          }
+          title="Telegram"
+          badge={
+            telegram === null ? (
+              <Spinner size="xs" tone="muted" />
+            ) : (
+              <Badge variant={summary.tone} size="sm">
+                {summary.label.startsWith("@") ? summary.label : t(summary.label)}
+              </Badge>
+            )
+          }
+          note={telegramNote(telegram)}
+        >
+          <Button size="sm" variant={on || telegram?.state === "error" ? "outline" : "default"} onClick={() => setOpen(true)}>
+            {on ? t("Manage") : telegram?.state === "error" ? t("Fix") : telegram?.hasToken ? t("Turn on") : t("Connect")}
+          </Button>
+        </Row>
+        <Row
+          dim
+          media={
+            <Tile size={36}>
+              <SlackMark size={36} />
+            </Tile>
+          }
+          title="Slack"
+          badge={
+            <Badge variant="outline" size="sm">
+              {t("Soon")}
+            </Badge>
+          }
+          note="Threads that follow a session, in your workspace."
+        />
+        <Row
+          dim
+          media={
+            <Tile size={36}>
+              <Mark path={siDiscord.path} colour={`#${siDiscord.hex}`} size={36} />
+            </Tile>
+          }
+          title="Discord"
+          badge={
+            <Badge variant="outline" size="sm">
+              {t("Soon")}
+            </Badge>
+          }
+          note="A channel per session for open-source teams."
+        />
+      </Section>
+      <Section title="Tools for the agent">
+        <Row
+          media={
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-foreground/[0.05] text-muted-foreground ring-1 ring-foreground/8">
+              <PlugIcon className="size-4" />
+            </span>
+          }
+          title="MCP servers"
+          note="Each session keeps its own. Open a session, then MCP in its side panel, to add servers from the store."
+        />
+      </Section>
       <TelegramDialog open={open} onOpenChange={setOpen} status={telegram} />
-    </>
+    </Page>
   );
 }
