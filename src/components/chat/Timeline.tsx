@@ -25,7 +25,10 @@ import { DiffStats, DiffView, looksLikeDiff, parseDiff } from "./DiffView";
 import { Critter } from "../details/Crew";
 import { Activity } from "./Activity";
 import type { Activity as Current } from "~/lib/activity";
-import { PromptActions, type BranchAction } from "./PromptActions";
+import { PromptActions, type BranchAction, type VersionStep } from "./PromptActions";
+import { MessageFiles, shownPictures, type FileRef } from "./MessageFiles";
+import { PromptEditor, type EditDraft } from "./PromptEditor";
+import { t } from "~/i18n";
 
 /** The host's branching of the session from a prompt; null for people who cannot branch it. */
 export interface Branching {
@@ -33,7 +36,30 @@ export interface Branching {
   /** The prompt a branch is being made from now, and how. */
   pending: { promptId: string; retry: boolean } | null;
 }
-import { sentPicture } from "~/session/useAttachments";
+
+/** Editing your own prompt into a new version; null where you cannot (a guest of someone else's session). */
+export interface Editing {
+  editingId: string | null;
+  /** An edit on its way: the fork being made and opened, or what went wrong. */
+  pending: { promptId: string; draft: EditDraft; busy: boolean; error: string | null } | null;
+  running: boolean;
+  /** Connected to the session: a fork needs the host. */
+  online: boolean;
+  onStart: (promptId: string) => void;
+  onCancel: () => void;
+  onSend: (promptId: string, draft: EditDraft) => void;
+}
+
+/** What the timeline shows on messages beyond the feed: their files, versions and edits. */
+export interface MessageExtras {
+  filesOf: (promptId: string) => FileRef[] | null;
+  fetch: (attachmentId: string) => void;
+  /** Feed notes that repeat what a message already shows. */
+  hidden: ReadonlySet<string>;
+  openPictures: (pictures: FileRef[], index: number) => void;
+  versionsOf: (promptId: string) => VersionStep | null;
+  editing: Editing | null;
+}
 
 type Item<K extends FeedItem["kind"]> = Extract<FeedItem, { kind: K }>;
 
@@ -68,9 +94,37 @@ export function Avatar({ name, className }: { name: string; className?: string }
   return <span className={cn("inline-block size-5 shrink-0 rounded-full shadow-[inset_0_1px_1px_rgb(255_255_255/45%),0_1px_2px_rgb(0_0_0/30%)]", className)} style={orbFor(name)} title={name} aria-hidden />;
 }
 
-function UserRow({ item, mine, branching }: { item: Item<"user">; mine: boolean; branching: Branching | null }) {
+function UserRow({ item, mine, branching, extras }: { item: Item<"user">; mine: boolean; branching: Branching | null; extras: MessageExtras | null }) {
+  // A host before 0.3.0 names the files but not their ids: they show as cards.
+  const files = extras?.filesOf(item.id) ?? (item.files ?? []).map((name, index): FileRef => ({ id: `${item.id}:${index}`, name, size: null, image: false, url: null, missing: false }));
+  const fetch = extras?.fetch ?? (() => undefined);
+  const editing = mine && item.via == null ? (extras?.editing ?? null) : null;
+  const pending = editing?.pending?.promptId === item.id ? editing.pending : null;
+  const text = item.full ?? item.text;
+  const ids = files.filter((file) => !file.id.startsWith(`${item.id}:`)).map((file) => file.id);
+  if (editing !== null && (editing.editingId === item.id || pending?.error)) {
+    return (
+      <div className="flex flex-col items-end gap-1.5" data-prompt-id={item.id}>
+        <PromptEditor
+          key={pending?.error ?? "edit"}
+          initial={pending?.draft ?? { text, files: ids }}
+          files={files}
+          running={editing.running}
+          busy={pending?.busy ?? false}
+          error={pending?.error ?? null}
+          onCancel={editing.onCancel}
+          onSend={(draft) => editing.onSend(item.id, draft)}
+          onFetch={fetch}
+        />
+      </div>
+    );
+  }
+  const shownText = pending ? pending.draft.text : item.text;
+  const shownFiles = pending ? files.filter((file) => pending.draft.files.includes(file.id)) : files;
+  const pictures = shownPictures(shownFiles);
+  const versions = extras?.versionsOf(item.id) ?? null;
   return (
-    <div className={cn("group flex flex-col gap-1.5", mine ? "items-end" : "items-start")}>
+    <div className={cn("group flex flex-col gap-1.5", mine ? "items-end" : "items-start")} data-prompt-id={item.id}>
       {!mine ? (
         <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <Avatar name={item.name} />
@@ -79,54 +133,38 @@ function UserRow({ item, mine, branching }: { item: Item<"user">; mine: boolean;
           {item.viaProposal ? <span>· approved by the host</span> : null}
         </div>
       ) : null}
-      <div
-        className={cn(
-          "min-w-0 max-w-[80%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed whitespace-pre-wrap wrap-break-word text-message-foreground",
-          // Someone else's turn hangs off their name, like a reply in a thread.
-          !mine && "ms-6.5 rounded-ss-md",
-          item.role !== "host" && !mine ? "bg-guest-surface" : "bg-message",
-        )}
-        data-user-message-bubble=""
-      >
-        {item.via ? <span className="me-1 font-mono text-xs text-muted-foreground">/{item.via}</span> : null}
-        {item.text}
-        {item.files && item.files.length > 0 ? <SentFiles files={item.files} mine={mine} /> : null}
-      </div>
-      {branching !== null ? (
+      {shownFiles.length > 0 ? <MessageFiles files={shownFiles} mine={mine} onFetch={fetch} onOpen={extras ? (id) => extras.openPictures(pictures, Math.max(0, pictures.findIndex((file) => file.id === id))) : undefined} /> : null}
+      {shownText.trim() !== "" || item.via ? (
+        <div
+          className={cn(
+            "min-w-0 max-w-[80%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed whitespace-pre-wrap wrap-break-word text-message-foreground transition-opacity duration-200",
+            // Someone else's turn hangs off their name, like a reply in a thread.
+            !mine && "ms-6.5 rounded-ss-md",
+            item.role !== "host" && !mine ? "bg-guest-surface" : "bg-message",
+            pending && "opacity-70",
+          )}
+          data-user-message-bubble=""
+        >
+          {item.via ? <span className="me-1 font-mono text-xs text-muted-foreground">/{item.via}</span> : null}
+          {shownText}
+        </div>
+      ) : null}
+      {pending ? (
+        <p className="-mb-2 flex h-6 items-center gap-1.5 pe-1 text-2xs text-muted-foreground" role="status">
+          <Spinner size="xs" />
+          {t("Starting a new version…")}
+        </p>
+      ) : branching !== null || editing !== null || (versions !== null && versions.total > 1) ? (
         <PromptActions
           promptId={item.id}
-          text={item.full ?? item.text}
+          text={text}
           mine={mine}
-          busy={branching.pending?.promptId === item.id ? (branching.pending.retry ? "retry" : "branch") : null}
-          locked={branching.pending !== null}
-          onBranch={branching.onBranch}
+          busy={branching?.pending?.promptId === item.id ? (branching.pending.retry ? "retry" : "branch") : null}
+          locked={(branching?.pending ?? null) !== null || (editing?.pending ?? null) !== null || editing?.online === false}
+          onBranch={branching?.onBranch ?? null}
+          onEdit={editing !== null ? () => editing.onStart(item.id) : null}
+          versions={versions}
         />
-      ) : null}
-    </div>
-  );
-}
-
-/** The files a prompt carried; this person's own pictures show as thumbnails. */
-function SentFiles({ files, mine }: { files: string[]; mine: boolean }) {
-  const pictures = mine ? files.map((file) => ({ file, url: sentPicture(file) })).filter((entry): entry is { file: string; url: string } => entry.url !== null) : [];
-  const named = files.filter((file) => !pictures.some((picture) => picture.file === file));
-  return (
-    <div className="mt-2 flex flex-col gap-1.5">
-      {pictures.length > 0 ? (
-        <div className="flex flex-wrap gap-1.5">
-          {pictures.map((picture, index) => (
-            <img key={`${picture.file}-${index}`} src={picture.url} alt={picture.file} title={picture.file} className="max-h-40 max-w-56 rounded-lg object-cover ring-1 ring-foreground/10" />
-          ))}
-        </div>
-      ) : null}
-      {named.length > 0 ? (
-        <div className="flex flex-wrap gap-1">
-          {named.map((file, index) => (
-            <span key={`${file}-${index}`} className="rounded-md bg-background/50 px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
-              {file}
-            </span>
-          ))}
-        </div>
       ) : null}
     </div>
   );
@@ -468,12 +506,12 @@ function SubAgentRow({ item }: { item: Item<"tool"> }) {
   );
 }
 
-function row(item: FeedItem, meId: string | null, rows: Disclosure, branching: Branching | null): ReactNode {
+function row(item: FeedItem, meId: string | null, rows: Disclosure, branching: Branching | null, extras: MessageExtras | null): ReactNode {
   switch (item.kind) {
     case "banner":
       return null;
     case "user":
-      return <UserRow key={item.id} item={item} mine={item.participantId === meId} branching={branching} />;
+      return <UserRow key={item.id} item={item} mine={item.participantId === meId} branching={branching} extras={extras} />;
     case "assistant":
       return item.text.trim() === "" ? null : <Markdown key={item.id} text={item.text} streaming={item.streaming} className="px-1" />;
     case "tool":
@@ -483,7 +521,7 @@ function row(item: FeedItem, meId: string | null, rows: Disclosure, branching: B
     case "chat":
       return <ChatRow key={item.id} item={item} />;
     case "notice":
-      return <NoticeRow key={item.id} item={item} />;
+      return extras?.hidden.has(item.id) ? null : <NoticeRow key={item.id} item={item} />;
     case "briefing":
       return <CardRow key={item.id} title={`Briefing from ${item.from}${item.update ? " (update)" : ""}`} text={item.text} />;
     case "shown":
@@ -491,7 +529,7 @@ function row(item: FeedItem, meId: string | null, rows: Disclosure, branching: B
   }
 }
 
-export function Timeline({ items, meId, activity, branching = null }: { items: FeedItem[]; meId: string | null; activity: Current | null; branching?: Branching | null }) {
+export function Timeline({ items, meId, activity, branching = null, extras = null }: { items: FeedItem[]; meId: string | null; activity: Current | null; branching?: Branching | null; extras?: MessageExtras | null }) {
   const tools = useDisclosure();
   const groups = useDisclosure();
   // Consecutive tool calls read as one block of work, tight together, not one row per turn.
@@ -510,7 +548,7 @@ export function Timeline({ items, meId, activity, branching = null }: { items: F
     // Empty answers between tool calls do not break the block.
     if (item.kind === "assistant" && item.text.trim() === "") continue;
     flush();
-    rows.push(row(item, meId, tools, branching));
+    rows.push(row(item, meId, tools, branching, extras));
   }
   flush();
   return (

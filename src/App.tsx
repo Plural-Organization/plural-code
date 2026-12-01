@@ -33,6 +33,7 @@ import { Button } from "./components/ui/button";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogPopup, DialogTitle } from "./components/ui/dialog";
 import { Spinner } from "./components/ui/spinner";
 import { familyOf, forgetBranch, parentOf, useBranchNotes, type Lineage } from "./lib/branches";
+import type { VersionSession } from "./lib/versions";
 import { agoPhrase, desktop, folderName, reason, type Hosted, type SavedSession, type TunnelKind, type TelegramStatus, type TrayAction } from "./platform";
 
 const FOLDERS_KEY = "plural.desktop.folders";
@@ -144,6 +145,23 @@ export function App() {
     [sessions, branchNotes],
   );
   const parents = useMemo(() => new Map(lineage.map((entry) => [entry.room, entry.parent])), [lineage]);
+  // What each session was forked from and where: an edited prompt's versions.
+  const versions = useMemo<VersionSession[]>(
+    () =>
+      sessions.map((session) => {
+        const note = branchNotes[session.room];
+        return {
+          room: session.room,
+          parent: parents.get(session.room) ?? null,
+          before: session.forked_before ?? note?.before ?? null,
+          anchor: note?.anchor ?? null,
+          createdAt: session.created_at,
+          // A plain branch sends nothing again: it is a branch of the session, not a version of a prompt.
+          branch: note !== undefined && !note.edit && !note.retry,
+        };
+      }),
+    [sessions, parents, branchNotes],
+  );
 
   const projects = useMemo<Project[]>(() => {
     const byFolder = new Map<string, Project>();
@@ -217,14 +235,14 @@ export function App() {
     await start(picked.folder, null);
   };
 
-  const open = (folder: string, room: string) => {
+  const open = async (folder: string, room: string): Promise<void> => {
     setSettings(null);
     setMission(false);
     if (hosted.some((entry) => entry.room === room)) {
       setActive(room);
       return;
     }
-    void start(folder, room);
+    await start(folder, room);
   };
 
   const stop = async (room: string) => {
@@ -293,7 +311,7 @@ export function App() {
   const waiting = waitingCount(cards);
   const openCard = (card: Card) => {
     if (card.kind === "joined") openJoined(card.room);
-    else open(hosted.find((entry) => entry.room === card.room)?.folder ?? "", card.room);
+    else void open(hosted.find((entry) => entry.room === card.room)?.folder ?? "", card.room);
   };
   const missionAction = useRef<(action: string, detail?: unknown) => void>(() => undefined);
   missionAction.current = (action, detail) => {
@@ -460,7 +478,9 @@ export function App() {
                   }}
                   family={familyOf(room, lineage, branchNotes)}
                   onOpenSession={(other) => open(sessions.find((item) => item.room === other)?.workspace ?? entry.folder, other)}
-                  onBranched={(made) => void start(entry.folder, made, entry.share, entry.tunnel?.kind)}
+                  onBranched={(made) => start(entry.folder, made, entry.share, entry.tunnel?.kind, true)}
+                  versions={versions}
+                  active={shown}
                 />
               </ErrorBoundary>
             </div>

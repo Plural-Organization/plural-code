@@ -12,6 +12,12 @@ export interface BranchNote {
   /** Sent again in the branch once it opens: a retry. */
   retry: boolean;
   createdAt: string;
+  /** The prompt it was cut before, by id, for an engine that does not say. */
+  before?: string | null;
+  /** Made by editing that prompt: a version of it. */
+  edit?: boolean;
+  /** The branch's own prompt for that cut, once it was seen. */
+  anchor?: string | null;
 }
 
 type Notes = Record<string, BranchNote>;
@@ -38,6 +44,28 @@ export function rememberBranch(room: string, note: BranchNote): void {
   listeners.forEach((listener) => listener());
 }
 
+/** The prompt a branch answered its cut with, once the branch shows it; `known` is what the
+ * engine says of a branch this app did not make. */
+export function rememberAnchor(room: string, anchor: string, known: BranchNote): void {
+  const note = notes[room] ?? known;
+  if (note.anchor === anchor) return;
+  rememberBranch(room, { ...note, anchor });
+}
+
+// Where to put a message on screen once another version of it opens, by room.
+const scrolls = new Map<string, { promptId: string | null; top: number }>();
+
+export function queueScroll(room: string, place: { promptId: string | null; top: number }): void {
+  scrolls.set(room, place);
+}
+
+/** The place waiting for `room`; `done` drops it once it was used. */
+export function takeScroll(room: string, done: boolean): { promptId: string | null; top: number } | null {
+  const place = scrolls.get(room) ?? null;
+  if (done) scrolls.delete(room);
+  return place;
+}
+
 export function forgetBranch(room: string): void {
   if (!(room in notes)) return;
   const { [room]: _gone, ...rest } = notes;
@@ -60,17 +88,22 @@ export function useBranchNotes(): Notes {
   );
 }
 
-// A prompt to send in a branch as soon as it opens, by room: "retry from here".
-const resend = new Map<string, string>();
-
-export function queueResend(room: string, text: string): void {
-  resend.set(room, text);
+// A prompt to send in a branch as soon as it opens, by room: "retry from here", or an edit.
+export interface Resend {
+  text: string;
+  attachments: string[];
 }
 
-export function takeResend(room: string): string | null {
-  const text = resend.get(room) ?? null;
+const resend = new Map<string, Resend>();
+
+export function queueResend(room: string, text: string, attachments: string[] = []): void {
+  resend.set(room, { text, attachments });
+}
+
+export function takeResend(room: string): Resend | null {
+  const queued = resend.get(room) ?? null;
   resend.delete(room);
-  return text;
+  return queued;
 }
 
 export interface Lineage {

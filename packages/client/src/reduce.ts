@@ -221,6 +221,7 @@ function apply(state: SessionState, record: EventRecord): SessionState {
           output: "",
           via: event.via ?? null,
           display: event.display ?? null,
+          attachments: event.attachments,
         },
       );
     case "prompt.dequeued":
@@ -243,6 +244,7 @@ function apply(state: SessionState, record: EventRecord): SessionState {
         output: "",
         via: null,
         display: null,
+        attachments: [],
       });
     case "context.compacted":
       return append(
@@ -257,6 +259,7 @@ function apply(state: SessionState, record: EventRecord): SessionState {
           output: "",
           via: null,
           display: null,
+          attachments: [],
         },
       );
     case "tool.started":
@@ -270,6 +273,7 @@ function apply(state: SessionState, record: EventRecord): SessionState {
         output: "",
         via: null,
         display: null,
+        attachments: [],
       });
     case "tool.ended":
       return {
