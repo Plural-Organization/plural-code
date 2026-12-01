@@ -1,4 +1,4 @@
-import { assertNever, cacheHitLabel, findPerson, isSkillCommand, label, localCommand, lastReply, mentionable, parseChat, parseSlash, routeOf, ruleLine, SlashError, type ProposalView } from "@plural/client";
+import { assertNever, cacheHitLabel, findPerson, isSkillCommand, label, localCommand, lastReply, mentionable, parseChat, parsePreviewInput, participantName, parseSlash, PREVIEW_TITLE_CHARS, routeOf, ruleLine, SlashError, type ProposalView } from "@plural/client";
 import { t } from "~/i18n";
 import { copyText } from "../lib/clipboard";
 import { commandName, helpText, isHostOnly, pluginHints } from "../lib/commands";
@@ -118,6 +118,43 @@ export function useSubmit({ session, editing, onEdited, onLeave, flash, onDraw }
         }
         return true;
       }
+      case "handover": {
+        const [verb, ...names] = rest;
+        const offer = state.handover;
+        if (verb === undefined) {
+          notify("accent", offer === null ? "the host is yours; /handover <name> offers it to someone here" : `offered to ${offer.name}${offer.accepted ? ", who is taking it over" : ", waiting for their answer"}`);
+        } else if (verb === "cancel") {
+          send({ type: "host.handover_cancel" });
+        } else {
+          const person = findPerson([verb, ...names].join(" "), mentionable(state, projection.meId));
+          if (person === null) {
+            notify("warn", "usage: /handover <name> | /handover cancel (see /who)");
+          } else if (person.role !== "participant") {
+            notify("warn", `${person.label} cannot write; give them the right first (/access allow ${person.label})`);
+          } else {
+            send({ type: "host.handover_offer", participant_id: person.id });
+            notify("accent", `waiting for ${person.label} to take the host over, on their computer. It happens in their terminal`);
+          }
+        }
+        return true;
+      }
+      case "approver": {
+        const [verb, ...names] = rest;
+        if (verb === undefined) {
+          const named = state.approvers.map((id) => participantName(state, id));
+          notify("accent", named.length === 0 ? "nobody can approve for you; /approver add <name>" : `can approve for you: ${named.join(", ")}`);
+        } else {
+          const person = findPerson(names.join(" "), mentionable(state, projection.meId));
+          if (person === null || (verb !== "add" && verb !== "rm")) {
+            notify("warn", "usage: /approver [add|rm <name>]");
+          } else if (verb === "add" && person.role !== "participant") {
+            notify("warn", `${person.label} cannot write; give them the right first (/access allow ${person.label})`);
+          } else {
+            send({ type: "approver.set", participant_id: person.id, enabled: verb === "add" });
+          }
+        }
+        return true;
+      }
       case "kick": {
         const person = findPerson(rest.join(" "), mentionable(state, projection.meId));
         if (person === null) {
@@ -136,15 +173,17 @@ export function useSubmit({ session, editing, onEdited, onLeave, flash, onDraw }
         onLeave();
         return true;
       case "preview": {
-        if (!isHost) { notify("warn", "only the host shares a local server"); return true; }
+        if (!isHost) { notify("warn", "only the host shares the preview"); return true; }
         const value = rest[0];
+        const parsed = value === undefined || value === "off" ? null : parsePreviewInput(value);
+        const title = rest.slice(1).join(" ").slice(0, PREVIEW_TITLE_CHARS);
         if (value === "off") {
           send({ type: "preview.set", port: null });
-          notify("dim", "the local preview is no longer shared");
-        } else if (value && /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 65535) {
-          send({ type: "preview.set", port: Number(value), title: rest.slice(1).join(" ") || `localhost:${value}` });
-          notify("accent", `localhost:${value} opens in the canvas of everyone on the web`);
-        } else notify("warn", "usage: /preview <port> [title] or /preview off");
+          notify("dim", "the preview is no longer shared");
+        } else if (parsed?.ok) {
+          send({ ...parsed.command, ...(title ? { title } : {}) });
+          notify("accent", parsed.external ? `${parsed.label} opens in everyone's preview, loaded by each browser` : `${parsed.label} opens in everyone's preview`);
+        } else notify("warn", "usage: /preview <port|url> [title] or /preview off");
         return true;
       }
       case "draw":

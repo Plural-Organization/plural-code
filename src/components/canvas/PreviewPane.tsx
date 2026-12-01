@@ -1,9 +1,10 @@
-// The site the host shares, live beside the chat: the host's own server straight from this computer,
-// a guest's through the address the host hands out. It reloads when the agent changes files.
-import { kindOf, type Command, type FeedItem, type SessionState } from "@plural/client";
+// The page the host shares, live beside the chat. The host's own server loads straight from this
+// computer for the host and through the address the host hands out for a guest; a site on the
+// internet loads from its own address for everyone. It reloads when the agent changes files.
+import { hostAddress, kindOf, parsePreviewInput, PREVIEW_URL_CHARS, previewInput, previewLabel, safeFrameAddress, type Command, type FeedItem, type PreviewInput, type SessionState } from "@plural/client";
 
 type PreviewView = NonNullable<SessionState["preview"]>;
-import { ExternalLinkIcon, GlobeIcon, MonitorIcon, RotateCwIcon, SmartphoneIcon, TabletIcon, XIcon } from "lucide-react";
+import { BotIcon, ExternalLinkIcon, GlobeIcon, MonitorIcon, RotateCwIcon, ServerIcon, SmartphoneIcon, TabletIcon, XIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { t } from "~/i18n";
 import { cn } from "~/lib/utils";
@@ -32,13 +33,15 @@ interface PreviewPaneProps {
 export function PreviewPane({ preview, isHost, items, send, openPreview }: PreviewPaneProps) {
   const [editing, setEditing] = useState(false);
   if (preview === null || editing) {
-    return isHost ? <PortForm current={preview} send={send} onDone={() => setEditing(false)} onCancel={preview ? () => setEditing(false) : undefined} /> : <NoPreview />;
+    return isHost ? <AddressForm current={preview} send={send} onDone={() => setEditing(false)} onCancel={preview ? () => setEditing(false) : undefined} /> : <NoPreview />;
   }
   return <Live key={preview.id} preview={preview} isHost={isHost} items={items} send={send} openPreview={openPreview} onChange={() => setEditing(true)} />;
 }
 
 function Live({ preview, isHost, items, send, openPreview, onChange }: Omit<PreviewPaneProps, "preview"> & { preview: PreviewView; onChange: () => void }) {
-  const [address, setAddress] = useState<string | null>(isHost ? `http://localhost:${preview.port}/` : null);
+  // A site is the same address for everyone and is never fetched by the host or the relay.
+  const external = preview.url !== null;
+  const [address, setAddress] = useState<string | null>(isHost || external ? hostAddress(preview) : null);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -62,7 +65,7 @@ function Live({ preview, isHost, items, send, openPreview, onChange }: Omit<Prev
   };
 
   useEffect(() => {
-    if (isHost) return;
+    if (isHost || external) return;
     let alive = true;
     setError(null);
     openPreview(preview.id)
@@ -71,15 +74,20 @@ function Live({ preview, isHost, items, send, openPreview, onChange }: Omit<Prev
     return () => {
       alive = false;
     };
-  }, [preview.id, isHost, openPreview]);
+  }, [preview.id, isHost, external, openPreview]);
 
   // Each load first asks the server again past the cache, so the frame shows the page as it is now;
   // on the host's computer a refused connection shows instead of an empty frame.
   const [shown, setShown] = useState<number | null>(null);
   useEffect(() => {
     if (address === null) return;
-    let alive = true;
     setLoading(true);
+    // Nothing is asked of a site before everyone's frame loads it.
+    if (external) {
+      setShown(reload);
+      return;
+    }
+    let alive = true;
     fetch(address, { mode: "no-cors", cache: "reload" })
       .then(() => {
         if (!alive) return;
@@ -96,7 +104,7 @@ function Live({ preview, isHost, items, send, openPreview, onChange }: Omit<Prev
     return () => {
       alive = false;
     };
-  }, [address, reload, isHost]);
+  }, [address, reload, isHost, external]);
 
   // Every file the agent changes, and every command it runs, may change the page.
   const edits = useMemo(
@@ -129,16 +137,30 @@ function Live({ preview, isHost, items, send, openPreview, onChange }: Omit<Prev
   const scale = wanted !== null && room > 0 && room < wanted ? room / wanted : 1;
   const frameWidth = wanted ?? box.width;
   const frameHeight = (box.height - inset * 2) / scale;
-  const host = `localhost:${preview.port}`;
+  const host = previewLabel(preview);
+  const opens = address === null ? null : safeFrame(address);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex shrink-0 items-center gap-1.5 border-b px-2.5 py-1.5">
-        <div className="flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md bg-muted/60 px-2 text-xs text-muted-foreground" title={address ?? host}>
-          <GlobeIcon className="size-3.5 shrink-0" />
+        <div
+          className={cn("flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md bg-muted/60 px-2 text-xs text-muted-foreground", external && "ring-1 ring-warning/50 ring-inset")}
+          title={external ? `${address ?? host}\n${t("Each person's browser loads this site directly")}` : (address ?? host)}
+        >
+          {external ? <GlobeIcon className="size-3.5 shrink-0 text-warning-foreground dark:text-warning" /> : <ServerIcon className="size-3.5 shrink-0" />}
           <span className="truncate">
-            <span className="text-foreground">{preview.title}</span>
-            {preview.title !== host ? <span className="ms-1.5 tabular-nums">{host}</span> : null}
+            {/* A site always shows its own address first: a title alone could pass for another. */}
+            {external ? (
+              <>
+                <span className="text-foreground">{host}</span>
+                {preview.title !== host ? <span className="ms-1.5">{preview.title}</span> : null}
+              </>
+            ) : (
+              <>
+                <span className="text-foreground">{preview.title}</span>
+                {preview.title !== host ? <span className="ms-1.5 tabular-nums">{host}</span> : null}
+              </>
+            )}
           </span>
         </div>
         <div className="flex items-center rounded-md bg-muted/60 p-0.5" role="radiogroup" aria-label={t("Device width")}>
@@ -163,10 +185,26 @@ function Live({ preview, isHost, items, send, openPreview, onChange }: Omit<Prev
         <Button size="icon-xs" variant="ghost-muted" title={t("Reload")} aria-label={t("Reload")} onClick={() => setReload((value) => value + 1)}>
           <RotateCwIcon />
         </Button>
-        <Button size="icon-xs" variant="ghost-muted" title={t("Open in browser")} aria-label={t("Open in browser")} disabled={address === null} onClick={() => address && window.open(address, "_blank")}>
+        <Button size="icon-xs" variant="ghost-muted" title={t("Open in browser")} aria-label={t("Open in browser")} disabled={opens === null || opens === "about:blank"} onClick={() => opens && opens !== "about:blank" && window.open(opens, "_blank")}>
           <ExternalLinkIcon />
         </Button>
       </div>
+      {external || preview.by_agent ? (
+        <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-1 text-2xs">
+          {external ? (
+            <span className="flex min-w-0 items-center gap-1 font-medium text-warning-foreground dark:text-warning">
+              <GlobeIcon className="size-3 shrink-0" />
+              <span className="truncate">{t("Everyone sees this site")}</span>
+            </span>
+          ) : null}
+          {preview.by_agent ? (
+            <span className="flex min-w-0 items-center gap-1 text-muted-foreground">
+              <BotIcon className="size-3 shrink-0" />
+              <span className="truncate">{t("Opened by the agent")}</span>
+            </span>
+          ) : null}
+        </div>
+      ) : null}
       <div ref={stage} className={cn("relative min-h-0 flex-1 overflow-hidden", wanted !== null && "bg-muted/30")}>
         {error !== null ? (
           <Notice title={t("The preview did not open")} detail={error} />
@@ -179,9 +217,11 @@ function Live({ preview, isHost, items, send, openPreview, onChange }: Omit<Prev
                 <Button size="xs" variant="outline" onClick={() => setReload((value) => value + 1)}>
                   <RotateCwIcon /> {t("Try again")}
                 </Button>
-                <Button size="xs" variant="ghost-muted" onClick={onChange}>
-                  {t("Change the port")}
-                </Button>
+                {isHost ? (
+                  <Button size="xs" variant="ghost-muted" onClick={onChange}>
+                    {t("Change the address")}
+                  </Button>
+                ) : null}
               </div>
             }
           />
@@ -215,11 +255,12 @@ function Live({ preview, isHost, items, send, openPreview, onChange }: Omit<Prev
         ) : null}
       </div>
       {isHost ? (
-        <div className="flex shrink-0 items-center gap-2 border-t px-3 py-1.5 text-2xs text-muted-foreground">
-          <span className="truncate">{t("Everyone in the session sees this page")}</span>
+        <div className="@container flex shrink-0 items-center gap-2 border-t px-3 py-1.5 text-2xs text-muted-foreground">
+          {/* A site says so above the page already; a narrow pane keeps the buttons. */}
+          {external ? null : <span className="hidden truncate @lg:block">{t("Everyone in the session sees this page")}</span>}
           <span className="grow" />
           <Button size="xs" variant="ghost-muted" onClick={onChange}>
-            {t("Change the port")}
+            {t("Change the address")}
           </Button>
           <Button size="xs" variant="ghost-destructive" onClick={() => send({ type: "preview.set", port: null })}>
             <XIcon /> {t("Stop sharing")}
@@ -230,46 +271,74 @@ function Live({ preview, isHost, items, send, openPreview, onChange }: Omit<Prev
   );
 }
 
-function PortForm({ current, send, onDone, onCancel }: { current: PreviewView | null; send: (command: Command) => void; onDone: () => void; onCancel?: () => void }) {
-  const [value, setValue] = useState(current ? String(current.port) : "5173");
-  const port = Number(value);
-  const valid = /^\d{1,5}$/.test(value) && port >= 1 && port <= 65535;
+const REASONS: Record<Exclude<PreviewInput, { ok: true }>["reason"], string> = {
+  empty: "Type a port or an address",
+  long: "The address is longer than {max} characters",
+  scheme: "Only http and https addresses open in the preview",
+  credentials: "An address with a user name or password is not allowed",
+  host: "That is not an address",
+  port: "A port is a number from 1 to 65535",
+};
+
+function AddressForm({ current, send, onDone, onCancel }: { current: PreviewView | null; send: (command: Command) => void; onDone: () => void; onCancel?: () => void }) {
+  const [value, setValue] = useState(current ? previewInput(current) : "5173");
+  const [tried, setTried] = useState(false);
+  const parsed = parsePreviewInput(value);
+  const problem = !parsed.ok && (tried || parsed.reason !== "empty") ? t(REASONS[parsed.reason], { max: PREVIEW_URL_CHARS }) : null;
   const share = () => {
-    if (!valid) return;
-    send({ type: "preview.set", port, title: `localhost:${port}` });
+    setTried(true);
+    if (!parsed.ok) return;
+    send(parsed.command);
     onDone();
   };
   return (
-    <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-8 pb-10 text-center">
+    <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-6 pb-10 text-center">
       <span className="mb-4 flex size-10 items-center justify-center rounded-xl bg-muted text-muted-foreground ring-1 ring-border">
         <GlobeIcon className="size-5" />
       </span>
-      <h3 className="text-base font-semibold text-balance text-foreground">{t("Preview a site running on this computer")}</h3>
-      <p className="mt-1.5 max-w-xs text-xs text-pretty text-muted-foreground">{t("Point the preview at your dev server. Everyone in the session sees the page, and it reloads when the agent edits files.")}</p>
+      <h3 className="text-base font-semibold text-balance text-foreground">{t("Show a site in the preview")}</h3>
+      <p className="mt-1.5 max-w-sm text-xs text-pretty text-muted-foreground">{t("Enter your dev server's port, or the address of a site. Everyone in the session sees the page.")}</p>
       <form
-        className="mt-5 flex w-full max-w-xs items-center gap-2"
+        className="mt-5 flex w-full max-w-sm items-center gap-2"
+        noValidate
         onSubmit={(event) => {
           event.preventDefault();
           share();
         }}
       >
-        <label className="flex h-8 min-w-0 flex-1 items-center rounded-lg border border-input bg-background ps-2.5 text-sm focus-within:ring-2 focus-within:ring-ring">
-          <span className="text-muted-foreground">localhost:</span>
-          <input
-            autoFocus
-            inputMode="numeric"
-            aria-label={t("Port")}
-            value={value}
-            onChange={(event) => setValue(event.target.value.replace(/\D/g, "").slice(0, 5))}
-            className="h-full w-full min-w-0 bg-transparent pe-2.5 tabular-nums outline-none"
-          />
-        </label>
-        <Button size="sm" type="submit" disabled={!valid}>
-          {t("Show localhost:{port}", { port: valid ? port : "" })}
+        <input
+          autoFocus
+          spellCheck={false}
+          autoCapitalize="off"
+          autoCorrect="off"
+          aria-label={t("Port or address")}
+          aria-invalid={problem !== null}
+          aria-describedby="preview-address-note"
+          placeholder="5173 · https://example.com"
+          maxLength={PREVIEW_URL_CHARS}
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && onCancel) {
+              event.preventDefault();
+              event.stopPropagation();
+              onCancel();
+            }
+          }}
+          className={cn(
+            "h-8 min-w-0 flex-1 rounded-lg border border-input bg-background px-2.5 text-sm tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            problem !== null && "border-destructive focus-visible:ring-destructive/40",
+          )}
+        />
+        <Button size="sm" type="submit" disabled={!parsed.ok}>
+          {t("Show")}
         </Button>
       </form>
+      <p id="preview-address-note" role={problem ? "alert" : undefined} className={cn("mt-2 min-h-4 max-w-sm text-2xs text-pretty", problem ? "text-destructive" : parsed.ok && parsed.external ? "font-medium text-warning-foreground dark:text-warning" : "text-muted-foreground")}>
+        {problem ?? (parsed.ok && parsed.external ? t("Everyone in the session will see {host}", { host: parsed.label }) : parsed.ok ? parsed.label : "")}
+      </p>
       {onCancel ? (
-        <Button size="xs" variant="ghost-muted" className="mt-3" onClick={onCancel}>
+        <Button size="xs" variant="ghost-muted" className="mt-2" onClick={onCancel}>
           {t("Cancel")}
         </Button>
       ) : null}
@@ -278,7 +347,7 @@ function PortForm({ current, send, onDone, onCancel }: { current: PreviewView | 
 }
 
 function NoPreview() {
-  return <Notice title={t("No preview yet")} detail={t("When the host shares a site from their computer, it shows here.")} />;
+  return <Notice title={t("No preview yet")} detail={t("When the host or the agent shares a site, it shows here.")} />;
 }
 
 function Notice({ title, detail, action }: { title: string; detail: string; action?: React.ReactNode }) {
@@ -293,13 +362,6 @@ function Notice({ title, detail, action }: { title: string; detail: string; acti
 
 /** Only a web page on another origin than the app's may fill the frame: a frame on the app's own
  * origin, or a javascript: address, would reach the app's bridge to this computer. */
-function safeFrame(address: string | null): string | undefined {
-  if (address === null) return undefined;
-  try {
-    const url = new URL(address);
-    if ((url.protocol === "http:" || url.protocol === "https:") && url.origin !== window.location.origin) return url.toString();
-  } catch {
-    // Not an address.
-  }
-  return "about:blank";
+function safeFrame(address: string | null): string {
+  return safeFrameAddress(address, window.location.origin);
 }
