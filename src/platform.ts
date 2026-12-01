@@ -12,6 +12,8 @@ export interface SavedSession {
   people: number;
   /** The session this one was branched from; an older engine does not say. */
   forked_from?: string | null;
+  /** The prompt of that session it was cut before; an older engine does not say. */
+  forked_before?: string | null;
 }
 
 export interface Hosted {
@@ -212,6 +214,9 @@ export interface PluralDesktop {
   copy(text: string): Promise<void>;
   paste(): Promise<string>;
   reveal(folder: string): Promise<string>;
+  /** A picture from the chat: saved where the person picks, answering the path or null; or opened in the system viewer. */
+  saveImage(name: string, data: Uint8Array): Promise<string | null>;
+  openImage(name: string, data: Uint8Array): Promise<string>;
   /** Menu actions; "tray" comes with what was picked in the menu bar icon's menu. */
   onMenu(listener: (action: string, detail?: unknown) => void): () => void;
   /** Tells the menu bar icon what waits for the person. */

@@ -36,8 +36,15 @@ export interface SessionView {
   feed: Feed;
   connection: ConnectionStatus;
   invite: Invite | null;
-  // Pictures on the board, as object URLs, by attachment id.
+  // Pictures on the board and on messages, as object URLs, by attachment id. Kept while the
+  // session is open and freed when it closes.
   pictures: Record<string, string>;
+  // Pictures the host would not hand out (not a picture, or gone), by attachment id.
+  missing: Record<string, true>;
+  // The files each prompt carried, by prompt id.
+  promptFiles: Record<string, string[]>;
+  // The feed's "X attached Y" notes, by note id: which attachment each one names.
+  attachNotes: Record<string, string>;
   // Questions plugin commands asked this person, oldest first.
   asks: PluginAsked[];
   // The trace on screen, null while it is closed: one run's spans, and the whole session's.
@@ -70,6 +77,9 @@ export interface Session extends SessionView {
   /** Like send, but the caller hears whether the host took it; nothing goes to the feed. */
   request: (command: Command) => Promise<void>;
   fetchPicture: (attachmentId: string) => void;
+  /** A picture this app already has the bytes of (one the person just attached), so the message
+   * shows it at once; the session takes over the object URL and frees it when it closes. */
+  adoptPicture: (attachmentId: string, url: string) => void;
   // This participant's own address of the server the host shares, which the host hands out.
   openPreview: (previewId: string) => Promise<string>;
   // Presence that may fail quietly: a host from an older release does not know it.
@@ -83,7 +93,7 @@ export interface Session extends SessionView {
 }
 
 export class SessionStore {
-  private view: SessionView = { projection: new Projection(), feed: emptyFeed(), connection: "connecting", invite: null, pictures: {}, asks: [], trace: null, skillHits: null, forked: null };
+  private view: SessionView = { projection: new Projection(), feed: emptyFeed(), connection: "connecting", invite: null, pictures: {}, missing: {}, promptFiles: {}, attachNotes: {}, asks: [], trace: null, skillHits: null, forked: null };
   private readonly asked = new Set<string>();
   private replied = false;
   private readonly listeners = new Set<() => void>();
@@ -176,10 +186,22 @@ export class SessionStore {
             continue;
           }
           if (event.type === "attachment.data") {
+            if (this.view.pictures[event.attachment_id] !== undefined) continue;
             const bytes = Uint8Array.from(atob(event.content_b64), (char) => char.charCodeAt(0));
             const url = URL.createObjectURL(new Blob([bytes], { type: event.media_type }));
             this.update({ pictures: { ...this.view.pictures, [event.attachment_id]: url } });
             continue;
+          }
+          if (event.type === "prompt.accepted" && event.attachments.length > 0) {
+            this.update({ promptFiles: { ...this.view.promptFiles, [event.prompt_id]: event.attachments } });
+          }
+          if (event.type === "session.snapshot") {
+            // A host from 0.3.0 on names each prompt's files in its history.
+            const carried: Record<string, string[]> = {};
+            for (const entry of event.state.transcript as (typeof event.state.transcript[number] & { attachments?: string[] })[]) {
+              if (entry.kind === "prompt" && entry.attachments !== undefined && entry.attachments.length > 0) carried[entry.id] = entry.attachments;
+            }
+            this.update({ promptFiles: { ...carried, ...this.view.promptFiles } });
           }
           if (event.type === "session.forked") {
             this.update({ forked: { room: event.room, title: event.title, beforePromptId: event.before_prompt_id ?? null } });
@@ -197,7 +219,13 @@ export class SessionStore {
           if (event.type === "invite.created") {
             this.update({ invite: { link: event.link, role: event.role, expiresAt: event.expires_at, reusable: event.reusable } });
           }
-          this.update({ feed: absorb(this.view.feed, event, client.projection) });
+          const feed = absorb(this.view.feed, event, client.projection);
+          const note = feed.items.at(-1);
+          if (event.type === "attachment.added" && note?.kind === "notice") {
+            this.update({ feed, attachNotes: { ...this.view.attachNotes, [note.id]: event.attachment.id } });
+          } else {
+            this.update({ feed });
+          }
         }
       } catch (error) {
         if (alive) {
@@ -210,6 +238,10 @@ export class SessionStore {
       off();
       this.clearPreviewRequests();
       client.close();
+      // The pictures go with the session: nothing keeps their bytes once it closes.
+      Object.values(this.view.pictures).forEach((url) => URL.revokeObjectURL(url));
+      this.asked.clear();
+      this.view = { ...this.view, pictures: {}, missing: {} };
     };
   }
 
@@ -257,7 +289,19 @@ export class SessionStore {
       return;
     }
     this.asked.add(attachmentId);
-    this.client.send({ type: "attachment.fetch", attachment_id: attachmentId }).catch(() => this.asked.delete(attachmentId));
+    this.client.send({ type: "attachment.fetch", attachment_id: attachmentId }).catch((error: unknown) => {
+      // A refusal is final (not a picture, or gone); a dropped connection may be asked again.
+      if (error instanceof CommandRejected) this.update({ missing: { ...this.view.missing, [attachmentId]: true } });
+      else this.asked.delete(attachmentId);
+    });
+  };
+
+  readonly adoptPicture = (attachmentId: string, url: string): void => {
+    const known = this.view.pictures[attachmentId];
+    if (known === url) return;
+    if (known !== undefined) URL.revokeObjectURL(known);
+    this.asked.add(attachmentId);
+    this.update({ pictures: { ...this.view.pictures, [attachmentId]: url } });
   };
 
   readonly openPreview = (previewId: string): Promise<string> => {
@@ -335,7 +379,7 @@ export function useSession(link: JoinLink, name: string, onFatal: (reason: strin
       stop();
     };
   }, [store]);
-  return { ...view, send: store.send, request: store.request, fetchPicture: store.fetchPicture, openPreview: store.openPreview, sendPresence: store.sendPresence, notify: store.notify, clearInvite: store.clearInvite, openTrace: store.openTrace, closeTrace: store.closeTrace, answer: store.answer, close: store.close };
+  return { ...view, send: store.send, request: store.request, fetchPicture: store.fetchPicture, adoptPicture: store.adoptPicture, openPreview: store.openPreview, sendPresence: store.sendPresence, notify: store.notify, clearInvite: store.clearInvite, openTrace: store.openTrace, closeTrace: store.closeTrace, answer: store.answer, close: store.close };
 }
 
 // The sessions whose first reply was counted, on this computer only, so reopening one counts nothing.

@@ -16,7 +16,7 @@ import {
   type JoinLink,
 } from "@plural/client";
 import { CableIcon, DoorOpenIcon, HandHelpingIcon, GitForkIcon, GlobeIcon, PanelRightIcon, PenToolIcon, AppWindowIcon, RotateCcwIcon, Trash2Icon, WifiOffIcon, CheckIcon, ChevronDownIcon, CopyIcon, EllipsisIcon, EyeIcon, FolderIcon, LinkIcon, PowerIcon, ShieldIcon, UsersIcon } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { activity as activityOf } from "~/lib/activity";
 import { pluginHints, skillHints } from "~/lib/commands";
 import { cn, sentenceCase } from "~/lib/utils";
@@ -41,9 +41,13 @@ import { Critter, CrewStrip } from "./details/Crew";
 import { DetailsPanel, type DetailsTab } from "./details/DetailsPanel";
 import { CanvasPane, type CanvasTab } from "./canvas/CanvasPane";
 import { Requests } from "./chat/Requests";
-import { Avatar, Timeline, type Branching } from "./chat/Timeline";
+import { Avatar, Timeline, type Branching, type Editing, type MessageExtras } from "./chat/Timeline";
+import { Lightbox, type LightboxState } from "./chat/Lightbox";
+import { looksLikePicture, type FileRef } from "./chat/MessageFiles";
+import type { EditDraft } from "./chat/PromptEditor";
+import { anchorOf, versionsOf, type VersionSession } from "~/lib/versions";
 import { BranchesMenu } from "./BranchesMenu";
-import { oneLine, queueResend, rememberBranch, takeResend, type BranchNode } from "~/lib/branches";
+import { oneLine, queueResend, queueScroll, rememberAnchor, rememberBranch, takeResend, takeScroll, type BranchNode } from "~/lib/branches";
 import { Backdrop } from "./Backdrop";
 import { useStoredWidth } from "./ResizeHandle";
 import { useAppearance } from "~/state/appearance";
@@ -75,9 +79,13 @@ interface SessionViewProps {
   /** The sessions this one was branched from and into, when it has any. */
   family?: BranchNode | null;
   /** A hosted session: open another saved session of this computer. */
-  onOpenSession?: (room: string) => void;
-  /** A hosted session: the host made a branch of it, to open now. */
-  onBranched?: (room: string) => void;
+  onOpenSession?: (room: string) => void | Promise<unknown>;
+  /** A hosted session: the host made a branch of it, to open now; answers why it did not open, if it did not. */
+  onBranched?: (room: string) => Promise<string | null> | void;
+  /** This computer's sessions with what they were forked from, for a prompt's versions. */
+  versions?: VersionSession[];
+  /** On screen now (a session in the background stays mounted, hidden). */
+  active?: boolean;
 }
 
 export function SessionView(props: SessionViewProps) {
@@ -87,7 +95,7 @@ export function SessionView(props: SessionViewProps) {
   return <Connected key={source.kind === "hosted" ? source.hosted.hostLink : source.room} link={link} {...props} />;
 }
 
-function Connected({ link, source, title, name, onStop, onShare, onTunnel, onRestart, onDelete, onOpenSettings, onClosed, onLeave, onHost, family = null, onOpenSession, onBranched }: SessionViewProps & { link: JoinLink }) {
+function Connected({ link, source, title, name, onStop, onShare, onTunnel, onRestart, onDelete, onOpenSettings, onClosed, onLeave, onHost, family = null, onOpenSession, onBranched, versions = [], active = true }: SessionViewProps & { link: JoinLink }) {
   const hosted = source.kind === "hosted" ? source.hosted : null;
   const room = hosted?.room ?? link.room;
   const tunnel = useTunnelStatus(hosted?.share === "tunnel" ? room : null, hosted?.tunnel ?? null);
@@ -233,7 +241,7 @@ function Connected({ link, source, title, name, onStop, onShare, onTunnel, onRes
     flash: (text) => setFlash(text),
     onDraw: () => openBoard(),
   });
-  const attachments = useAttachments(projection, session.request);
+  const attachments = useAttachments(projection, session.request, session.adoptPicture);
   const [budget, setBudget] = useState<number | null>(() => readBudget(room));
   const usageAnchor = useRef<HTMLDivElement>(null);
   const sendPrompt = (text: string) => {
@@ -290,12 +298,152 @@ function Connected({ link, source, title, name, onStop, onShare, onTunnel, onRes
     () => (canBranch ? { onBranch: (promptId, text, retry) => forkFrom(promptId, text, retry), pending: branchAsk?.promptId ? { promptId: branchAsk.promptId, retry: branchAsk.retry } : null } : null),
     [canBranch, branchAsk, send],
   );
-  // A retry's prompt goes out once the branch is up.
+  // A retry's or an edit's prompt goes out once the branch is up.
   useEffect(() => {
     if (hosted === null || !isHost || connection !== "online") return;
-    const text = takeResend(room);
-    if (text !== null) send({ type: "prompt.submit", text });
+    const queued = takeResend(room);
+    if (queued !== null) send({ type: "prompt.submit", text: queued.text, ...(queued.attachments.length > 0 ? { attachments: queued.attachments } : {}) });
   }, [hosted !== null, isHost, connection, room]);
+
+  // The files on each message: pictures from this app's own bytes or fetched from the host once,
+  // anything else as a card. A note that someone attached a file hides once the message shows it.
+  const filesOf = useCallback(
+    (promptId: string): FileRef[] | null => {
+      const ids = session.promptFiles[promptId];
+      if (ids === undefined) return null;
+      return ids.map((id) => {
+        const meta = state.attachments[id];
+        const name = meta?.name ?? t("a file");
+        return { id, name, size: meta?.size ?? null, image: looksLikePicture(name), url: session.pictures[id] ?? null, missing: session.missing[id] === true };
+      });
+    },
+    [session.promptFiles, state.attachments, session.pictures, session.missing],
+  );
+  const hiddenNotes = useMemo(() => {
+    const shown = new Set(Object.values(session.promptFiles).flat());
+    return new Set(Object.entries(session.attachNotes).filter(([, id]) => shown.has(id)).map(([note]) => note));
+  }, [session.promptFiles, session.attachNotes]);
+  const [lightbox, setLightbox] = useState<LightboxState | null>(null);
+
+  // Versions: an edited prompt lives on in forks cut before it; this session's own version of the
+  // prompt it was cut before is the first prompt sent after the fork.
+  const promptIds = useMemo(() => feed.items.filter((item) => item.kind === "user").map((item) => item.id), [feed.items]);
+  const self = versions.find((entry) => entry.room === room) ?? null;
+  const ownAnchor = self !== null && self.parent !== null && self.before !== null ? (self.anchor ?? anchorOf(promptIds, self.createdAt)) : null;
+  useEffect(() => {
+    if (ownAnchor !== null && self !== null && self.parent !== null) rememberAnchor(room, ownAnchor, { parent: self.parent, at: null, retry: false, createdAt: self.createdAt, before: self.before });
+  }, [ownAnchor]);
+  const kin = useMemo(() => versions.map((entry) => (entry.room === room ? { ...entry, anchor: ownAnchor } : entry)), [versions, room, ownAnchor]);
+  const [switching, setSwitching] = useState<string | null>(null);
+  useEffect(() => {
+    if (switching === null) return;
+    const timer = setTimeout(() => setSwitching(null), 20_000);
+    return () => clearTimeout(timer);
+  }, [switching]);
+  useEffect(() => {
+    if (!active) setSwitching(null);
+  }, [active]);
+  const versionStep = useCallback(
+    (promptId: string) => {
+      if (hosted === null || onOpenSession === undefined) return null;
+      const list = versionsOf(room, promptId, kin);
+      const index = list.findIndex((entry) => entry.room === room);
+      if (list.length < 2 || index < 0) return null;
+      return {
+        index,
+        total: list.length,
+        busy: switching === promptId,
+        onStep: (by: -1 | 1) => {
+          const target = list[index + by];
+          if (target === undefined) return;
+          // Land on the same message, where it sits on screen now.
+          const element = scroller.current?.querySelector<HTMLElement>(`[data-prompt-id="${CSS.escape(promptId)}"]`);
+          const top = element && scroller.current ? element.getBoundingClientRect().top - scroller.current.getBoundingClientRect().top : 80;
+          queueScroll(target.room, { promptId: target.promptId, top });
+          setSwitching(promptId);
+          void Promise.resolve(onOpenSession(target.room)).finally(() => setSwitching(null));
+        },
+      };
+    },
+    [hosted, onOpenSession, room, kin, switching],
+  );
+
+  // Editing your own prompt: fork the session right before it, open the fork and send the new text
+  // there. The host's own sessions only: a guest cannot fork someone else's session.
+  const canEdit = canBranch;
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editPending, setEditPending] = useState<(NonNullable<Editing["pending"]> & { made: string | null }) | null>(null);
+  const editRef = useRef(editPending);
+  editRef.current = editPending;
+  const openEdit = async (made: string, pending: NonNullable<typeof editPending>) => {
+    const problem = await onBranched?.(made);
+    if (problem) setEditPending({ ...pending, made, busy: false, error: t("The new version was made but did not open: {reason}", { reason: problem }) });
+    else setEditPending(null);
+  };
+  const sendEdit = async (promptId: string, draft: EditDraft) => {
+    setEditingId(null);
+    const previous = editRef.current;
+    // The fork was made and only failed to open: open it again rather than make another.
+    if (previous?.made && previous.promptId === promptId) {
+      const pending = { ...previous, draft, busy: true, error: null };
+      setEditPending(pending);
+      await openEdit(previous.made, pending);
+      return;
+    }
+    setEditPending({ promptId, draft, busy: true, error: null, made: null });
+    try {
+      if (state.run !== null) await session.request({ type: "run.abort" });
+      await session.request({ type: "session.fork", before_prompt_id: promptId });
+    } catch (error) {
+      setEditPending({ promptId, draft, busy: false, made: null, error: t("Could not start a new version: {reason}", { reason: error instanceof Error ? error.message : String(error) }) });
+    }
+  };
+  useEffect(() => {
+    const pending = editRef.current;
+    const made = session.forked;
+    if (pending === null || !pending.busy || pending.made !== null || made === null || made.beforePromptId !== pending.promptId) return;
+    const next = { ...pending, made: made.room };
+    setEditPending(next);
+    rememberBranch(made.room, { parent: room, at: oneLine(pending.draft.text), retry: false, edit: true, before: pending.promptId, createdAt: new Date().toISOString() });
+    queueResend(made.room, pending.draft.text, pending.draft.files);
+    void openEdit(made.room, next);
+  }, [session.forked]);
+  useEffect(() => {
+    // The fork never came back: say so where the edit was, keeping the text.
+    if (editPending === null || !editPending.busy) return;
+    const timer = setTimeout(() => {
+      const pending = editRef.current;
+      if (pending?.busy) setEditPending({ ...pending, busy: false, error: t("The engine did not answer. Try again.") });
+    }, 30_000);
+    return () => clearTimeout(timer);
+  }, [editPending?.busy]);
+  const extras = useMemo<MessageExtras>(
+    () => ({
+      filesOf,
+      fetch: session.fetchPicture,
+      hidden: hiddenNotes,
+      openPictures: (pictures, index) => setLightbox({ pictures, index }),
+      versionsOf: versionStep,
+      editing: canEdit
+        ? {
+            editingId,
+            pending: editPending,
+            running,
+            online: connection === "online",
+            onStart: (promptId) => {
+              setEditPending(null);
+              setEditingId(promptId);
+            },
+            onCancel: () => {
+              setEditingId(null);
+              setEditPending(null);
+            },
+            onSend: (promptId, draft) => void sendEdit(promptId, draft),
+          }
+        : null,
+    }),
+    [filesOf, hiddenNotes, versionStep, canEdit, editingId, editPending, running, state.run, connection],
+  );
   const meter = contextMeter(state);
   const others = Object.values(state.participants).filter((person) => person.id !== projection.meId);
   const [details, setDetails] = useState<DetailsTab | null>(() => {
@@ -363,6 +511,20 @@ function Connected({ link, source, title, name, onStop, onShare, onTunnel, onRes
     const element = scroller.current;
     if (element !== null && stick.current) element.scrollTop = element.scrollHeight;
   }, [feed.items, activity?.text]);
+
+  // Switched here from another version of a message: put that message where it was on screen.
+  useEffect(() => {
+    const element = scroller.current;
+    if (!active || element === null) return;
+    const wanted = takeScroll(room, false);
+    if (wanted === null) return;
+    const id = wanted.promptId ?? ownAnchor;
+    const target = id === null ? null : element.querySelector<HTMLElement>(`[data-prompt-id="${CSS.escape(id)}"]`);
+    if (target === null) return;
+    takeScroll(room, true);
+    element.scrollTop += target.getBoundingClientRect().top - element.getBoundingClientRect().top - wanted.top;
+    stick.current = element.scrollHeight - element.scrollTop - element.clientHeight < 80;
+  }, [feed.items, active, ownAnchor]);
 
   useEffect(() => {
     if (invite !== null) {
@@ -741,8 +903,9 @@ function Connected({ link, source, title, name, onStop, onShare, onTunnel, onRes
           stick.current = element.scrollHeight - element.scrollTop - element.clientHeight < 80;
         }}
       >
-        <Timeline items={prefs.showTools ? feed.items : feed.items.filter((item) => item.kind !== "tool")} meId={projection.meId} activity={activity} branching={branching} />
+        <Timeline items={prefs.showTools ? feed.items : feed.items.filter((item) => item.kind !== "tool")} meId={projection.meId} activity={activity} branching={branching} extras={extras} />
       </div>
+      <Lightbox state={lightbox} onIndex={(index) => setLightbox((current) => (current === null ? null : { ...current, index }))} onClose={() => setLightbox(null)} />
 
       {flash !== null ? (
         <div className="pointer-events-none absolute inset-x-0 bottom-28 z-40 flex justify-center">

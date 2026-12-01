@@ -1,8 +1,8 @@
 // The Plural desktop app: one window over the sessions this computer hosts. The window layout
 // and titlebar follow T3 Code (https://github.com/pingdotgg/t3code, MIT License).
 import { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, nativeTheme, shell } from "electron";
-import { existsSync, writeFileSync, statSync } from "node:fs";
-import { homedir } from "node:os";
+import { existsSync, mkdirSync, writeFileSync, statSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { basename, join, isAbsolute } from "node:path";
 import { Hosts, type Share } from "./hosts";
 import { tunnelTools } from "./tunnels";
@@ -218,6 +218,36 @@ ipcMain.handle("plural:reveal", (_event, folder: unknown) => {
   }
   shell.showItemInFolder(folder);
   return "";
+});
+// A picture from the chat, as the page has it: checked to be a picture by its bytes, kept to the
+// host's size limit, and named after its file without any folder in the name.
+const IMAGE_BYTES = 25_000_000;
+function chatImage(name: unknown, data: unknown): { name: string; data: Uint8Array } | null {
+  if (typeof name !== "string" || !(data instanceof Uint8Array) || data.byteLength === 0 || data.byteLength > IMAGE_BYTES) return null;
+  const starts = (bytes: number[], at = 0) => bytes.every((byte, index) => data[at + index] === byte);
+  const ext = starts([0x89, 0x50, 0x4e, 0x47]) ? "png" : starts([0xff, 0xd8, 0xff]) ? "jpg" : starts([0x47, 0x49, 0x46, 0x38]) ? "gif" : starts([0x52, 0x49, 0x46, 0x46]) && starts([0x57, 0x45, 0x42, 0x50], 8) ? "webp" : null;
+  if (ext === null) return null;
+  const stem = basename(name).replace(/[^\p{L}\p{N} ._-]/gu, "_").replace(/^\.+/, "").replace(/\.[^.]*$/, "").slice(0, 120) || "image";
+  return { name: `${stem}.${ext}`, data };
+}
+ipcMain.handle("plural:image-save", async (_event, name: unknown, data: unknown) => {
+  const image = chatImage(name, data);
+  if (image === null) return null;
+  const options: Electron.SaveDialogOptions = { defaultPath: join(app.getPath("downloads"), image.name) };
+  const picked = main ? await dialog.showSaveDialog(main, options) : await dialog.showSaveDialog(options);
+  if (picked.canceled || picked.filePath === undefined) return null;
+  writeFileSync(picked.filePath, image.data);
+  return picked.filePath;
+});
+ipcMain.handle("plural:image-open", async (_event, name: unknown, data: unknown) => {
+  const image = chatImage(name, data);
+  if (image === null) return "not a picture";
+  const folder = join(tmpdir(), "plural-images", String(Date.now()));
+  mkdirSync(folder, { recursive: true, mode: 0o700 });
+  const path = join(folder, image.name);
+  writeFileSync(path, image.data, { mode: 0o600 });
+  // The default viewer for a picture: Preview on a Mac.
+  return shell.openPath(path);
 });
 ipcMain.handle("plural:open-url", (_event, url: string) => (/^https:\/\/(t\.me|plrl\.host|github\.com|skills\.sh|docs\.plrl\.host)\//.test(url) ? shell.openExternal(url) : undefined));
 const login = new Login();

@@ -24,13 +24,6 @@ export interface Attachment {
   error: string | null;
 }
 
-// Pictures this person sent, by file name, so their own messages can show them. The host hands out
-// only board pictures, so someone else's attachment shows as its name.
-const sentPictures = new Map<string, string>();
-export function sentPicture(name: string): string | null {
-  return sentPictures.get(name) ?? null;
-}
-
 /** The media type the host would see, judged by the bytes as the host does. */
 function imageType(data: Uint8Array): string | null {
   const starts = (bytes: number[], at = 0) => bytes.every((byte, index) => data[at + index] === byte);
@@ -73,15 +66,16 @@ function nameOf(file: File): string {
   return `screenshot-${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}.${ext}`;
 }
 
-export function useAttachments(projection: Projection, request: (command: Command) => Promise<void>) {
+/** `adopt` takes the picture of each image as it is sent, so the message shows the local bytes at once. */
+export function useAttachments(projection: Projection, request: (command: Command) => Promise<void>, adopt?: (attachmentId: string, url: string) => void) {
   const [items, setItems] = useState<Attachment[]>([]);
   const counter = useRef(0);
   const retries = useRef(new Map<string, () => Promise<void>>());
   const latest = useRef(items);
   latest.current = items;
 
-  // Previews not sent are freed when the session closes.
-  useEffect(() => () => latest.current.forEach((item) => item.preview && ![...sentPictures.values()].includes(item.preview) && URL.revokeObjectURL(item.preview)), []);
+  // Previews not sent are freed when the session closes; sent ones belong to the session's pictures.
+  useEffect(() => () => latest.current.forEach((item) => item.preview && URL.revokeObjectURL(item.preview)), []);
 
   const patch = (key: string, changes: Partial<Attachment>) => setItems((current) => current.map((item) => (item.key === key ? { ...item, ...changes } : item)));
 
@@ -162,7 +156,7 @@ export function useAttachments(projection: Projection, request: (command: Comman
   /** Hands over the ready ids and clears the tray; the pictures stay for the sent message. */
   const take = (): string[] => {
     const ready = items.filter((item) => item.status === "ready" && item.id !== null);
-    ready.forEach((item) => item.preview && sentPictures.set(item.name, item.preview));
+    ready.forEach((item) => (item.image && item.preview && adopt ? adopt(item.id!, item.preview) : item.preview && URL.revokeObjectURL(item.preview)));
     items.filter((item) => item.status === "error").forEach((item) => item.preview && URL.revokeObjectURL(item.preview));
     retries.current.clear();
     setItems([]);
