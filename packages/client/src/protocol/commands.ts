@@ -106,6 +106,12 @@ export interface CommandsSchema {
     | ContextCompact
     | SessionFork
     | PromptModeSet
+    | ApproverSet
+    | HostHandoverOffer
+    | HostHandoverAnswer
+    | HostHandoverFetch
+    | HostHandoverReady
+    | HostHandoverCancel
     | GuestAgentSet
     | PermissionModeSet
     | ChatModeSet
@@ -155,6 +161,7 @@ export interface CommandsSchema {
  */
 export interface SessionHello {
   client: ClientInfo;
+  handovers?: number;
   invite?: string | null;
   join?: string | null;
   name?: string | null;
@@ -197,6 +204,7 @@ export interface HistoryGet {
  */
 export interface PromptSubmit {
   attachments?: string[];
+  client_request_id?: string | null;
   delivery?: "now" | "steer" | "follow_up";
   text: string;
   type?: "prompt.submit";
@@ -242,6 +250,7 @@ export interface RunAbort {
  * via the `definition` "InviteCreate".
  */
 export interface InviteCreate {
+  client_request_id?: string | null;
   reusable?: boolean;
   role?: "host" | "participant" | "viewer";
   ttl_s?: number;
@@ -375,6 +384,59 @@ export interface SessionFork {
 export interface PromptModeSet {
   mode: PromptMode;
   type?: "session.set_prompt_mode";
+}
+/**
+ * This interface was referenced by `CommandsSchema`'s JSON-Schema
+ * via the `definition` "ApproverSet".
+ */
+export interface ApproverSet {
+  enabled: boolean;
+  participant_id: string;
+  type?: "approver.set";
+}
+/**
+ * This interface was referenced by `CommandsSchema`'s JSON-Schema
+ * via the `definition` "HostHandoverOffer".
+ */
+export interface HostHandoverOffer {
+  participant_id: string;
+  type?: "host.handover_offer";
+}
+/**
+ * The offered participant's answer; to accept, a key to seal to and their host key.
+ *
+ * This interface was referenced by `CommandsSchema`'s JSON-Schema
+ * via the `definition` "HostHandoverAnswer".
+ */
+export interface HostHandoverAnswer {
+  accept: boolean;
+  host_key?: string | null;
+  seal_key?: string | null;
+  type?: "host.handover_answer";
+}
+/**
+ * This interface was referenced by `CommandsSchema`'s JSON-Schema
+ * via the `definition` "HostHandoverFetch".
+ */
+export interface HostHandoverFetch {
+  part: number;
+  type?: "host.handover_fetch";
+}
+/**
+ * The successor has the session, checked it, and is ready to open the room.
+ *
+ * This interface was referenced by `CommandsSchema`'s JSON-Schema
+ * via the `definition` "HostHandoverReady".
+ */
+export interface HostHandoverReady {
+  type?: "host.handover_ready";
+}
+/**
+ * This interface was referenced by `CommandsSchema`'s JSON-Schema
+ * via the `definition` "HostHandoverCancel".
+ */
+export interface HostHandoverCancel {
+  type?: "host.handover_cancel";
 }
 /**
  * This interface was referenced by `CommandsSchema`'s JSON-Schema
@@ -736,15 +798,19 @@ export interface AttachmentFetch {
   type?: "attachment.fetch";
 }
 /**
- * The host explicitly shares one loopback HTTP server; None disables it.
+ * The host shares one loopback HTTP server by `port`, or a page by `url`; neither stops it.
+ *
+ * A `url` is absolute http(s), without a user name or password; one on the host's own computer
+ * (`http://localhost:3000/docs`) is that port and path. The title defaults to the address.
  *
  * This interface was referenced by `CommandsSchema`'s JSON-Schema
  * via the `definition` "PreviewSet".
  */
 export interface PreviewSet {
   port?: number | null;
-  title?: string;
+  title?: string | null;
   type?: "preview.set";
+  url?: string | null;
 }
 /**
  * Asks for this participant's own link to the shared server, answered with `preview.opened`.
