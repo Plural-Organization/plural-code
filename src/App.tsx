@@ -1,7 +1,7 @@
 import { preferences } from "~/state/preferences";
 import { t, useLang } from "~/i18n";
 import { AlertTriangleIcon, ArrowRightIcon, BotIcon, ChevronRightIcon, FolderPlusIcon, LinkIcon, PanelLeftOpenIcon, Trash2Icon, UsersIcon } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MissionControl } from "./components/MissionControl";
 import { QuickPrompt } from "./components/QuickPrompt";
 import { respond, waitingCount, type Card } from "./state/mission";
@@ -13,6 +13,8 @@ import { useStoredWidth } from "./components/ResizeHandle";
 import { useAppearance } from "./state/appearance";
 import { LogoMark } from "./components/LogoMark";
 import { SessionView } from "./components/SessionView";
+import { StartingView } from "./components/StartingView";
+import { forgetParked } from "./session/useSession";
 import { JoinDialog } from "./components/JoinDialog";
 import { addJoined, connectLink, leaveJoined, updateJoined, useJoined } from "./state/joined";
 import { ProviderLogo } from "./components/ProviderLogo";
@@ -63,6 +65,7 @@ export function App() {
   const [hosted, setHosted] = useState<Hosted[]>([]);
   const [folders, setFolders] = useState<string[]>(savedFolders);
   const [active, setActive] = useState<string | null>(null);
+  const [listed, setListed] = useState(false);
   const [starting, setStarting] = useState<{ folder: string; room: string | null } | null>(null);
   const openingNew = useStartingTunnel(starting?.room === null ? starting.folder : null);
   const openingSaved = useTunnelStatus(starting?.room ?? null);
@@ -114,6 +117,7 @@ export function App() {
   };
   const leave = (room: string) => {
     leaveJoined(room);
+    forgetParked(room);
     setMounted((current) => current.filter((item) => item !== room));
     if (active === room) setActive(null);
   };
@@ -123,13 +127,24 @@ export function App() {
     const [list, running] = await Promise.all([api.sessions().catch(() => [] as SavedSession[]), api.hosted()]);
     setSessions(list);
     setHosted(running);
+    setListed(true);
   }, []);
 
   useEffect(() => {
     void desktop().whoami().then(setMe);
     void refresh();
-    const timer = setInterval(() => void refresh(), 15_000);
-    return () => clearInterval(timer);
+    // A window nobody looks at does not need a Python process every 15 s.
+    const timer = setInterval(() => {
+      if (!document.hidden) void refresh();
+    }, 15_000);
+    const visible = () => {
+      if (!document.hidden) void refresh();
+    };
+    document.addEventListener("visibilitychange", visible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", visible);
+    };
   }, [refresh]);
 
   const branchNotes = useBranchNotes();
@@ -239,7 +254,8 @@ export function App() {
     setSettings(null);
     setMission(false);
     if (hosted.some((entry) => entry.room === room)) {
-      setActive(room);
+      // A transition: the sidebar answers the click at once, the session's layout follows.
+      startTransition(() => setActive(room));
       return;
     }
     await start(folder, room);
@@ -262,6 +278,7 @@ export function App() {
       setMounted((current) => current.filter((item) => item !== room));
       if (active === room) setActive(null);
       forgetBranch(room);
+      forgetParked(room);
       setDeleting(null);
       void refresh();
     } catch (error) {
@@ -333,7 +350,10 @@ export function App() {
   useEffect(() => desktop().onMenu((action, detail) => missionAction.current(action, detail)), []);
 
   const current = hosted.find((entry) => entry.room === active) ?? null;
-  const showingJoined = isJoined(active) && active !== null && mounted.includes(active);
+  // A session asked for that is not running yet (new, or a saved one): its view is on screen at once,
+  // whatever was open before.
+  const newOne = starting !== null && (starting.room === null || !hosted.some((entry) => entry.room === starting.room)) && !mission && settings === null;
+  const showingJoined = !newOne && isJoined(active) && active !== null && mounted.includes(active);
 
   // Without the engine nothing runs, so its step shows until it is there, tour or not.
   const needsEngine = !setup.loading && setup.engine !== null && !setup.engine.installed;
@@ -374,6 +394,8 @@ export function App() {
         onWidth={setSidebarWidth}
         onCollapse={toggleSidebar}
         projects={projects}
+        loading={!listed}
+        pending={starting !== null && starting.room === null ? starting.folder : null}
         active={active}
         name={me?.name ?? ""}
         mac={me?.platform === "darwin"}
@@ -430,7 +452,7 @@ export function App() {
           const guest = entry === undefined ? joinedList.find((item) => item.room === room) : undefined;
           if (guest !== undefined) {
             return (
-              <div key={room} className={active === room && !mission ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+              <div key={room} className={active === room && !mission && !newOne ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
                 <ErrorBoundary>
                   <SessionView
                     source={{ kind: "joined", room, link: connectLink(guest) }}
@@ -455,7 +477,7 @@ export function App() {
           }
           if (entry === undefined) return null;
           // Mission control covers the session; hide it so its side panels do not show through.
-          const shown = active === room && !mission;
+          const shown = active === room && !mission && !newOne;
           return (
             <div key={room} className={shown ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
               <ErrorBoundary>
@@ -486,10 +508,8 @@ export function App() {
             </div>
           );
         })}
-        {showingJoined || (current !== null && mounted.includes(current.room)) ? null : starting !== null && current === null ? (
-          <div className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground">
-            <Spinner size="sm" /> {opening?.state === "starting" ? t("Opening a {tool} tunnel…", { tool: opening.kind }) : t("Starting the session…")}
-          </div>
+        {showingJoined || (!newOne && current !== null && mounted.includes(current.room)) ? null : starting !== null && (current === null || newOne) ? (
+          <StartingView room={starting.room} folderName={folderName(starting.folder)} note={opening?.state === "starting" ? t("Opening a {tool} tunnel…", { tool: opening.kind }) : null} />
         ) : (
           <Welcome
             agent={agent === null ? null : { id: agent.id, label: agent.label, ready: agent.readiness.state === "ready" }}

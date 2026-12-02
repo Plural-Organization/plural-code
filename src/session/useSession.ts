@@ -24,6 +24,30 @@ import { peopleIn, track, trackCommand } from "../lib/analytics";
 
 const CLIENT = { kind: "desktop", version: "0.2.30" };
 
+// What a closed session view knew, kept for the room so that opening it again (after the host was
+// stopped to make room for another, or the view was remounted) resumes from the last event
+// instead of replaying the whole history and rebuilding the feed from scratch.
+interface Parked {
+  projection: Projection;
+  feed: Feed;
+  promptFiles: Record<string, string[]>;
+  attachNotes: Record<string, string>;
+  replied: boolean;
+}
+const PARKED_LIMIT = 12;
+const parked = new Map<string, Parked>();
+
+/** What a room's closed view knew, to show while its host starts again. */
+export function peekParked(room: string): { feed: Feed; meId: string | null } | null {
+  const known = parked.get(room);
+  return known === undefined ? null : { feed: known.feed, meId: known.projection.meId };
+}
+
+/** Forgets what a room's closed view knew: the session was deleted or left. */
+export function forgetParked(room: string): void {
+  parked.delete(room);
+}
+
 export interface Invite {
   link: string;
   role: string;
@@ -126,9 +150,19 @@ export class SessionStore {
 
   start(): () => void {
     const link = { ...this.link, token: this.token, invite: this.token === null ? this.link.invite : null };
-    const client = new SessionClient(link, { name: this.name, client: CLIENT });
+    const before = parked.get(this.link.room);
+    parked.delete(this.link.room);
+    const client = new SessionClient(link, { name: this.name, client: CLIENT, ...(before ? { projection: before.projection } : {}) });
     this.client = client;
-    this.update({ projection: client.projection, feed: emptyFeed(), connection: client.status, invite: null, asks: [] });
+    if (before) this.replied = before.replied;
+    this.update({
+      projection: client.projection,
+      feed: before ? before.feed : emptyFeed(),
+      connection: client.status,
+      invite: null,
+      asks: [],
+      ...(before ? { promptFiles: before.promptFiles, attachNotes: before.attachNotes } : {}),
+    });
     const off = client.onStatus((connection) => {
       if (connection !== "online") this.clearPreviewRequests();
       this.update({ connection });
@@ -238,6 +272,11 @@ export class SessionStore {
       off();
       this.clearPreviewRequests();
       client.close();
+      if (client.projection.ready && !this.fatal) {
+        parked.set(this.link.room, { projection: client.projection, feed: this.view.feed, promptFiles: this.view.promptFiles, attachNotes: this.view.attachNotes, replied: this.replied });
+        const oldest = parked.keys().next().value;
+        if (parked.size > PARKED_LIMIT && oldest !== undefined) parked.delete(oldest);
+      }
       // The pictures go with the session: nothing keeps their bytes once it closes.
       Object.values(this.view.pictures).forEach((url) => URL.revokeObjectURL(url));
       this.asked.clear();
@@ -346,7 +385,10 @@ export class SessionStore {
     this.listeners.forEach((listener) => listener());
   }
 
+  private fatal = false;
+
   private fail(error: unknown): void {
+    this.fatal = true;
     if (error instanceof CommandRejected && (error.error.code === "unauthorized" || error.error.code === "forbidden")) {
       forgetRoom(this.link.room);
     }

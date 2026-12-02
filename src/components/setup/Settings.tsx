@@ -24,6 +24,7 @@ import { Spinner } from "../ui/spinner";
 import { AccountSection } from "./AccountCard";
 import { AvatarPicker } from "./AvatarPicker";
 import { AgentPicker } from "./AgentPicker";
+import { Skeleton } from "../ui/skeleton";
 import { Connectors } from "./Connectors";
 import { Choice, Outcome, Page, Pick, Row, Section, Toggle } from "./SettingsKit";
 import { firstRunDone, PRIVACY_URL, setAnalytics, useAnalytics } from "~/lib/analytics";
@@ -197,7 +198,7 @@ export function Settings({ setup, telegram, initial = "general", onClose, onRunS
               {section === "chat" ? <Chat /> : null}
               {section === "account" ? (
                 <Page title="Account" note="Your Plural account links this computer to you, so your team and the relay know who is hosting.">
-                  <AccountSection account={setup.account} onChanged={setup.refresh} />
+                  <AccountSection account={setup.account} onChanged={setup.refresh} loading={setup.loading} />
                   <AvatarPicker seed={setup.account?.email ?? "you"} />
                 </Page>
               ) : null}
@@ -424,18 +425,19 @@ function LoadError({ reason, onRetry }: { reason: string; onRetry: () => Promise
 
 function Loading({ label }: { label: string }) {
   return (
-    <div role="status" className="flex flex-col gap-2">
-      <p className="flex items-center gap-2 px-1 text-xs text-muted-foreground">
+    <div aria-busy="true" className="flex flex-col gap-2">
+      <p role="status" className="flex items-center gap-2 px-1 text-xs text-muted-foreground">
         <Spinner size="xs" tone="muted" /> {t(label)}
       </p>
       <div aria-hidden className="flex flex-col divide-y divide-border overflow-hidden rounded-xl border bg-card">
         {[0, 1, 2].map((index) => (
           <div key={index} className="flex items-center gap-3 px-4 py-3.5">
-            <span className="size-8 shrink-0 animate-pulse rounded-lg bg-foreground/[0.06]" />
+            <Skeleton className="size-8 shrink-0 rounded-lg" />
             <span className="flex flex-1 flex-col gap-1.5">
-              <span className="h-3 w-32 animate-pulse rounded bg-foreground/[0.07]" />
-              <span className="h-2.5 w-52 max-w-full animate-pulse rounded bg-foreground/[0.05]" />
+              <Skeleton className="h-3 w-32 rounded-full" />
+              <Skeleton className="h-2.5 w-52 max-w-full rounded-full" />
             </span>
+            <Skeleton className="h-6 w-16 rounded-full" />
           </div>
         ))}
       </div>

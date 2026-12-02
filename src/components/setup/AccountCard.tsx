@@ -8,6 +8,7 @@ import { MyAvatar } from "../MyAvatar";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
+import { Skeleton, useLoadingVisible } from "../ui/skeleton";
 import { Outcome, Row, Section } from "./SettingsKit";
 
 function GoogleMark() {
@@ -121,9 +122,30 @@ export function AccountCard({ account, onChanged }: { account: Account | null; o
 }
 
 /** The account as Settings shows it: one row in a card, with every state of the sign-in. */
-export function AccountSection({ account, onChanged }: { account: Account | null; onChanged: () => Promise<void> }) {
+export function AccountSection({ account, onChanged, loading = false }: { account: Account | null; onChanged: () => Promise<void>; loading?: boolean }) {
   const { waiting, setWaiting, error, setError } = useLogin(onChanged);
   const [leaving, setLeaving] = useState(false);
+  const slow = useLoadingVisible(loading && account === null);
+
+  if (loading && account === null) {
+    return (
+      <Section title="Plural account">
+        <div aria-busy="true" className="flex items-center gap-3 px-4 py-3.5">
+          <span className="sr-only" role="status">{t("Loading…")}</span>
+          {slow ? (
+            <>
+              <Skeleton className="size-9 shrink-0 rounded-full" />
+              <span className="flex flex-1 flex-col gap-1.5">
+                <Skeleton className="h-3 w-40 rounded-full" />
+                <Skeleton className="h-2.5 w-56 max-w-full rounded-full" />
+              </span>
+              <Skeleton className="h-8 w-20 rounded-lg" />
+            </>
+          ) : null}
+        </div>
+      </Section>
+    );
+  }
 
   if (waiting !== null) {
     return (

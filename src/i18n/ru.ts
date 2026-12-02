@@ -961,4 +961,11 @@ export const ru: Record<string, string> = {
   "Too big: PDFs can be up to {limit}": "Слишком большой: PDF — до {limit}",
   "Too big: text files can be up to {limit}": "Слишком большой: текстовый файл — до {limit}",
   "Images, PDFs up to {pdf} and text files of any kind up to {file}. Big screenshots are shrunk to fit.": "Изображения, PDF до {pdf} и любые текстовые файлы до {file}. Большие скриншоты уменьшаются автоматически.",
+  "Loading…": "Загрузка…",
+  "Starting the agent…": "Запускаем агента…",
+  "Opening the folder…": "Открываем папку…",
+  "Loading the session…": "Загружаем сессию…",
+  "Loading the preview…": "Загружаем превью…",
+  "Opening the board…": "Открываем доску…",
+  "Loading the image…": "Загружаем изображение…",
 };

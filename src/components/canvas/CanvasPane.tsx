@@ -2,7 +2,7 @@
 // sits where T3 Code puts its side views, with an edge to drag it wider.
 import { label, type Command, type FeedItem, type Projection } from "@plural/client";
 import { EllipsisIcon, GlobeIcon, PenToolIcon, XIcon } from "lucide-react";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { t } from "~/i18n";
 import { cn } from "~/lib/utils";
 import { upload } from "~/lib/upload";
@@ -10,6 +10,8 @@ import { ResizeHandle } from "../ResizeHandle";
 import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Tip } from "../ui/tip";
+import { Skeleton } from "../ui/skeleton";
+import { Spinner } from "../ui/spinner";
 import { BoardPane, type Pointer } from "./BoardPane";
 import { PreviewPane } from "./PreviewPane";
 
@@ -37,6 +39,16 @@ export function CanvasPane(props: CanvasPaneProps) {
   const { tab, onTab, onClose, projection, isHost, send } = props;
   const state = projection.state;
   const me = projection.me;
+  // The board is asked for and appears when the host says it is open: the button waits in between.
+  const [opening, setOpening] = useState(false);
+  useEffect(() => {
+    if (!opening) return;
+    const timer = setTimeout(() => setOpening(false), 8000);
+    return () => clearTimeout(timer);
+  }, [opening]);
+  useEffect(() => {
+    if (state.board.open) setOpening(false);
+  }, [state.board.open]);
   const canDraw = me !== undefined && me.role !== "viewer";
   const pointerKey = JSON.stringify([...projection.cursors]);
   // A pointer is on the board or on the site preview, and shows only there.
@@ -138,9 +150,27 @@ export function CanvasPane(props: CanvasPaneProps) {
           <p className="text-sm font-medium text-foreground">{t("The board is closed")}</p>
           <p className="max-w-xs text-xs text-pretty text-muted-foreground">{t("Open it to sketch with your team and the agent. Everyone in the session sees it live.")}</p>
           {canDraw ? (
-            <Button size="sm" className="mt-3" onClick={() => send({ type: "board.open", open: true })}>
+            <>
+            <Button
+              size="sm"
+              className="mt-3"
+              aria-busy={opening}
+              disabled={opening}
+              onClick={() => {
+                setOpening(true);
+                send({ type: "board.open", open: true });
+              }}
+            >
+              {opening ? <Spinner size="xs" /> : null}
               {t("Open the board")}
             </Button>
+            {opening ? (
+              <div aria-busy="true" className="mt-4 flex w-full max-w-xs flex-col gap-2">
+                <span className="sr-only" role="status">{t("Opening the board…")}</span>
+                <Skeleton className="h-24 w-full rounded-xl" />
+              </div>
+            ) : null}
+            </>
           ) : null}
         </div>
       )}

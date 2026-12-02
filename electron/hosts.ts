@@ -11,6 +11,7 @@ import { loadSettings } from "../packages/engine/src/settings";
 import { lanAddress, shareLaunch } from "../packages/engine/src/share";
 import { startTunnel, type Tunnel, type TunnelKind } from "../packages/engine/src/tunnel";
 import { tunnelError } from "./tunnels";
+import { cached, engineSlots, forgetAnswers } from "./coalesce";
 
 /** A session's own tunnel, as the Invite menu shows it. */
 export interface TunnelStatus {
@@ -144,8 +145,11 @@ export class Hosts {
     return [...this.running.entries()].map(([room, entry]) => this.describe(room, entry));
   }
 
+  /** The saved sessions. Equal asks share one `plural-host sessions` process, and an answer lives a moment. */
+  private readonly listed = cached(() => engineSlots(() => listSessions()), 2000);
+
   sessions(): Promise<SessionInfo[]> {
-    return listSessions();
+    return this.listed();
   }
 
   /** A new session in the folder, or a saved one continued when `resume` names it. */
@@ -223,6 +227,7 @@ export class Hosts {
       status: status === null ? null : { ...status, room: handle.room },
     };
     this.running.set(handle.room, entry);
+    forgetAnswers();
     this.used.set(handle.room, Date.now());
     if (entry.status !== null && tunnel !== null) {
       this.addresses.set(handle.room, tunnel.url);
@@ -266,6 +271,7 @@ export class Hosts {
     if (entry === undefined) return;
     this.running.delete(room);
     this.used.delete(room);
+    forgetAnswers();
     await Promise.all([entry.handle.stop(), entry.tunnel?.stop()]);
   }
 

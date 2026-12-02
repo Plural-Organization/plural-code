@@ -2,6 +2,7 @@
 // account this computer is linked to, which AI providers it can use and what each still needs.
 import { spawn, type ChildProcess } from "node:child_process";
 import { hostCommand } from "../packages/engine/src/host-process";
+import { cached, engineSlots, forgetAnswers } from "./coalesce";
 
 export interface RunResult {
   code: number | null;
@@ -11,6 +12,13 @@ export interface RunResult {
 
 /** One plural-host command to the end, with text for its stdin if given. */
 export function run(args: string[], input: string | null = null, timeoutMs = 120_000): Promise<RunResult> {
+  // Anything but a plain read may change what the cached answers say.
+  const reads = (args[0] === "whoami" && args.length <= 2) || (args[0] === "agent" && args[1] === "list") || (args[0] === "team" && args[1] === "list");
+  if (!reads) forgetAnswers();
+  return engineSlots(() => spawnRun(args, input, timeoutMs));
+}
+
+function spawnRun(args: string[], input: string | null, timeoutMs: number): Promise<RunResult> {
   const [command, ...prefix] = hostCommand();
   return new Promise((resolve) => {
     let child: ChildProcess;
@@ -55,7 +63,9 @@ export interface Account {
   expiresAt: string | null;
 }
 
-export async function engine(): Promise<{ engine: Engine; account: Account }> {
+export const engine = cached(engineNow, 3000);
+
+async function engineNow(): Promise<{ engine: Engine; account: Account }> {
   const result = await run(["whoami", "--json"], null, 30_000);
   const command = hostCommand().join(" ");
   if (result.err === "not-installed") {
@@ -117,7 +127,9 @@ export async function logout(): Promise<void> {
 }
 
 /** The provider catalog `plural agent list --json` prints, untouched. */
-export async function catalog(): Promise<unknown> {
+export const catalog = cached(catalogNow, 5000);
+
+async function catalogNow(): Promise<unknown> {
   const result = await run(["agent", "list", "--json"], null, 60_000);
   if (result.code !== 0) throw new Error(lastLine(result) || "could not read the providers");
   return JSON.parse(result.out);
@@ -148,7 +160,9 @@ export interface TeamInfo {
 }
 
 /** The teams this computer is in, and which one new sessions show to. */
-export async function teams(): Promise<TeamInfo[]> {
+export const teams = cached(teamsNow, 3000);
+
+async function teamsNow(): Promise<TeamInfo[]> {
   const result = await run(["team", "list", "--json"], null, 30_000);
   try {
     const parsed = JSON.parse(result.out.trim().split("\n").at(-1) ?? "[]") as TeamInfo[];

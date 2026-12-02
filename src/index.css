@@ -1280,3 +1280,37 @@ body {
 body:has(.usage-notice) .onboarding-body {
   padding-bottom: 15.5rem;
 }
+
+/* Long timelines: rows scrolled out of view are not laid out or painted until they come near. The
+   remembered height (`auto`) keeps the scrollbar steady after a row has been seen once. */
+.tl-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 72px;
+}
+
+/* Placeholders for content that is still loading (components/ui/skeleton.tsx). */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
+  border-radius: 0.5rem;
+}
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--foreground) 9%, transparent), transparent);
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+@keyframes skeleton-shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after {
+    animation: none;
+    display: none;
+  }
+}

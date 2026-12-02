@@ -17,7 +17,7 @@ import {
   WrenchIcon,
   XIcon,
 } from "lucide-react";
-import { useCallback, useMemo, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { memo, useCallback, useMemo, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "~/lib/utils";
 import { Spinner } from "../ui/spinner";
 import { Markdown } from "./Markdown";
@@ -94,7 +94,7 @@ export function Avatar({ name, className }: { name: string; className?: string }
   return <span className={cn("inline-block size-5 shrink-0 rounded-full shadow-[inset_0_1px_1px_rgb(255_255_255/45%),0_1px_2px_rgb(0_0_0/30%)]", className)} style={orbFor(name)} title={name} aria-hidden />;
 }
 
-function UserRow({ item, mine, branching, extras }: { item: Item<"user">; mine: boolean; branching: Branching | null; extras: MessageExtras | null }) {
+const UserRow = memo(function UserRow({ item, mine, branching, extras }: { item: Item<"user">; mine: boolean; branching: Branching | null; extras: MessageExtras | null }) {
   // A host before 0.3.0 names the files but not their ids: they show as cards.
   const files = extras?.filesOf(item.id) ?? (item.files ?? []).map((name, index): FileRef => ({ id: `${item.id}:${index}`, name, size: null, image: false, url: null, missing: false }));
   const fetch = extras?.fetch ?? (() => undefined);
@@ -168,9 +168,9 @@ function UserRow({ item, mine, branching, extras }: { item: Item<"user">; mine: 
       ) : null}
     </div>
   );
-}
+});
 
-function ChatRow({ item }: { item: Item<"chat"> }) {
+const ChatRow = memo(function ChatRow({ item }: { item: Item<"chat"> }) {
   return (
     <div className={cn("flex items-start gap-1.5", item.mine && "flex-row-reverse")}>
       <Avatar name={item.name} />
@@ -196,7 +196,7 @@ function ChatRow({ item }: { item: Item<"chat"> }) {
       </div>
     </div>
   );
-}
+});
 
 // Whole tool names only, so a tool named "unread_count" or "playlist" is not a file read or a search.
 const EDIT_TOOLS = /^(edit|multi_?edit|edit_file|write|write_file|patch|apply_patch|str_replace(_editor)?)$/i;
@@ -228,7 +228,7 @@ function useDisclosure(): Disclosure {
   return { isOpen, toggle };
 }
 
-function ToolRow({ item, open, onToggle }: { item: Item<"tool">; open: boolean; onToggle: () => void }) {
+const ToolRow = memo(function ToolRow({ item, open, onToggle }: { item: Item<"tool">; open: boolean; onToggle: () => void }) {
   const Icon = toolIcon(item.call.name);
   const body = item.status === "running" ? item.live : item.diff ?? item.output;
   // An edit's change, whether the host sent it as a diff or the tool wrote one as its output.
@@ -281,7 +281,7 @@ function ToolRow({ item, open, onToggle }: { item: Item<"tool">; open: boolean; 
       ) : null}
     </div>
   );
-}
+}, (a, b) => a.item === b.item && a.open === b.open);
 
 /** A long run of tool calls folds its older steps behind one toggle, so the answer stays in view.
  * Running steps always show, a failure among the folded ones is named, and a fold only happens
@@ -289,7 +289,7 @@ function ToolRow({ item, open, onToggle }: { item: Item<"tool">; open: boolean; 
 const KEEP_OPEN = 3;
 const MIN_FOLDED = 4;
 
-function WorkGroup({ items, unfolded, onUnfold, rows }: { items: Item<"tool">[]; unfolded: boolean; onUnfold: () => void; rows: Disclosure }) {
+const WorkGroup = memo(function WorkGroup({ items, unfolded, onUnfold, rows }: { items: Item<"tool">[]; unfolded: boolean; onUnfold: () => void; rows: Disclosure }) {
   const regionId = useId();
   const toggle = useRef<HTMLButtonElement>(null);
   const folding = useRef(false);
@@ -336,11 +336,11 @@ function WorkGroup({ items, unfolded, onUnfold, rows }: { items: Item<"tool">[];
       {items.slice(canFold ? foldable : 0).map(row)}
     </div>
   );
-}
+}, (a, b) => a.unfolded === b.unfolded && a.items.length === b.items.length && a.items.every((item, index) => item === b.items[index] && a.rows.isOpen(item.id) === b.rows.isOpen(item.id)));
 
 /** A task the agent handed to a teammate's agent, shown as that agent: who it is, what it was
  * asked, its steps while it works on their computer, and its report as its own message. */
-function TeammateRow({ item }: { item: Item<"tool"> }) {
+const TeammateRow = memo(function TeammateRow({ item }: { item: Item<"tool"> }) {
   // A teammate's lent agent (teammate), or another session of the team (ask_session, owner/repo).
   const session = item.call.name === "ask_session" ? String(item.call.args["session"] ?? "") : null;
   const person = session ? (session.split("/")[0] ?? "A teammate") : String(item.call.args["person"] ?? "A teammate");
@@ -387,7 +387,7 @@ function TeammateRow({ item }: { item: Item<"tool"> }) {
       </div>
     </div>
   );
-}
+});
 
 function Diff({ text }: { text: string }) {
   return (
@@ -408,7 +408,7 @@ function Diff({ text }: { text: string }) {
   );
 }
 
-function NoticeRow({ item }: { item: Item<"notice"> }) {
+const NoticeRow = memo(function NoticeRow({ item }: { item: Item<"notice"> }) {
   const tone = item.tone;
   const Icon = tone === "danger" ? AlertTriangleIcon : tone === "warn" ? AlertTriangleIcon : tone === "ok" ? CheckIcon : InfoIcon;
   const long = item.text.includes("\n");
@@ -427,16 +427,16 @@ function NoticeRow({ item }: { item: Item<"notice"> }) {
       <span className={cn("min-w-0 whitespace-pre-wrap wrap-break-word", long && "font-mono text-foreground/85")}>{item.text}</span>
     </div>
   );
-}
+});
 
-function CardRow({ title, text }: { title: string; text: string }) {
+const CardRow = memo(function CardRow({ title, text }: { title: string; text: string }) {
   return (
     <div className="rounded-2xl border bg-card px-4 py-3">
       <p className="mb-2 text-xs font-medium text-muted-foreground">{title}</p>
       <Markdown text={text} />
     </div>
   );
-}
+});
 
 function isTeammate(item: FeedItem): boolean {
   return item.kind === "tool" && (item.call.name === "teammate" || item.call.name === "ask_session" || item.call.name === "agent");
@@ -450,7 +450,7 @@ function breaksWork(item: FeedItem): boolean {
 
 /** A sub-agent on this computer: its critter, what it was asked, its steps while it works, and
  * its report folded under a line (the agent reads the report; people open it when they want). */
-function SubAgentRow({ item }: { item: Item<"tool"> }) {
+const SubAgentRow = memo(function SubAgentRow({ item }: { item: Item<"tool"> }) {
   const [open, setOpen] = useState(false);
   const name = String(item.call.args["agent"] ?? "sub-agent");
   const task = String(item.call.args["task"] ?? "");
@@ -504,7 +504,7 @@ function SubAgentRow({ item }: { item: Item<"tool"> }) {
       </div>
     </div>
   );
-}
+});
 
 function row(item: FeedItem, meId: string | null, rows: Disclosure, branching: Branching | null, extras: MessageExtras | null): ReactNode {
   switch (item.kind) {
@@ -529,15 +529,29 @@ function row(item: FeedItem, meId: string | null, rows: Disclosure, branching: B
   }
 }
 
-export function Timeline({ items, meId, activity, branching = null, extras = null }: { items: FeedItem[]; meId: string | null; activity: Current | null; branching?: Branching | null; extras?: MessageExtras | null }) {
+interface TimelineProps {
+  items: FeedItem[];
+  meId: string | null;
+  activity: Current | null;
+  branching?: Branching | null;
+  extras?: MessageExtras | null;
+  /** A timeline nobody looks at (another session is on screen) is left as it was until it is shown again. */
+  paused?: boolean;
+}
+
+export const Timeline = memo(TimelineView, (prev, next) => next.paused === true || (prev.paused !== true && prev.items === next.items && prev.meId === next.meId && prev.activity === next.activity && prev.branching === next.branching && prev.extras === next.extras));
+
+function TimelineView({ items, meId, activity, branching = null, extras = null }: TimelineProps) {
   const tools = useDisclosure();
   const groups = useDisclosure();
+  // Only a long feed is worth the bookkeeping of skipping rows that are out of view.
+  const long = items.length > 40;
   // Consecutive tool calls read as one block of work, tight together, not one row per turn.
   const rows: ReactNode[] = [];
   let run: Item<"tool">[] = [];
   const flush = () => {
     const first = run[0];
-    if (first !== undefined) rows.push(<WorkGroup key={`work:${first.id}`} items={run} unfolded={groups.isOpen(first.id)} onUnfold={() => groups.toggle(first.id)} rows={tools} />);
+    if (first !== undefined) rows.push(<div key={`work:${first.id}`} className={long ? "tl-row" : undefined}><WorkGroup items={run} unfolded={groups.isOpen(first.id)} onUnfold={() => groups.toggle(first.id)} rows={tools} /></div>);
     run = [];
   };
   for (const item of items) {
@@ -548,7 +562,8 @@ export function Timeline({ items, meId, activity, branching = null, extras = nul
     // Empty answers between tool calls do not break the block.
     if (item.kind === "assistant" && item.text.trim() === "") continue;
     flush();
-    rows.push(row(item, meId, tools, branching, extras));
+    const made = row(item, meId, tools, branching, extras);
+    if (made !== null) rows.push(<div key={`row:${item.id}`} className={long ? "tl-row" : undefined}>{made}</div>);
   }
   flush();
   return (

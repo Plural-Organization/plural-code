@@ -961,4 +961,11 @@ export const kk: Record<string, string> = {
   "Too big: PDFs can be up to {limit}": "Тым үлкен: PDF {limit} дейін болады",
   "Too big: text files can be up to {limit}": "Тым үлкен: мәтін файлы {limit} дейін болады",
   "Images, PDFs up to {pdf} and text files of any kind up to {file}. Big screenshots are shrunk to fit.": "Суреттер, {pdf} дейінгі PDF және {file} дейінгі кез келген мәтін файлдары. Үлкен скриншоттар өздігінен кішірейеді.",
+  "Loading…": "Жүктелуде…",
+  "Starting the agent…": "Агент іске қосылуда…",
+  "Opening the folder…": "Қалта ашылуда…",
+  "Loading the session…": "Сессия жүктелуде…",
+  "Loading the preview…": "Алдын ала қарау жүктелуде…",
+  "Opening the board…": "Тақта ашылуда…",
+  "Loading the image…": "Сурет жүктелуде…",
 };
