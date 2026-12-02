@@ -4,7 +4,7 @@ import { ImagePlusIcon } from "lucide-react";
 import { useRef, useState, type DragEvent, type ReactNode } from "react";
 import { t } from "~/i18n";
 import { cn } from "~/lib/utils";
-import { FILE_LIMIT, IMAGE_LIMIT, megabytes } from "~/session/useAttachments";
+import { FILE_LIMIT, PDF_LIMIT, megabytes } from "~/session/useAttachments";
 
 interface DropZoneProps {
   enabled: boolean;
@@ -60,7 +60,7 @@ export function DropZone({ enabled, onFiles, className, children }: DropZoneProp
             <ImagePlusIcon className="size-5" />
           </span>
           <span className="text-sm font-medium text-foreground">{t("Drop to attach")}</span>
-          <span className="max-w-xs text-xs text-muted-foreground">{t("Images up to {image} reach the agent as pictures, text files up to {file} as text.", { image: megabytes(IMAGE_LIMIT), file: megabytes(FILE_LIMIT) })}</span>
+          <span className="max-w-xs text-xs text-muted-foreground">{t("Images, PDFs up to {pdf} and text files of any kind up to {file}. Big screenshots are shrunk to fit.", { pdf: megabytes(PDF_LIMIT), file: megabytes(FILE_LIMIT) })}</span>
         </div>
       </div>
     </div>

@@ -955,4 +955,10 @@ export const kk: Record<string, string> = {
   "The new version was made but did not open: {reason}": "Жаңа нұсқа жасалды, бірақ ашылмады: {reason}",
   "Could not start a new version: {reason}": "Жаңа нұсқаны жасау мүмкін болмады: {reason}",
   "The engine did not answer. Try again.": "Қозғалтқыш жауап бермеді. Қайталап көріңіз.",
+  "Looks like a secret file (.env, a key), so it stays on this computer": "Құпия файлға ұқсайды (.env, кілт), сондықтан осы компьютерде қалады",
+  "The agent can't read this kind of file. Attach images, PDFs or text files.": "Агент мұндай файлды оқи алмайды. Суреттерді, PDF немесе мәтін файлдарын тіркеңіз.",
+  "Too big: images can be up to {limit}": "Тым үлкен: сурет {limit} дейін болады",
+  "Too big: PDFs can be up to {limit}": "Тым үлкен: PDF {limit} дейін болады",
+  "Too big: text files can be up to {limit}": "Тым үлкен: мәтін файлы {limit} дейін болады",
+  "Images, PDFs up to {pdf} and text files of any kind up to {file}. Big screenshots are shrunk to fit.": "Суреттер, {pdf} дейінгі PDF және {file} дейінгі кез келген мәтін файлдары. Үлкен скриншоттар өздігінен кішірейеді.",
 };
