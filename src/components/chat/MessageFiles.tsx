@@ -4,6 +4,7 @@ import { FileTextIcon, ImageOffIcon, XIcon } from "lucide-react";
 import { useEffect } from "react";
 import { t } from "~/i18n";
 import { cn } from "~/lib/utils";
+import { Skeleton } from "../ui/skeleton";
 import { megabytes } from "~/session/useAttachments";
 
 export interface FileRef {
@@ -48,7 +49,8 @@ export function MessageFiles({ files, mine, onOpen, onFetch, onRemove, compact =
                 type="button"
                 onClick={() => onOpen?.(file.id)}
                 disabled={onOpen === undefined || file.url === null}
-                aria-label={t("Open {name}", { name: file.name })}
+                aria-busy={file.url === null}
+                aria-label={file.url === null ? t("Loading {name}", { name: file.name }) : t("Open {name}", { name: file.name })}
                 title={file.name}
                 className={cn(
                   "block overflow-hidden rounded-xl bg-foreground/[0.045] outline-none ring-1 ring-inset ring-foreground/10 transition-[scale,box-shadow] duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] focus-visible:ring-2 focus-visible:ring-ring enabled:hover:ring-foreground/20 enabled:active:scale-[0.98] disabled:cursor-default",
@@ -57,9 +59,9 @@ export function MessageFiles({ files, mine, onOpen, onFetch, onRemove, compact =
                 )}
               >
                 {file.url !== null ? (
-                  <img src={file.url} alt={file.name} draggable={false} className={cn("block animate-step-in", single ? "max-h-60 w-auto max-w-full object-contain" : "size-full object-cover")} />
+                  <img src={file.url} alt={file.name} draggable={false} decoding="async" className={cn("block animate-step-in", single ? "max-h-60 w-auto max-w-full object-contain" : "size-full object-cover")} />
                 ) : (
-                  <span className="block size-full animate-pulse bg-foreground/[0.05]" aria-label={t("Loading {name}", { name: file.name })} />
+                  <Skeleton className="size-full rounded-none" />
                 )}
               </button>
               {onRemove ? <RemoveButton name={file.name} onClick={() => onRemove(file.id)} /> : null}

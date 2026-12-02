@@ -961,4 +961,11 @@ export const zh: Record<string, string> = {
   "Too big: PDFs can be up to {limit}": "文件过大：PDF 上限为 {limit}",
   "Too big: text files can be up to {limit}": "文件过大：文本文件上限为 {limit}",
   "Images, PDFs up to {pdf} and text files of any kind up to {file}. Big screenshots are shrunk to fit.": "图片、{pdf} 以内的 PDF，以及 {file} 以内的任意文本文件。大截图会自动缩小。",
+  "Loading…": "加载中…",
+  "Starting the agent…": "正在启动智能体…",
+  "Opening the folder…": "正在打开文件夹…",
+  "Loading the session…": "正在加载会话…",
+  "Loading the preview…": "正在加载预览…",
+  "Opening the board…": "正在打开白板…",
+  "Loading the image…": "正在加载图片…",
 };

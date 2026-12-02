@@ -11,6 +11,7 @@ import { Avatar } from "./chat/Timeline";
 import { LogoMark } from "./LogoMark";
 import { Button } from "./ui/button";
 import { Kbd } from "./ui/kbd";
+import { Skeleton } from "./ui/skeleton";
 import { Spinner } from "./ui/spinner";
 import "./mission.css";
 import { track } from "~/lib/analytics";
@@ -204,9 +205,13 @@ function SessionCard({ card, index, onOpen }: { card: Card; index: number; onOpe
           <span className="truncate">{t("Thinking…")}</span>
         </p>
       ) : card.status === "connecting" ? (
-        <p className="flex items-center gap-2 rounded-lg bg-foreground/[0.035] px-2.5 py-2 text-xs text-muted-foreground">
-          <Spinner size="xs" tone="muted" /> {t("Connecting to the session…")}
-        </p>
+        <div aria-busy="true" className="flex flex-col gap-1.5 rounded-lg bg-foreground/[0.035] px-2.5 py-2">
+          <span className="flex items-center gap-2 text-xs text-muted-foreground" role="status">
+            <Spinner size="xs" tone="muted" /> {t("Connecting to the session…")}
+          </span>
+          <Skeleton className="h-3 w-[85%] rounded-full" />
+          <Skeleton className="h-3 w-[60%] rounded-full" />
+        </div>
       ) : card.status === "offline" ? (
         <p className="rounded-lg bg-foreground/[0.035] px-2.5 py-2 text-xs leading-relaxed text-muted-foreground">{t("Its engine is not answering. Open the session to reconnect.")}</p>
       ) : card.waitingOnHost > 0 ? (

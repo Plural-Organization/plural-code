@@ -1,6 +1,8 @@
 // Projects and their sessions, laid out like T3 Code's sidebar (https://github.com/pingdotgg/t3code,
 // MIT License): a folder per project, its sessions under it, the running ones marked.
 import { usePreferences } from "~/state/preferences";
+import { Spinner } from "./ui/spinner";
+import { Skeleton } from "./ui/skeleton";
 import { t } from "~/i18n";
 import { LayoutGridIcon, ChevronRightIcon, DoorOpenIcon, EllipsisIcon, LinkIcon, FolderIcon, PowerIcon, Trash2Icon, FolderPlusIcon, PanelLeftCloseIcon, PlusIcon, SendIcon, Settings2Icon, SquarePenIcon, GitBranchIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -55,10 +57,14 @@ interface AppSidebarProps {
   onLeave: (room: string) => void;
   /** Mission control: whether it is open, and how many things wait for this person. */
   mission?: { open: boolean; waiting: number; onToggle: () => void };
+  /** The saved sessions are not read yet: projects show rows of placeholders. */
+  loading?: boolean;
+  /** A new session is being started in this folder: its row is there at once. */
+  pending?: string | null;
 }
 
 
-export function AppSidebar({ projects, active, name, mac, account, telegram, onSettings, width, onWidth, onCollapse, onOpenFolder, onNewSession, onOpen, onStop, onDelete, joined, onJoin, onOpenJoined, onLeave, mission }: AppSidebarProps) {
+export function AppSidebar({ projects, active, name, mac, account, telegram, onSettings, width, onWidth, onCollapse, onOpenFolder, onNewSession, onOpen, onStop, onDelete, joined, onJoin, onOpenJoined, onLeave, mission, loading = false, pending = null }: AppSidebarProps) {
   const prefs = usePreferences();
   const SHOWN = prefs.perProject;
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
@@ -190,6 +196,20 @@ export function AppSidebar({ projects, active, name, mac, account, telegram, onS
               </div>
               {!isCollapsed ? (
                 <div className="mt-0.5 flex flex-col gap-px">
+                  {pending === project.folder ? (
+                    <div className="flex h-8 items-center gap-2 px-(--sidebar-row-content-inset) text-sm text-sidebar-muted-foreground ps-9" aria-busy="true">
+                      <Spinner size="xs" />
+                      <span className="min-w-0 flex-1 truncate">{t("Starting the agent…")}</span>
+                    </div>
+                  ) : null}
+                  {loading && project.threads.length === 0 ? (
+                    <div aria-busy="true" className="flex flex-col gap-1.5 py-1.5 ps-9 pe-3">
+                      <span className="sr-only" role="status">{t("Loading…")}</span>
+                      <Skeleton className="h-3.5 w-[82%] rounded-full" />
+                      <Skeleton className="h-3.5 w-[64%] rounded-full" />
+                      <Skeleton className="h-3.5 w-[74%] rounded-full" />
+                    </div>
+                  ) : null}
                   {(() => {
                     const forest = threadForest(project.threads);
                     const shown = showAll ? forest : forest.slice(0, SHOWN);
@@ -224,7 +244,7 @@ export function AppSidebar({ projects, active, name, mac, account, telegram, onS
                       </>
                     );
                   })()}
-                  {project.threads.length === 0 ? <p className="h-7 ps-9 text-xs leading-7 text-sidebar-muted-foreground">{t("No sessions yet")}</p> : null}
+                  {project.threads.length === 0 && !loading && pending !== project.folder ? <p className="h-7 ps-9 text-xs leading-7 text-sidebar-muted-foreground">{t("No sessions yet")}</p> : null}
                 </div>
               ) : null}
             </div>

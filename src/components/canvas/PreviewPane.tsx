@@ -10,6 +10,7 @@ import { t } from "~/i18n";
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
+import { Skeleton } from "../ui/skeleton";
 
 type Device = "phone" | "tablet" | "desktop";
 
@@ -244,6 +245,14 @@ function Live({ preview, isHost, items, send, openPreview, onChange }: Omit<Prev
               className="origin-top-left border-0 [:root[data-resizing]_&]:pointer-events-none"
               style={{ width: frameWidth, height: frameHeight, transform: scale === 1 ? undefined : `scale(${scale})` }}
             />
+          </div>
+        ) : null}
+        {loading && error === null && !down ? (
+          <div className="pointer-events-none absolute inset-0 flex flex-col gap-3 bg-background p-4" aria-busy="true">
+            <span className="sr-only" role="status">{t("Loading the preview…")}</span>
+            <Skeleton className="h-8 w-full rounded-lg" />
+            <Skeleton className="h-3.5 w-3/5 rounded-full" />
+            <Skeleton className="min-h-0 w-full flex-1 rounded-xl" />
           </div>
         ) : null}
         {loading && error === null && !down ? (

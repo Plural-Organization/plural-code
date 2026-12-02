@@ -9,6 +9,7 @@ import { TelegramDialog } from "../TelegramDialog";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
+import { Skeleton } from "../ui/skeleton";
 import { Page, Row, Section } from "./SettingsKit";
 
 function SlackMark({ size }: { size: number }) {
@@ -72,7 +73,7 @@ export function Connectors({ telegram }: { telegram: TelegramStatus | null }) {
           title="Telegram"
           badge={
             telegram === null ? (
-              <Spinner size="xs" tone="muted" />
+              <Skeleton className="h-5 w-16 rounded-full" />
             ) : (
               <Badge variant={summary.tone} size="sm">
                 {summary.label.startsWith("@") ? summary.label : t(summary.label)}
