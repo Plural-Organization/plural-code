@@ -955,4 +955,10 @@ export const zh: Record<string, string> = {
   "The new version was made but did not open: {reason}": "新版本已创建，但未能打开：{reason}",
   "Could not start a new version: {reason}": "无法创建新版本：{reason}",
   "The engine did not answer. Try again.": "引擎没有响应。请重试。",
+  "Looks like a secret file (.env, a key), so it stays on this computer": "看起来是机密文件（.env、密钥），因此不会离开这台电脑",
+  "The agent can't read this kind of file. Attach images, PDFs or text files.": "智能体无法读取这类文件。请附加图片、PDF 或文本文件。",
+  "Too big: images can be up to {limit}": "文件过大：图片上限为 {limit}",
+  "Too big: PDFs can be up to {limit}": "文件过大：PDF 上限为 {limit}",
+  "Too big: text files can be up to {limit}": "文件过大：文本文件上限为 {limit}",
+  "Images, PDFs up to {pdf} and text files of any kind up to {file}. Big screenshots are shrunk to fit.": "图片、{pdf} 以内的 PDF，以及 {file} 以内的任意文本文件。大截图会自动缩小。",
 };

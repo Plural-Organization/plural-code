@@ -1,13 +1,16 @@
 // Files and screenshots on their way into a prompt. Each is read, checked against the host's
-// limits, sent with file.attach, and ready once the room's attachment.added names its id.
-import type { Command, Projection } from "@plural/client";
+// rules, sent with file.attach (in parts when it is big), and ready once the room's
+// attachment.added names its id. Images reach the model as pictures, a big screenshot shrunk to
+// fit; PDFs as documents for a model that reads them; any text file as text.
+import { ATTACH_LIMITS, attachCommands, attachKind, attachProblem, imageType, isSecretName, shrinkImage, type Command, type Projection } from "@plural/client";
 import { useEffect, useRef, useState } from "react";
 import { t } from "~/i18n";
 
-// The host's defaults (src/plural/host/config.py): images reach the model as pictures, other files as text.
-export const IMAGE_LIMIT = 2_500_000;
-export const FILE_LIMIT = 1_048_576;
-const WAIT_MS = 15_000;
+export const IMAGE_LIMIT = ATTACH_LIMITS.image;
+export const FILE_LIMIT = ATTACH_LIMITS.text;
+export const PDF_LIMIT = ATTACH_LIMITS.document;
+// A big file takes a while to go up in parts; the host confirms it once the last is in.
+const WAIT_MS = 30_000;
 
 export type AttachmentStatus = "reading" | "uploading" | "ready" | "error";
 
@@ -24,28 +27,16 @@ export interface Attachment {
   error: string | null;
 }
 
-/** The media type the host would see, judged by the bytes as the host does. */
-function imageType(data: Uint8Array): string | null {
-  const starts = (bytes: number[], at = 0) => bytes.every((byte, index) => data[at + index] === byte);
-  if (starts([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return "image/png";
-  if (starts([0xff, 0xd8, 0xff])) return "image/jpeg";
-  if (starts([0x47, 0x49, 0x46, 0x38])) return "image/gif";
-  if (starts([0x52, 0x49, 0x46, 0x46]) && starts([0x57, 0x45, 0x42, 0x50], 8)) return "image/webp";
-  return null;
-}
-
-// A file goes as text only if it reads as text: no known binary header and almost no control bytes.
-function looksLikeText(data: Uint8Array): boolean {
-  const head = data.subarray(0, 8192);
-  if (head.includes(0) || (head[0] === 0x25 && head[1] === 0x50 && head[2] === 0x44 && head[3] === 0x46) || (head[0] === 0x50 && head[1] === 0x4b)) return false;
-  const control = head.filter((byte) => byte < 9 || (byte > 13 && byte < 32)).length;
-  return control <= head.length / 100;
-}
-
-function base64(data: Uint8Array): string {
-  let text = "";
-  for (let index = 0; index < data.length; index += 0x8000) text += String.fromCharCode(...data.subarray(index, index + 0x8000));
-  return btoa(text);
+/** Why a file cannot go to the agent, in words for the person; null when it can. */
+export function refusal(name: string, data: Uint8Array): string | null {
+  const problem = attachProblem(name, data);
+  if (problem === null) return null;
+  if (problem.reason === "secret") return t("Looks like a secret file (.env, a key), so it stays on this computer");
+  if (problem.reason === "unsupported") return t("The agent can't read this kind of file. Attach images, PDFs or text files.");
+  const limit = megabytes(problem.limit);
+  if (problem.kind === "image") return t("Too big: images can be up to {limit}", { limit });
+  if (problem.kind === "document") return t("Too big: PDFs can be up to {limit}", { limit });
+  return t("Too big: text files can be up to {limit}", { limit });
 }
 
 async function sha256(data: Uint8Array): Promise<string> {
@@ -54,7 +45,7 @@ async function sha256(data: Uint8Array): Promise<string> {
 }
 
 export function megabytes(bytes: number): string {
-  return bytes >= 1_000_000 ? `${(bytes / 1_000_000).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1000))} KB`;
+  return bytes >= 1_000_000 ? `${(bytes / 1_000_000).toFixed(1)} MB` : bytes >= 1000 ? `${Math.round(bytes / 1000)} KB` : `${bytes} B`;
 }
 
 /** A pasted screenshot arrives as image.png; give it a name that says when it was taken. */
@@ -85,7 +76,8 @@ export function useAttachments(projection: Projection, request: (command: Comman
   const upload = async (key: string, name: string, data: Uint8Array, hash: string) => {
     patch(key, { status: "uploading", error: null });
     try {
-      await request({ type: "file.attach", name, content_b64: base64(data), sha256: hash });
+      // In order, one at a time: the host puts a big file together from its parts.
+      for (const command of attachCommands(name, data, hash)) await request(command);
     } catch (error) {
       patch(key, { status: "error", error: error instanceof Error ? error.message : String(error) });
       return;
@@ -111,6 +103,11 @@ export function useAttachments(projection: Projection, request: (command: Comman
     const base: Attachment = { key, name, size: file.size, image: guessImage, preview, status: "reading", sha256: "", id: null, error: null };
     setItems((current) => [...current, base]);
     const fail = (error: string) => patch(key, { status: "error", error });
+    // A secret is refused before it is even read.
+    if (isSecretName(name)) {
+      fail(refusal(name, new Uint8Array()) ?? "");
+      return;
+    }
     let data: Uint8Array;
     try {
       data = new Uint8Array(await file.arrayBuffer());
@@ -118,20 +115,26 @@ export function useAttachments(projection: Projection, request: (command: Comman
       fail(t("Could not read this file."));
       return;
     }
-    const image = imageType(data) !== null;
-    const limit = image ? IMAGE_LIMIT : FILE_LIMIT;
-    if (data.byteLength > limit) {
-      fail(t("Too big: the limit is {limit}", { limit: megabytes(limit) }));
+    const picture = imageType(data);
+    if (picture !== null && data.byteLength > IMAGE_LIMIT) {
+      // A big screenshot is shrunk to fit the model, as Claude Code does, rather than refused.
+      const smaller = await shrinkImage(data, picture);
+      if (smaller !== null) {
+        data = smaller;
+        patch(key, { size: data.byteLength });
+      }
+    }
+    const problem = refusal(name, data);
+    if (problem !== null) {
+      fail(problem);
       return;
     }
-    if (!image && !looksLikeText(data)) {
-      fail(t("Only images and text files reach the agent"));
-      return;
-    }
+    const image = attachKind(data) === "image";
     if (!image && preview) {
       URL.revokeObjectURL(preview);
       patch(key, { image: false, preview: null });
     }
+    if (image && !preview) patch(key, { preview: URL.createObjectURL(new Blob([data as BlobPart])) });
     const hash = await sha256(data);
     patch(key, { sha256: hash, image });
     const known = findId(hash);
@@ -139,9 +142,9 @@ export function useAttachments(projection: Projection, request: (command: Comman
       patch(key, { status: "ready", id: known });
       return;
     }
-    await upload(key, name, data, hash);
     // Kept for a retry.
     retries.current.set(key, () => upload(key, name, data, hash));
+    await upload(key, name, data, hash);
   };
 
   const retry = (key: string) => void retries.current.get(key)?.();

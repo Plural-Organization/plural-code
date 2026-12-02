@@ -955,4 +955,10 @@ export const ru: Record<string, string> = {
   "The new version was made but did not open: {reason}": "Новая версия создана, но не открылась: {reason}",
   "Could not start a new version: {reason}": "Не удалось создать новую версию: {reason}",
   "The engine did not answer. Try again.": "Движок не ответил. Попробуйте ещё раз.",
+  "Looks like a secret file (.env, a key), so it stays on this computer": "Похоже на файл с секретами (.env, ключ), поэтому он остаётся на этом компьютере",
+  "The agent can't read this kind of file. Attach images, PDFs or text files.": "Агент не умеет читать такие файлы. Прикрепляйте изображения, PDF или текстовые файлы.",
+  "Too big: images can be up to {limit}": "Слишком большой: изображение — до {limit}",
+  "Too big: PDFs can be up to {limit}": "Слишком большой: PDF — до {limit}",
+  "Too big: text files can be up to {limit}": "Слишком большой: текстовый файл — до {limit}",
+  "Images, PDFs up to {pdf} and text files of any kind up to {file}. Big screenshots are shrunk to fit.": "Изображения, PDF до {pdf} и любые текстовые файлы до {file}. Большие скриншоты уменьшаются автоматически.",
 };
