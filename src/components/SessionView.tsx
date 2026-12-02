@@ -24,6 +24,7 @@ import { desktop, folderName, type Hosted, type TunnelKind } from "~/platform";
 import { useTunnelStatus } from "~/state/tunnel";
 import { TunnelDialog, TunnelState } from "./TunnelShare";
 import { useSession } from "~/session/useSession";
+import { FeedSkeleton, useLoadingVisible } from "./ui/skeleton";
 import { runTask, setLending, taskPrompt, useLending } from "~/session/lend";
 import { useSetupContext } from "~/state/context";
 import { TaskBanner, type TaskRun } from "./chat/AgentAsks";
@@ -253,6 +254,7 @@ function Connected({ link, source, title, name, onStop, onShare, onTunnel, onRes
   const activity = activityOf(projection, feed);
   const running = state.run !== null;
   const prefs = usePreferences();
+  const shownItems = useMemo(() => (prefs.showTools ? feed.items : feed.items.filter((item) => item.kind !== "tool")), [feed.items, prefs.showTools]);
   // Tell the person when the agent finishes or waits on them, if they asked for that.
   const wasRunning = useRef(running);
   const knownApprovals = useRef(new Set(Object.keys(state.approvals)));
@@ -510,7 +512,7 @@ function Connected({ link, source, title, name, onStop, onShare, onTunnel, onRes
   useEffect(() => {
     const element = scroller.current;
     if (element !== null && stick.current) element.scrollTop = element.scrollHeight;
-  }, [feed.items, activity?.text]);
+  }, [feed.items, activity?.text, active]);
 
   // Switched here from another version of a message: put that message where it was on screen.
   useEffect(() => {
@@ -543,7 +545,10 @@ function Connected({ link, source, title, name, onStop, onShare, onTunnel, onRes
   const draftRoute = route("x");
   const placeholder = inMentionMode(state) ? t("Message the room · @plrl asks the agent") : t("Ask the agent anything · / for commands · @ to mention");
 
-  const empty = feed.items.filter((item) => item.kind !== "banner").length === 0 && !running;
+  const empty = feed.items.filter((item) => item.kind !== "banner").length === 0 && !running && projection.ready;
+  // Until the host has sent the conversation, a skeleton of it stands in; not for a quick answer.
+  const loadingState = !projection.ready && !waiting;
+  const showSkeleton = useLoadingVisible(loadingState);
   const composerView = (
     <Composer
           role={me?.role}
@@ -889,6 +894,9 @@ function Connected({ link, source, title, name, onStop, onShare, onTunnel, onRes
         </div>
       ) : null}
       {waiting ? <Knocking host={hostName} room={link.room} onLeave={onLeave} /> : null}
+      {loadingState ? (
+        <div className="relative min-h-0 flex-1 overflow-hidden" aria-busy="true">{showSkeleton ? <FeedSkeleton rows={5} /> : null}</div>
+      ) : null}
       {empty && !waiting ? (
         <div className="relative flex min-h-0 flex-1 flex-col justify-center pb-10">
           <EmptyState folder={hosted !== null ? folderName(hosted.folder) : hostName ? t("Hosted by {name}", { name: hostName }) : t("Joined")} agent={state.agent} note={hosted?.note ?? null} guest={hosted === null} />
@@ -897,13 +905,13 @@ function Connected({ link, source, title, name, onStop, onShare, onTunnel, onRes
       ) : null}
       <div
         ref={scroller}
-        className={cn("relative min-h-0 flex-1 overflow-y-auto", (empty || waiting) && "hidden")}
+        className={cn("relative min-h-0 flex-1 overflow-y-auto", (empty || waiting || loadingState) && "hidden")}
         onScroll={(event) => {
           const element = event.currentTarget;
           stick.current = element.scrollHeight - element.scrollTop - element.clientHeight < 80;
         }}
       >
-        <Timeline items={prefs.showTools ? feed.items : feed.items.filter((item) => item.kind !== "tool")} meId={projection.meId} activity={activity} branching={branching} extras={extras} />
+        <Timeline paused={!active} items={shownItems} meId={projection.meId} activity={activity} branching={branching} extras={extras} />
       </div>
       <Lightbox state={lightbox} onIndex={(index) => setLightbox((current) => (current === null ? null : { ...current, index }))} onClose={() => setLightbox(null)} />
 
